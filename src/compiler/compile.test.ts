@@ -95,6 +95,86 @@ describe('compileTrackGraph', () => {
     expect(res.expression).toBe('silence');
     expect(res.warnings.length).toBeGreaterThan(0);
   });
+
+  it('warns when a second module overwrites an effect, because superdough applies each effect once in a fixed order', () => {
+    const track: Pick<Track, 'id' | 'name' | 'nodes' | 'edges'> = {
+      id: 't_dup',
+      name: 'Acid',
+      nodes: [
+        { id: 'src', type: 'notePattern', label: 'Notes', position: { x: 0, y: 0 }, params: { pattern: 'c2', synth: 'sawtooth' } },
+        { id: 'f1', type: 'filter', label: 'Filter 1', position: { x: 100, y: 0 }, params: { filterType: 'lpf', cutoff: 100 } },
+        { id: 'd', type: 'drive', label: 'Drive', position: { x: 200, y: 0 }, params: { distort: 2 } },
+        { id: 'f2', type: 'filter', label: 'Filter 2', position: { x: 300, y: 0 }, params: { filterType: 'lpf', cutoff: 800 } },
+        { id: 'out', type: 'trackOut', label: 'Out', position: { x: 400, y: 0 }, params: {} },
+      ],
+      edges: [
+        { id: 'e1', source: 'src', target: 'f1' },
+        { id: 'e2', source: 'f1', target: 'd' },
+        { id: 'e3', source: 'd', target: 'f2' },
+        { id: 'e4', source: 'f2', target: 'out' },
+      ],
+    };
+
+    const res = compileTrackGraph(track, 'clean');
+    expect(res.expression).toContain('.lpf(100)');
+    expect(res.expression).toContain('.lpf(800)');
+    expect(res.warnings).toHaveLength(1);
+    expect(res.warnings[0]).toContain('"Filter 2"');
+    expect(res.warnings[0]).toContain('.lpf()');
+    expect(res.warnings[0]).not.toContain('.distort()');
+  });
+
+  it('does not warn for the same effect on parallel branches, or for a high-pass after a low-pass', () => {
+    const track: Pick<Track, 'id' | 'name' | 'nodes' | 'edges'> = {
+      id: 't_par',
+      name: 'Layers',
+      nodes: [
+        { id: 'a', type: 'drumPattern', label: 'Kick', position: { x: 0, y: 0 }, params: { pattern: 'bd*4' } },
+        { id: 'b', type: 'drumPattern', label: 'Hats', position: { x: 0, y: 100 }, params: { pattern: 'hh*8' } },
+        { id: 'ra', type: 'reverb', label: 'Room A', position: { x: 100, y: 0 }, params: { amount: 0.2 } },
+        { id: 'rb', type: 'reverb', label: 'Room B', position: { x: 100, y: 100 }, params: { amount: 0.6 } },
+        { id: 'st', type: 'stack', label: 'Stack', position: { x: 200, y: 0 }, params: {} },
+        { id: 'lp', type: 'filter', label: 'LP', position: { x: 300, y: 0 }, params: { filterType: 'lpf', cutoff: 3000 } },
+        { id: 'hp', type: 'filter', label: 'HP', position: { x: 400, y: 0 }, params: { filterType: 'hpf', cutoff: 200 } },
+        { id: 'out', type: 'trackOut', label: 'Out', position: { x: 500, y: 0 }, params: {} },
+      ],
+      edges: [
+        { id: 'e1', source: 'a', target: 'ra' },
+        { id: 'e2', source: 'b', target: 'rb' },
+        { id: 'e3', source: 'ra', target: 'st' },
+        { id: 'e4', source: 'rb', target: 'st' },
+        { id: 'e5', source: 'st', target: 'lp' },
+        { id: 'e6', source: 'lp', target: 'hp' },
+        { id: 'e7', source: 'hp', target: 'out' },
+      ],
+    };
+
+    const res = compileTrackGraph(track, 'clean');
+    expect(res.warnings).toEqual([]);
+    expect(res.controls).toEqual(expect.arrayContaining(['room', 'lpf', 'hpf']));
+  });
+
+  it('flags a Raw Transform that re-sets a control already set by a module', () => {
+    const track: Pick<Track, 'id' | 'name' | 'nodes' | 'edges'> = {
+      id: 't_raw',
+      name: 'Pad',
+      nodes: [
+        { id: 'src', type: 'notePattern', label: 'Notes', position: { x: 0, y: 0 }, params: { pattern: 'c3' } },
+        { id: 'rv', type: 'reverb', label: 'Reverb', position: { x: 100, y: 0 }, params: { amount: 0.4 } },
+        { id: 'raw', type: 'rawChain', label: 'Raw', position: { x: 200, y: 0 }, params: { chain: '.room(0.9).fast(2)' } },
+        { id: 'out', type: 'trackOut', label: 'Out', position: { x: 300, y: 0 }, params: {} },
+      ],
+      edges: [
+        { id: 'e1', source: 'src', target: 'rv' },
+        { id: 'e2', source: 'rv', target: 'raw' },
+        { id: 'e3', source: 'raw', target: 'out' },
+      ],
+    };
+
+    const res = compileTrackGraph(track, 'clean');
+    expect(res.warnings).toHaveLength(1);
+    expect(res.warnings[0]).toContain('.room()');
+  });
 });
 
 describe('compileProject', () => {

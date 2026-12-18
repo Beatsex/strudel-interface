@@ -7,6 +7,64 @@ export interface GraphCompileResult {
   expression: string;
   warnings: string[];
   hasCycle: boolean;
+  /** Superdough controls (e.g. `lpf`, `room`, `gain`) already set by the patch on the way to Track Out. */
+  controls: string[];
+}
+
+/**
+ * Per-event superdough controls. Each one is applied once per event in a fixed signal-chain order,
+ * so setting it twice in a chain overwrites the earlier value instead of adding a second stage.
+ */
+const SUPERDOUGH_CONTROLS = new Set([
+  'lpf', 'lpq', 'lpenv', 'hpf', 'hpq', 'hpenv', 'bpf', 'bpq', 'bpenv', 'cutoff', 'resonance',
+  'hcutoff', 'hresonance', 'bandf', 'bandq', 'vowel', 'ftype',
+  'attack', 'decay', 'sustain', 'release',
+  'delay', 'delaytime', 'delayfeedback', 'room', 'roomsize', 'size',
+  'distort', 'dist', 'crush', 'coarse', 'shape', 'phaser', 'tremolo', 'compressor',
+  'gain', 'velocity', 'postgain', 'pan',
+]);
+
+/** Find superdough controls set by literal `.name(` calls in user-written Strudel code. */
+export function controlsInCode(code: string): string[] {
+  const found = new Set<string>();
+  for (const match of code.matchAll(/\.([A-Za-z_$][\w$]*)\s*\(/g)) {
+    if (SUPERDOUGH_CONTROLS.has(match[1])) found.add(match[1]);
+  }
+  return [...found];
+}
+
+/** Controls a module sets itself, mirroring what `applyNodeTransform` emits. */
+function nodeControls(node: PatchNode): string[] {
+  if (node.bypassed) return [];
+  const p = node.params;
+  switch (node.type) {
+    case 'filter': {
+      const ft = p.filterType ?? 'lpf';
+      const qFn = ft === 'hpf' ? 'hpq' : ft === 'bpf' ? 'bpq' : 'lpq';
+      const out = [ft, qFn];
+      if (Math.abs(p.envDepth ?? 0) > 0.05 && ft === 'lpf') out.push('lpenv');
+      return out;
+    }
+    case 'envelope':
+      return ['attack', 'decay', 'sustain', 'release'];
+    case 'delay':
+      return (p.amount ?? 0.35) > 0.001 ? ['delay', 'delaytime', 'delayfeedback'] : [];
+    case 'reverb':
+      return (p.amount ?? 0.3) > 0.001 ? ['room', 'roomsize'] : [];
+    case 'drive': {
+      const out: string[] = [];
+      if ((p.distort ?? 0) > 0.01) out.push('distort');
+      if ((p.crush ?? 0) >= 1) out.push('crush');
+      if ((p.phaser ?? 0) > 0.05) out.push('phaser');
+      return out;
+    }
+    case 'rawChain':
+      return controlsInCode(p.chain ?? '');
+    case 'rawCode':
+      return controlsInCode(p.code ?? '');
+    default:
+      return [];
+  }
 }
 
 export function escapeStr(value: string): string {
@@ -237,7 +295,7 @@ export function compileTrackGraph(
   const outNode = track.nodes.find((n) => n.type === 'trackOut');
   if (!outNode) {
     warnings.push(`Track "${track.name}" has no Track Out node.`);
-    return { expression: 'silence', warnings, hasCycle: false };
+    return { expression: 'silence', warnings, hasCycle: false, controls: [] };
   }
 
   // Inherit primary source voice/bank when a Grid Clip replaces the source layer
@@ -279,6 +337,8 @@ export function compileTrackGraph(
 
   const visiting = new Set<string>();
   const memo = new Map<string, string>();
+  // Controls set at or upstream of each node, used to flag modules that silently overwrite each other
+  const controlsMemo = new Map<string, Set<string>>();
   let hasCycle = false;
   let overrideApplied = false;
 
@@ -295,6 +355,7 @@ export function compileTrackGraph(
 
     if (sourceReplacement && isPureSourceSubtree(nodeId)) {
       const replaced = buildSourceReplacementExpr();
+      controlsMemo.set(nodeId, new Set());
       memo.set(nodeId, replaced);
       return replaced;
     }
@@ -321,6 +382,22 @@ export function compileTrackGraph(
     }
 
     const expr = applyNodeTransform(node, upstreamExprs, mode, overrideForNode);
+
+    const upstreamControls = new Set<string>();
+    for (const edge of sortedEdges) {
+      for (const c of controlsMemo.get(edge.source) ?? []) upstreamControls.add(c);
+    }
+    const own = nodeControls(node);
+    const overwritten = own.filter((c) => upstreamControls.has(c));
+    if (overwritten.length > 0) {
+      warnings.push(
+        `"${node.label}" on "${track.name}" overwrites ${overwritten.map((c) => `.${c}()`).join(', ')} from an earlier module. ` +
+          'Strudel applies each effect once per event in a fixed order, so chaining the same effect twice does not stack.',
+      );
+    }
+    for (const c of own) upstreamControls.add(c);
+    controlsMemo.set(nodeId, upstreamControls);
+
     visiting.delete(nodeId);
     memo.set(nodeId, expr);
     return expr;
@@ -329,12 +406,12 @@ export function compileTrackGraph(
   const expression = visit(outNode.id);
 
   if (hasCycle) {
-    return { expression: 'silence', warnings, hasCycle: true };
+    return { expression: 'silence', warnings, hasCycle: true, controls: [] };
   }
 
   if (expression === 'silence' && track.nodes.length > 1 && !sourceReplacement) {
     warnings.push(`Track "${track.name}" has nothing wired into Track Out.`);
   }
 
-  return { expression, warnings, hasCycle: false };
+  return { expression, warnings, hasCycle: false, controls: [...(controlsMemo.get(outNode.id) ?? [])] };
 }

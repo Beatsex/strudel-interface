@@ -23,6 +23,7 @@ npm run build    # Type-check and build production bundle
 ## Research & Documentation
 
 - Primary-source Strudel technical research: [`docs/research/strudel.md`](./docs/research/strudel.md)
+- German research on syntax, the fixed superdough effect chain and orbits, with diagrams: [`docs/research/strudel-architektur-de.md`](./docs/research/strudel-architektur-de.md)
 
 ## License
 

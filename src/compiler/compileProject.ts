@@ -1,5 +1,5 @@
 import { detectTrackGridKind, type ProjectDocument, type TimelineClip, type Track } from '../types/project';
-import { compileTrackGraph, escapeStr, type CompileMode } from './compileGraph';
+import { compileTrackGraph, controlsInCode, escapeStr, type CompileMode } from './compileGraph';
 import { compileGridToMini } from './compileGrid';
 
 export interface CompiledTrackResult {
@@ -57,9 +57,18 @@ function buildTrackSegments(
   const segments: ArrangementSegment[] = [];
   let cursor = windowStart;
 
+  // The mixer strip appends .gain()/.pan() last, which overwrites any value the patch set itself
+  const warnMixerOverride = (controls: string[]): void => {
+    const hit = controls.filter((c) => c === 'gain' || c === 'pan');
+    if (hit.length === 0) return;
+    const w = `"${track.name}" sets ${hit.map((c) => `.${c}()`).join(' and ')} in its patch or clip code. The track's mixer fader overwrites it.`;
+    if (!warnings.includes(w)) warnings.push(w);
+  };
+
   const compileClipExpr = (clip: TimelineClip): string => {
     if (clip.mode === 'code') {
       const raw = clip.rawCode.trim();
+      if (raw) warnMixerOverride(controlsInCode(raw));
       return raw ? `(${raw})` : 'silence';
     }
     if (clip.mode === 'grid') {
@@ -87,6 +96,7 @@ function buildTrackSegments(
     for (const w of res.warnings) {
       if (!warnings.includes(w)) warnings.push(w);
     }
+    warnMixerOverride(res.controls);
     return res.expression;
   };
 
