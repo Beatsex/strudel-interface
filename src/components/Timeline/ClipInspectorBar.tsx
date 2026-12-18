@@ -15,25 +15,25 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
   const selectClip = useProjectStore((s) => s.selectClip);
 
   return (
-    <div className="bg-[#121722] border-t border-[#222b3a] px-3 py-2 flex flex-wrap items-center gap-3 text-xs">
+    <div className="studio-chassis border-t border-white/10 px-3 py-2 flex flex-wrap items-center gap-3 text-xs">
       <div className="flex items-center gap-2">
         <span
           className="w-2.5 h-2.5 rounded-sm shrink-0"
           style={{ backgroundColor: track.color }}
         />
-        <span className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+        <span className="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">
           Clip
         </span>
         <input
           type="text"
           value={clip.name}
           onChange={(e) => updateClip(track.id, clip.id, { name: e.target.value })}
-          className="w-32 bg-[#0c1018] border border-[#263145] rounded px-2 py-0.5 text-xs text-slate-100 focus:outline-none focus:border-cyan-400"
+          className="w-32 studio-well border border-white/12 rounded px-2 py-0.5 text-xs text-zinc-100 focus:outline-none focus:border-amber-400/70"
         />
       </div>
 
       {/* Mode Switcher */}
-      <div className="flex items-center bg-[#0c1018] border border-[#263145] rounded p-0.5">
+      <div className="flex items-center studio-well border border-white/10 rounded p-0.5 gap-0.5">
         {(
           [
             ['track', 'Track Patch'],
@@ -48,8 +48,8 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
             onClick={() => updateClip(track.id, clip.id, { mode: modeKey })}
             className={`px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer ${
               clip.mode === modeKey
-                ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/40'
-                : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                ? 'bg-white/12 text-amber-300 border border-white/18'
+                : 'text-zinc-400 hover:text-zinc-100 border border-transparent'
             }`}
           >
             {label}
@@ -66,7 +66,7 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
           <button
             type="button"
             onClick={() => useProjectStore.getState().openClipEditor(track.id, clip.id)}
-            className="px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/40 cursor-pointer"
+            className="studio-btn px-2 py-0.5 rounded text-[11px] font-medium text-emerald-300 hover:text-emerald-200 cursor-pointer"
           >
             Open Clip Editor
           </button>
@@ -74,13 +74,13 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
       )}
       {clip.mode === 'pattern' && (
         <div className="flex items-center gap-1.5 flex-1 min-w-[220px]">
-          <span className="text-[10px] font-mono text-slate-400">mini:</span>
+          <span className="text-[10px] font-mono text-zinc-400">mini:</span>
           <input
             type="text"
             value={clip.patternOverride}
-            placeholder='e.g. c2 eb2 g2 bb2'
+            placeholder="e.g. c2 eb2 g2 bb2"
             onChange={(e) => updateClip(track.id, clip.id, { patternOverride: e.target.value })}
-            className="flex-1 bg-[#090d14] border border-cyan-500/30 rounded px-2 py-0.5 font-mono text-xs text-cyan-200 focus:outline-none focus:border-cyan-400"
+            className="flex-1 studio-well border border-white/12 rounded px-2 py-0.5 font-mono text-xs text-sky-200 focus:outline-none focus:border-amber-400/70"
           />
         </div>
       )}
@@ -93,15 +93,15 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
             value={clip.rawCode}
             placeholder='note("c3 e3 g3").s("supersaw").lpf(1200)'
             onChange={(e) => updateClip(track.id, clip.id, { rawCode: e.target.value })}
-            className="flex-1 bg-[#090d14] border border-amber-500/40 rounded px-2 py-0.5 font-mono text-xs text-amber-200 focus:outline-none focus:border-amber-400"
+            className="flex-1 studio-well border border-white/12 rounded px-2 py-0.5 font-mono text-xs text-amber-200 focus:outline-none focus:border-amber-400/70"
           />
         </div>
       )}
 
       {clip.mode === 'track' && (
-        <span className="text-[11px] text-slate-400 flex-1">
-          Uses <strong className="text-slate-200">{track.name}</strong>&apos;s node graph below during bars{' '}
-          <span className="font-mono text-slate-200">
+        <span className="text-[11px] text-zinc-400 flex-1">
+          Uses <strong className="text-zinc-200">{track.name}</strong>&apos;s Patch below during bars{' '}
+          <span className="font-mono text-zinc-200 tabular-nums">
             {clip.startBar + 1}–{clip.startBar + clip.lengthBars}
           </span>
         </span>
@@ -113,7 +113,7 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
           type="button"
           onClick={() => duplicateClip(track.id, clip.id)}
           title="Duplicate clip"
-          className="p-1 rounded bg-[#182030] hover:bg-[#232e44] text-slate-300 hover:text-white transition-colors cursor-pointer"
+          className="studio-btn p-1 rounded text-zinc-300 hover:text-white cursor-pointer"
         >
           <Copy className="w-3.5 h-3.5" />
         </button>
@@ -121,7 +121,7 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
           type="button"
           onClick={() => deleteClip(track.id, clip.id)}
           title="Delete clip"
-          className="p-1 rounded bg-[#182030] hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 transition-colors cursor-pointer"
+          className="studio-btn p-1 rounded text-zinc-300 hover:text-rose-300 cursor-pointer"
         >
           <Trash2 className="w-3.5 h-3.5" />
         </button>
@@ -129,7 +129,7 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
           type="button"
           onClick={() => selectClip(track.id, null)}
           title="Close clip bar"
-          className="p-1 rounded hover:bg-[#232e44] text-slate-400 hover:text-slate-200 cursor-pointer"
+          className="p-1 rounded hover:bg-white/10 text-zinc-400 hover:text-zinc-100 cursor-pointer"
         >
           <X className="w-3.5 h-3.5" />
         </button>

@@ -13,6 +13,7 @@ import { strudelEngine } from '../engine/strudelEngine';
 import { PRESET_PROJECTS } from '../store/presets';
 import { useProjectStore } from '../store/useProjectStore';
 import { isValidProjectDocument } from '../types/project';
+import { SamplesPopover } from './SamplesPopover';
 
 interface TransportBarProps {
   isPlaying: boolean;
@@ -72,7 +73,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
       const h = canvas.height;
       ctx.clearRect(0, 0, w, h);
 
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(0, h / 2);
@@ -81,7 +82,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
 
       if (!playing || !wave || wave.length === 0) return;
 
-      ctx.strokeStyle = '#22d3ee';
+      ctx.strokeStyle = '#f59e0b';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       const step = Math.max(1, Math.floor(wave.length / w));
@@ -141,26 +142,27 @@ export const TransportBar: React.FC<TransportBarProps> = ({
   };
 
   return (
-    <header className="h-12 shrink-0 bg-[#11151d] border-b border-[#1f2633] px-3 flex items-center justify-between gap-3 select-none">
+    <header className="h-12 shrink-0 studio-chassis border-b border-white/10 px-3 flex items-center justify-between gap-3 select-none">
       {/* Left: Brand & Presets */}
-      <div className="flex items-center gap-3 min-w-0">
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-md bg-gradient-to-br from-cyan-400/20 to-violet-500/20 border border-cyan-400/40 flex items-center justify-center shadow-inner">
-            <Waves className="w-4 h-4 text-cyan-300" />
+      <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="w-7 h-7 rounded-md studio-well border border-white/12 flex items-center justify-center">
+            <Waves className="w-4 h-4 text-amber-400" />
           </div>
           <div className="leading-tight">
-            <div className="text-xs font-semibold tracking-wider text-slate-100 uppercase">
+            <h1 className="text-xs font-semibold tracking-wider text-zinc-100 uppercase">
               PatchCycle
-            </div>
-            <div className="text-[10px] text-slate-400">
+            </h1>
+            <div className="text-[10px] text-zinc-400">
               Powered by Strudel
             </div>
           </div>
         </div>
 
-        <div className="h-5 w-px bg-[#222a38]" />
+        <div className="h-5 w-px bg-white/10 shrink-0" />
 
         <select
+          id="preset-select"
           aria-label="Load Preset Project"
           value={PRESET_PROJECTS.some((p) => p.id === project.id) ? project.id : 'custom'}
           onChange={(e) => {
@@ -169,32 +171,36 @@ export const TransportBar: React.FC<TransportBarProps> = ({
               loadPreset(e.target.value);
             }
           }}
-          className="bg-[#181e29] border border-[#2a3345] text-xs text-slate-200 rounded px-2 py-1 focus:outline-none focus:border-cyan-400 cursor-pointer"
+          className="studio-well border border-white/12 text-xs text-zinc-200 rounded px-2 py-1 focus:outline-none focus:border-amber-400/70 cursor-pointer max-w-[190px] truncate"
         >
           {PRESET_PROJECTS.map((p) => (
-            <option key={p.id} value={p.id}>
+            <option key={p.id} value={p.id} className="bg-[#161920] text-zinc-100">
               Preset: {p.name}
             </option>
           ))}
           {!PRESET_PROJECTS.some((p) => p.id === project.id) && (
-            <option value="custom">{project.name}</option>
+            <option value="custom" className="bg-[#161920] text-zinc-100">
+              {project.name}
+            </option>
           )}
         </select>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 shrink-0">
           <button
+            id="export-json-btn"
             type="button"
             onClick={handleExportJson}
             title="Save project JSON"
-            className="p-1.5 rounded bg-[#181e29] hover:bg-[#232b3b] border border-[#263042] text-slate-300 hover:text-white transition-colors cursor-pointer"
+            className="studio-btn p-1.5 rounded text-zinc-300 hover:text-white cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
           </button>
           <button
+            id="import-json-btn"
             type="button"
             onClick={() => fileInputRef.current?.click()}
             title="Import project JSON"
-            className="p-1.5 rounded bg-[#181e29] hover:bg-[#232b3b] border border-[#263042] text-slate-300 hover:text-white transition-colors cursor-pointer"
+            className="studio-btn p-1.5 rounded text-zinc-300 hover:text-white cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" />
           </button>
@@ -210,7 +216,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
               type="button"
               onClick={() => setImportError(null)}
               title="Click to dismiss"
-              className="ml-1 px-2 py-0.5 rounded text-[10px] bg-rose-500/20 text-rose-200 border border-rose-500/40 cursor-pointer"
+              className="ml-1 px-2 py-0.5 rounded text-[10px] bg-rose-500/20 text-rose-200 border border-rose-500/35 cursor-pointer"
             >
               {importError} ×
             </button>
@@ -219,89 +225,102 @@ export const TransportBar: React.FC<TransportBarProps> = ({
       </div>
 
       {/* Center: Transport, BPM, Bar:Beat LCD, Loop */}
-      <div className="flex items-center gap-2.5">
-        <div className="flex items-center bg-[#0c0f15] border border-[#232b3b] rounded-md p-0.5 gap-0.5">
+      <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center studio-well border border-white/10 rounded-md p-0.5">
           <button
+            id="play-btn"
             type="button"
             onClick={isPlaying ? onStop : onPlay}
             title={isPlaying ? 'Stop (Space)' : 'Play (Space)'}
-            className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs font-semibold transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs font-semibold tracking-wide transition-colors cursor-pointer ${
               isPlaying
-                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
-                : 'bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/40'
+                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/35'
+                : 'bg-amber-500 hover:bg-amber-400 text-zinc-950 border border-amber-300/40'
             }`}
           >
-            {isPlaying ? <Square className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current" />}
+            {isPlaying ? <Square className="w-3 h-3 fill-current" /> : <Play className="w-3 h-3 fill-current" />}
             <span>{isPlaying ? 'STOP' : 'PLAY'}</span>
           </button>
         </div>
 
         {/* BPM */}
-        <div className="flex items-center gap-1.5 bg-[#0c0f15] border border-[#232b3b] rounded-md px-2 py-1">
-          <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">BPM</span>
+        <div className="flex items-center gap-1.5 studio-well border border-white/10 rounded-md px-2 py-1">
+          <label htmlFor="bpm-input" className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider">
+            BPM
+          </label>
           <input
+            id="bpm-input"
             type="number"
             min={30}
             max={240}
             value={project.bpm}
             onChange={(e) => setBpm(Number(e.target.value) || 120)}
-            className="w-12 bg-transparent text-xs font-mono font-semibold text-cyan-300 text-right focus:outline-none"
+            className="w-11 bg-transparent text-xs font-mono font-semibold text-amber-300 text-right focus:outline-none tabular-nums"
           />
         </div>
 
         {/* Bar:Beat:Sub LCD */}
-        <div className="flex items-center gap-1.5 bg-[#090c11] border border-[#232b3b] rounded-md px-2.5 py-1 font-mono text-xs">
-          <span className={`w-1.5 h-1.5 rounded-full ${isPlaying ? 'bg-emerald-400 animate-pulse' : 'bg-slate-600'}`} />
-          <span className="text-slate-100 tabular-nums">{clockText}</span>
+        <div className="flex items-center gap-1.5 studio-well border border-white/10 rounded-md px-2.5 py-1 font-mono text-xs">
+          <span
+            className={`w-1.5 h-1.5 rounded-full ${
+              isPlaying ? 'bg-emerald-400' : 'bg-zinc-600'
+            }`}
+          />
+          <span className="text-zinc-100 tabular-nums">{clockText}</span>
         </div>
 
         {/* Loop toggle & range */}
-        <div className="flex items-center gap-1 bg-[#0c0f15] border border-[#232b3b] rounded-md px-1.5 py-0.5">
+        <div className="flex items-center gap-1 studio-well border border-white/10 rounded-md px-1.5 py-0.5 whitespace-nowrap shrink-0">
           <button
+            id="loop-toggle-btn"
             type="button"
             onClick={toggleLoop}
             title="Toggle Loop Range"
             className={`p-1 rounded transition-colors cursor-pointer ${
               project.loopEnabled
-                ? 'bg-cyan-500/20 text-cyan-300'
-                : 'text-slate-500 hover:text-slate-300'
+                ? 'bg-amber-500/20 text-amber-300'
+                : 'text-zinc-500 hover:text-zinc-300'
             }`}
           >
             <Repeat className="w-3.5 h-3.5" />
           </button>
-          <span className="text-[10px] font-mono text-slate-400">
+          <div className="flex items-center text-[11px] font-mono text-zinc-400 whitespace-nowrap">
             <input
+              id="loop-start-input"
+              aria-label="Loop start bar"
               type="number"
               min={1}
               max={project.loopEnd}
               value={project.loopStart + 1}
               onChange={(e) => setLoopRange((Number(e.target.value) || 1) - 1, project.loopEnd)}
-              className="w-7 bg-transparent text-slate-200 text-center focus:outline-none"
+              className="w-7 bg-transparent text-zinc-200 text-center focus:outline-none tabular-nums"
             />
-            –
+            <span className="text-zinc-500">–</span>
             <input
+              id="loop-end-input"
+              aria-label="Loop end bar"
               type="number"
               min={project.loopStart + 1}
               max={project.totalBars}
               value={project.loopEnd}
               onChange={(e) => setLoopRange(project.loopStart, Number(e.target.value) || 8)}
-              className="w-7 bg-transparent text-slate-200 text-center focus:outline-none"
+              className="w-7 bg-transparent text-zinc-200 text-center focus:outline-none tabular-nums"
             />
-          </span>
+          </div>
         </div>
       </div>
 
       {/* Right: Master Scope, Status & Panel Toggles */}
-      <div className="flex items-center gap-2">
-        <div className="hidden lg:flex items-center gap-2 bg-[#090c11] border border-[#222a38] rounded px-1.5 py-0.5">
-          <canvas ref={canvasRef} width={96} height={24} className="block" />
+      <div className="flex items-center gap-1.5 shrink-0">
+        <div className="hidden xl:flex items-center gap-2 studio-well border border-white/10 rounded px-1.5 py-0.5">
+          <canvas ref={canvasRef} width={88} height={22} className="block" />
           <span
             className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
               evalError
                 ? 'bg-rose-500/20 text-rose-300'
                 : samplesLoaded
-                  ? 'bg-emerald-500/10 text-emerald-400'
-                  : 'bg-slate-800 text-slate-400'
+                  ? 'bg-emerald-500/15 text-emerald-300'
+                  : 'bg-white/5 text-zinc-400'
             }`}
             title={evalError ?? (samplesLoaded ? 'AudioWorklets & Drum Samples Loaded' : 'Built-in Synths Ready')}
           >
@@ -309,13 +328,16 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           </span>
         </div>
 
+        <SamplesPopover />
+
         <button
+          id="mixer-toggle-btn"
           type="button"
           onClick={toggleMixer}
           className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
             showMixer
-              ? 'bg-[#1e2636] text-cyan-300 border-cyan-500/40'
-              : 'bg-[#151a24] text-slate-400 border-[#252e3f] hover:text-slate-200'
+              ? 'bg-white/10 text-amber-300 border-white/20'
+              : 'studio-btn text-zinc-400 hover:text-zinc-100'
           }`}
         >
           <Sliders className="w-3.5 h-3.5" />
@@ -323,12 +345,13 @@ export const TransportBar: React.FC<TransportBarProps> = ({
         </button>
 
         <button
+          id="strudel-toggle-btn"
           type="button"
           onClick={toggleCodeInspector}
           className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
             showCodeInspector
-              ? 'bg-[#1e2636] text-cyan-300 border-cyan-500/40'
-              : 'bg-[#151a24] text-slate-400 border-[#252e3f] hover:text-slate-200'
+              ? 'bg-white/10 text-amber-300 border-white/20'
+              : 'studio-btn text-zinc-400 hover:text-zinc-100'
           }`}
         >
           <Code2 className="w-3.5 h-3.5" />

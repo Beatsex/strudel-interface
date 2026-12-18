@@ -202,24 +202,24 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden select-none">
       {/* Toolbar */}
-      <div className="shrink-0 px-3 py-1.5 bg-[#10141d] border-b border-[#1f2633] flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="shrink-0 px-3 py-1.5 bg-[var(--surface-1)] border-b border-white/8 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-3">
           {/* Octave range control */}
           <div className="flex items-center gap-1">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
               Range
             </span>
-            <div className="flex items-center bg-[#090c12] border border-[#232c3d] rounded px-1 py-0.5 gap-1">
+            <div className="flex items-center studio-well border border-white/10 rounded px-1 py-0.5 gap-1">
               <button
                 type="button"
                 aria-label="Shift octave down"
                 disabled={baseOctave <= MIN_BASE_OCTAVE}
                 onClick={() => setBaseOctave((o) => Math.max(MIN_BASE_OCTAVE, o - 1))}
-                className="p-0.5 rounded text-slate-300 hover:bg-[#1d2536] disabled:opacity-35 cursor-pointer"
+                className="p-0.5 rounded text-zinc-300 hover:bg-white/10 disabled:opacity-35 cursor-pointer"
               >
                 <ChevronDown className="w-3 h-3" />
               </button>
-              <span className="font-mono text-[10px] text-cyan-200 min-w-[44px] text-center">
+              <span className="font-mono text-[10px] text-amber-300 min-w-[44px] text-center tabular-nums">
                 C{baseOctave}–B{baseOctave + VISIBLE_OCTAVES - 1}
               </span>
               <button
@@ -227,7 +227,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                 aria-label="Shift octave up"
                 disabled={baseOctave >= MAX_BASE_OCTAVE}
                 onClick={() => setBaseOctave((o) => Math.min(MAX_BASE_OCTAVE, o + 1))}
-                className="p-0.5 rounded text-slate-300 hover:bg-[#1d2536] disabled:opacity-35 cursor-pointer"
+                className="p-0.5 rounded text-zinc-300 hover:bg-white/10 disabled:opacity-35 cursor-pointer"
               >
                 <ChevronUp className="w-3 h-3" />
               </button>
@@ -236,18 +236,18 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
 
           {/* Scale Highlight selector */}
           <div className="flex items-center gap-1.5">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
               Scale
             </span>
             <select
               aria-label="Scale highlight root"
               value={scaleRoot}
               onChange={(e) => setScaleRoot(e.target.value)}
-              className="bg-[#090c12] border border-[#232c3d] rounded px-1.5 py-0.5 text-[11px] font-mono text-slate-200 focus:outline-none focus:border-cyan-400 cursor-pointer"
+              className="studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70 cursor-pointer"
             >
-              <option value="off">Off</option>
+              <option value="off" className="bg-[#161920]">Off</option>
               {ROOT_LABELS.map((r) => (
-                <option key={r.label} value={r.label}>
+                <option key={r.label} value={r.label} className="bg-[#161920]">
                   {r.label}
                 </option>
               ))}
@@ -257,10 +257,10 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                 aria-label="Scale highlight mode"
                 value={scaleMode}
                 onChange={(e) => setScaleMode(e.target.value)}
-                className="bg-[#090c12] border border-[#232c3d] rounded px-1.5 py-0.5 text-[11px] font-mono text-emerald-200 focus:outline-none focus:border-emerald-400 cursor-pointer"
+                className="studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-emerald-300 focus:outline-none focus:border-amber-400/70 cursor-pointer"
               >
                 {Object.keys(SCALE_INTERVALS).map((m) => (
-                  <option key={m} value={m}>
+                  <option key={m} value={m} className="bg-[#161920]">
                     {m}
                   </option>
                 ))}
@@ -270,13 +270,13 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-[10px] text-slate-500 hidden md:inline">
-            Click cell to add/remove • Drag note right edge to stretch length
+          <span className="text-[10px] text-zinc-500 hidden md:inline">
+            Click cell to add/remove · Drag note right edge to stretch length
           </span>
           <button
             type="button"
             onClick={handleClear}
-            className="px-2 py-1 rounded text-[10px] font-medium bg-[#182030] hover:bg-rose-500/20 text-slate-300 hover:text-rose-200 border border-[#263248] cursor-pointer"
+            className="studio-btn px-2 py-1 rounded text-[10px] font-medium text-zinc-300 hover:text-rose-200 cursor-pointer"
           >
             Clear
           </button>
@@ -287,8 +287,8 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
       <div className="flex-1 overflow-auto">
         <div className="min-w-[580px] flex flex-col">
           {/* Sticky step numbers header */}
-          <div className="sticky top-0 z-20 flex bg-[#10141e] border-b border-[#1f2633]">
-            <div className="w-14 shrink-0 border-r border-[#1f2633] px-2 py-1 text-[9px] font-mono uppercase text-slate-500">
+          <div className="sticky top-0 z-20 flex bg-[var(--surface-1)] border-b border-white/10">
+            <div className="w-14 shrink-0 border-r border-white/10 px-2 py-1 text-[9px] font-mono uppercase text-zinc-500">
               Key
             </div>
             <div
@@ -302,12 +302,12 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                 return (
                   <div
                     key={stepIdx}
-                    className={`text-center font-mono text-[10px] py-1 border-r border-[#1a2130] ${
+                    className={`text-center font-mono text-[10px] py-1 border-r border-white/6 tabular-nums ${
                       isPlayhead
-                        ? 'bg-cyan-400/25 text-cyan-200 font-bold'
+                        ? 'bg-amber-500/25 text-amber-200 font-bold'
                         : isBeatStart
-                          ? 'text-slate-300'
-                          : 'text-slate-500'
+                          ? 'text-zinc-300'
+                          : 'text-zinc-500'
                     }`}
                   >
                     {stepIdx + 1}
@@ -327,7 +327,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
               return (
                 <div
                   key={row.pitch}
-                  className="flex h-6 border-b border-[#171d29]"
+                  className="flex h-6 border-b border-white/[0.045]"
                 >
                   {/* Piano key label (click to audition pitch) */}
                   <button
@@ -335,16 +335,16 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                     aria-label={`Audition ${row.label}`}
                     onClick={() => auditionPitch(row.pitch)}
                     title={`Click to audition ${row.label}`}
-                    className={`w-14 shrink-0 border-r border-[#232c3d] px-2 flex items-center justify-between font-mono text-[10px] cursor-pointer transition-colors hover:bg-cyan-500/25 hover:text-white ${
+                    className={`w-14 shrink-0 border-r border-white/10 px-2 flex items-center justify-between font-mono text-[10px] cursor-pointer transition-colors hover:bg-amber-500/20 hover:text-white ${
                       row.isBlack
-                        ? 'bg-[#0b0e15] text-slate-400'
-                        : 'bg-[#171e2c] text-slate-200'
+                        ? 'bg-[#0e1015] text-zinc-500'
+                        : 'bg-[#1c2028] text-zinc-200'
                     } ${!inScale ? 'opacity-45' : ''}`}
                   >
                     <span>{row.label}</span>
                     {isRoot && (
                       <span
-                        className="w-1.5 h-1.5 rounded-full bg-emerald-400"
+                        className="w-1.5 h-1.5 rounded-full bg-amber-400"
                         title="Scale root"
                       />
                     )}
@@ -360,16 +360,16 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                         const isPlayhead = activeStep === stepIdx;
                         const beatAlt = Math.floor(stepIdx / 4) % 2 === 1;
                         const bgClass = isPlayhead
-                          ? 'bg-cyan-400/15'
+                          ? 'bg-amber-500/14'
                           : !inScale
-                            ? 'bg-[#090c12]'
+                            ? 'bg-[#0b0d11]'
                             : row.isBlack
                               ? beatAlt
-                                ? 'bg-[#0f1420]'
-                                : 'bg-[#0d111b]'
+                                ? 'bg-[#12151c]'
+                                : 'bg-[#0f1218]'
                               : beatAlt
-                                ? 'bg-[#141b29]'
-                                : 'bg-[#111724]';
+                                ? 'bg-[#181c25]'
+                                : 'bg-[#151820]';
 
                         return (
                           <button
@@ -377,10 +377,10 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                             type="button"
                             aria-label={`${row.label} step ${stepIdx + 1}`}
                             onClick={() => handleCellClick(row.pitch, stepIdx)}
-                            className={`h-full border-r cursor-pointer transition-colors hover:bg-cyan-400/15 ${
+                            className={`h-full border-r cursor-pointer transition-colors hover:bg-amber-400/12 ${
                               (stepIdx + 1) % 4 === 0
-                                ? 'border-[#252f42]'
-                                : 'border-[#18202f]'
+                                ? 'border-white/12'
+                                : 'border-white/[0.045]'
                             } ${bgClass}`}
                           />
                         );
@@ -408,12 +408,12 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                             left: `calc(${leftPct}% + 1px)`,
                             width: `calc(${widthPct}% - 2px)`,
                             backgroundColor: track.color,
-                            boxShadow: isSounding
-                              ? `0 0 12px ${track.color}`
-                              : undefined,
+                            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.32)',
                           }}
-                          title={`${row.label} • step ${localStep + 1} (${note.length} st) — click to remove, drag right edge to resize`}
-                          className="absolute top-0.5 bottom-0.5 rounded-sm border border-white/60 flex items-center justify-between px-1.5 text-[9px] font-mono font-bold text-[#090c12] cursor-pointer z-10 overflow-hidden"
+                          title={`${row.label} · step ${localStep + 1} (${note.length} st) — click to remove, drag right edge to resize`}
+                          className={`absolute top-0.5 bottom-0.5 rounded-[3px] border flex items-center justify-between px-1.5 text-[9px] font-mono font-bold text-zinc-950 cursor-pointer z-10 overflow-hidden ${
+                            isSounding ? 'border-white' : 'border-black/30'
+                          }`}
                         >
                           <span className="truncate pointer-events-none">
                             {row.label}

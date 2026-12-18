@@ -18,10 +18,9 @@ const TrackActivityDot: React.FC<{ trackId: string; color: string }> = ({ trackI
   const { activity } = useTrackTelemetry(trackId);
   return (
     <span
-      className="w-2 h-2 rounded-full shrink-0 transition-transform"
+      className="w-2 h-2 rounded-full shrink-0 transition-colors"
       style={{
-        backgroundColor: activity > 0.1 ? color : '#2a3345',
-        boxShadow: activity > 0.1 ? `0 0 8px ${color}` : undefined,
+        backgroundColor: activity > 0.1 ? color : 'hsl(220, 8%, 22%)',
       }}
     />
   );
@@ -30,12 +29,12 @@ const TrackActivityDot: React.FC<{ trackId: string; color: string }> = ({ trackI
 const TrackMiniMeter: React.FC<{ trackId: string; color: string }> = ({ trackId, color }) => {
   const { level } = useTrackTelemetry(trackId);
   return (
-    <div className="mt-1 h-1 w-full bg-[#0b0e14] rounded-full overflow-hidden">
+    <div className="mt-1 h-1 w-full studio-well rounded-full overflow-hidden">
       <div
         className="h-full rounded-full transition-all duration-75"
         style={{
           width: `${Math.round(level * 100)}%`,
-          backgroundColor: level > 0.85 ? '#fb7185' : color,
+          backgroundColor: level > 0.85 ? '#f87171' : color,
         }}
       />
     </div>
@@ -188,25 +187,34 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
           width,
           top: 5,
           height: ROW_HEIGHT - 10,
-          borderColor: isSelected ? '#ffffff' : `${track.color}88`,
-          backgroundColor: isSelected ? `${track.color}28` : `${track.color}1a`,
+          backgroundImage: `linear-gradient(90deg, ${track.color}22 0%, ${track.color}0a 55%, transparent 100%)`,
         }}
-        className="absolute rounded-md border flex flex-col justify-between px-2 py-1 cursor-grab active:cursor-grabbing select-none overflow-hidden group transition-colors"
+        className={`absolute rounded-[5px] border bg-[var(--surface-2)] flex flex-col justify-between pl-2.5 pr-2 py-1 cursor-grab active:cursor-grabbing select-none overflow-hidden group transition-colors ${
+          isSelected
+            ? 'border-white/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
+            : 'border-white/12 hover:border-white/25'
+        }`}
       >
+        {/* Crisp left hardware track-color bar */}
+        <div
+          className="absolute left-0 top-0 bottom-0 w-[3px]"
+          style={{ backgroundColor: track.color }}
+        />
+
         {/* Top strip */}
         <div className="flex items-center justify-between gap-1 min-w-0">
-          <span className="text-[11px] font-semibold text-slate-100 truncate">
+          <span className="text-[11px] font-semibold text-zinc-100 truncate">
             {clip.name}
           </span>
           <span
             className={`text-[9px] font-mono px-1 rounded uppercase shrink-0 ${
               clip.mode === 'code'
-                ? 'bg-amber-500/25 text-amber-200'
+                ? 'bg-amber-500/20 text-amber-200'
                 : clip.mode === 'grid'
-                  ? 'bg-emerald-500/25 text-emerald-200'
+                  ? 'bg-emerald-500/20 text-emerald-200'
                   : clip.mode === 'pattern'
-                    ? 'bg-cyan-500/25 text-cyan-200'
-                    : 'bg-slate-900/60 text-slate-300'
+                    ? 'bg-sky-500/20 text-sky-200'
+                    : 'bg-black/35 text-zinc-400'
             }`}
           >
             {clip.mode === 'code'
@@ -220,11 +228,11 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
         </div>
 
         {/* Bottom mini preview */}
-        <div className="text-[9px] font-mono text-slate-300/80 truncate">
+        <div className="text-[9px] font-mono text-zinc-400 truncate">
           {clip.mode === 'code'
             ? clip.rawCode || 'raw strudel...'
             : clip.mode === 'grid'
-              ? `${gridHits} ${clip.grid?.kind === 'melodic' ? 'notes' : 'hits'} • ${clip.grid?.bars ?? 1}B`
+              ? `${gridHits} ${clip.grid?.kind === 'melodic' ? 'notes' : 'hits'} · ${clip.grid?.bars ?? 1}B`
               : clip.mode === 'pattern'
                 ? `"${clip.patternOverride}"`
                 : `${clip.lengthBars} bar${clip.lengthBars > 1 ? 's' : ''}`}
@@ -246,21 +254,24 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
           onPointerMove={handlePointerMove}
           onPointerUp={endPointerDrag}
           title="Drag to resize clip"
-          className="absolute right-0 top-0 bottom-0 w-2 cursor-ew-resize hover:bg-white/30 transition-colors"
+          className="absolute right-0 top-0 bottom-0 w-2 cursor-ew-resize hover:bg-white/25 transition-colors"
         />
       </div>
     );
   };
 
   return (
-    <section className="flex flex-col bg-[#0e121a] border-b border-[#1f2633] shrink-0">
+    <section
+      aria-label="Arrangement Timeline"
+      className="flex flex-col bg-[var(--surface-0)] border-b border-white/10 shrink-0"
+    >
       <div className="flex min-h-0 max-h-[250px] overflow-y-auto">
         {/* Left Track Headers Column */}
-        <div className="w-[232px] shrink-0 bg-[#121620] border-r border-[#1f2633] flex flex-col select-none">
+        <div className="w-[232px] shrink-0 studio-chassis border-r border-white/10 flex flex-col select-none">
           {/* Ruler corner */}
-          <div className="h-7 px-2.5 border-b border-[#1f2633] flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+          <div className="h-7 px-2.5 border-b border-white/10 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
             <span>Arrangement</span>
-            <span className="font-mono text-slate-500">{project.tracks.length} TRK</span>
+            <span className="font-mono text-zinc-500 tabular-nums">{project.tracks.length} TRK</span>
           </div>
 
           {/* Track headers */}
@@ -273,14 +284,14 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                 key={track.id}
                 onClick={() => selectTrack(track.id)}
                 style={{ height: ROW_HEIGHT }}
-                className={`relative px-2.5 border-b border-[#1b2230] flex items-center gap-2 cursor-pointer transition-colors ${
-                  isSelected ? 'bg-[#1a2232]' : 'hover:bg-[#161c28]'
-                } ${isDimmed ? 'opacity-55' : ''}`}
+                className={`relative px-2.5 border-b border-white/6 flex items-center gap-2 cursor-pointer transition-colors ${
+                  isSelected ? 'bg-white/[0.065]' : 'hover:bg-white/[0.03]'
+                } ${isDimmed ? 'opacity-50' : ''}`}
               >
                 {/* Left selection color bar */}
                 <div
-                  className="absolute left-0 top-0 bottom-0 w-1"
-                  style={{ backgroundColor: isSelected ? track.color : `${track.color}66` }}
+                  className="absolute left-0 top-0 bottom-0 w-[3px]"
+                  style={{ backgroundColor: isSelected ? track.color : `${track.color}55` }}
                 />
 
                 {/* Activity LED */}
@@ -299,7 +310,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                         if (e.key === 'Enter' || e.key === 'Escape') setEditingTrackId(null);
                       }}
                       onClick={(e) => e.stopPropagation()}
-                      className="w-full bg-[#0c1018] border border-cyan-400 rounded px-1 text-xs text-white focus:outline-none"
+                      className="w-full studio-well border border-amber-400/70 rounded px-1 text-xs text-white focus:outline-none"
                     />
                   ) : (
                     <div
@@ -308,7 +319,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                         setEditingTrackId(track.id);
                       }}
                       title="Click to patch track, double-click to rename"
-                      className="text-xs font-medium text-slate-100 truncate"
+                      className="text-xs font-medium text-zinc-100 truncate"
                     >
                       {track.name}
                     </div>
@@ -329,8 +340,8 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                     title="Mute track (zero-latency)"
                     className={`w-5 h-5 rounded text-[10px] font-bold transition-colors cursor-pointer ${
                       track.mixer.muted
-                        ? 'bg-amber-500/30 text-amber-200 border border-amber-400/60'
-                        : 'bg-[#1c2333] text-slate-400 hover:text-slate-200 border border-[#2a3347]'
+                        ? 'bg-amber-500 text-zinc-950 border border-amber-300/60'
+                        : 'studio-btn text-zinc-400 hover:text-zinc-100'
                     }`}
                   >
                     M
@@ -344,8 +355,8 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                     title="Solo track (zero-latency)"
                     className={`w-5 h-5 rounded text-[10px] font-bold transition-colors cursor-pointer ${
                       track.mixer.solo
-                        ? 'bg-cyan-500/30 text-cyan-200 border border-cyan-400/60'
-                        : 'bg-[#1c2333] text-slate-400 hover:text-slate-200 border border-[#2a3347]'
+                        ? 'bg-sky-400 text-zinc-950 border border-sky-200/60'
+                        : 'studio-btn text-zinc-400 hover:text-zinc-100'
                     }`}
                   >
                     S
@@ -358,7 +369,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                         deleteTrack(track.id);
                       }}
                       title="Delete track"
-                      className="w-5 h-5 rounded flex items-center justify-center text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                      className="w-5 h-5 rounded flex items-center justify-center text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
@@ -369,44 +380,51 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
           })}
 
           {/* Add track buttons */}
-          <div className="p-1.5 flex items-center gap-1 bg-[#10141d]">
+          <div className="p-1.5 flex items-center gap-1 bg-[var(--surface-0)]">
             <button
+              id="add-synth-track-btn"
               type="button"
               onClick={() => addTrack('synth')}
-              className="flex-1 flex items-center justify-center gap-1 py-1 rounded text-[10px] font-medium bg-[#18202e] hover:bg-[#222c40] text-slate-300 border border-[#263146] cursor-pointer"
+              className="studio-btn flex-1 flex items-center justify-center gap-1 py-1 rounded text-[10px] font-medium text-zinc-300 hover:text-white cursor-pointer"
             >
-              <Music className="w-3 h-3 text-cyan-400" />
+              <Music className="w-3 h-3 text-sky-400" />
               Synth
             </button>
             <button
+              id="add-drums-track-btn"
               type="button"
               onClick={() => addTrack('drums')}
-              className="flex-1 flex items-center justify-center gap-1 py-1 rounded text-[10px] font-medium bg-[#18202e] hover:bg-[#222c40] text-slate-300 border border-[#263146] cursor-pointer"
+              className="studio-btn flex-1 flex items-center justify-center gap-1 py-1 rounded text-[10px] font-medium text-zinc-300 hover:text-white cursor-pointer"
             >
               <Drum className="w-3 h-3 text-amber-400" />
               Drums
             </button>
             <button
+              id="add-code-track-btn"
               type="button"
               onClick={() => addTrack('code')}
-              className="flex-1 flex items-center justify-center gap-1 py-1 rounded text-[10px] font-medium bg-[#18202e] hover:bg-[#222c40] text-slate-300 border border-[#263146] cursor-pointer"
+              className="studio-btn flex-1 flex items-center justify-center gap-1 py-1 rounded text-[10px] font-medium text-zinc-300 hover:text-white cursor-pointer"
             >
-              <Code2 className="w-3 h-3 text-pink-400" />
+              <Code2 className="w-3 h-3 text-emerald-400" />
               Code
             </button>
           </div>
         </div>
 
         {/* Right Scrollable Arrangement Grid */}
-        <div className="flex-1 overflow-x-auto relative bg-[#0b0e14]">
+        <div className="flex-1 overflow-x-auto relative bg-[var(--surface-well)]">
           <div style={{ width: totalWidth }} className="relative">
             {/* Bar Ruler + Draggable Loop Bracket */}
-            <div className="h-7 border-b border-[#1f2633] bg-[#10141e] relative flex select-none">
+            <div className="h-7 border-b border-white/10 bg-[var(--surface-1)] relative flex select-none">
               {Array.from({ length: project.totalBars }, (_, barIdx) => (
                 <div
                   key={barIdx}
                   style={{ width: BAR_WIDTH }}
-                  className="border-r border-[#1c2330] px-1.5 pt-1 text-[10px] font-mono text-slate-400 shrink-0"
+                  className={`border-r px-1.5 pt-1 text-[10px] font-mono shrink-0 tabular-nums ${
+                    (barIdx + 1) % 4 === 0
+                      ? 'border-white/15 text-zinc-300'
+                      : 'border-white/6 text-zinc-500'
+                  }`}
                 >
                   {barIdx + 1}
                 </div>
@@ -419,7 +437,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                     left: project.loopStart * BAR_WIDTH,
                     width: (project.loopEnd - project.loopStart) * BAR_WIDTH,
                   }}
-                  className="absolute top-0 bottom-0 bg-cyan-400/12 border-t-2 border-cyan-400 pointer-events-none"
+                  className="absolute top-0 bottom-0 bg-amber-500/12 border-t-2 border-amber-400 pointer-events-none"
                 >
                   <div
                     onPointerDown={(e) =>
@@ -433,7 +451,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                     onPointerMove={handlePointerMove}
                     onPointerUp={endPointerDrag}
                     title="Drag loop start"
-                    className="pointer-events-auto absolute left-0 top-0 bottom-0 w-2.5 bg-cyan-400/60 hover:bg-cyan-300 cursor-ew-resize"
+                    className="pointer-events-auto absolute left-0 top-0 bottom-0 w-2 bg-amber-400/75 hover:bg-amber-300 cursor-ew-resize"
                   />
                   <div
                     onPointerDown={(e) =>
@@ -447,7 +465,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                     onPointerMove={handlePointerMove}
                     onPointerUp={endPointerDrag}
                     title="Drag loop end"
-                    className="pointer-events-auto absolute right-0 top-0 bottom-0 w-2.5 bg-cyan-400/60 hover:bg-cyan-300 cursor-ew-resize"
+                    className="pointer-events-auto absolute right-0 top-0 bottom-0 w-2 bg-amber-400/75 hover:bg-amber-300 cursor-ew-resize"
                   />
                 </div>
               )}
@@ -461,7 +479,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                   {project.loopStart > 0 && (
                     <div
                       style={{ left: 0, width: project.loopStart * BAR_WIDTH }}
-                      className="absolute top-0 bottom-0 bg-black/40 pointer-events-none z-10"
+                      className="absolute top-0 bottom-0 bg-black/45 pointer-events-none z-10"
                     />
                   )}
                   {project.loopEnd < project.totalBars && (
@@ -470,7 +488,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                         left: project.loopEnd * BAR_WIDTH,
                         width: (project.totalBars - project.loopEnd) * BAR_WIDTH,
                       }}
-                      className="absolute top-0 bottom-0 bg-black/40 pointer-events-none z-10"
+                      className="absolute top-0 bottom-0 bg-black/45 pointer-events-none z-10"
                     />
                   )}
                 </>
@@ -485,18 +503,18 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                     onDoubleClick={(e) => handleLaneDoubleClick(track, e)}
                     style={{ height: ROW_HEIGHT }}
                     title="Double-click an empty bar to add a clip"
-                    className={`relative border-b border-[#181f2b] flex ${
-                      isSelected ? 'bg-[#121722]' : 'bg-[#0c1017]'
+                    className={`relative border-b border-white/6 flex ${
+                      isSelected ? 'bg-white/[0.03]' : 'bg-transparent'
                     }`}
                   >
-                    {/* Vertical bar grid lines */}
+                    {/* Vertical bar grid lines with subtle 4-bar phrase shading */}
                     {Array.from({ length: project.totalBars }, (_, barIdx) => (
                       <div
                         key={barIdx}
                         style={{ width: BAR_WIDTH }}
                         className={`h-full border-r shrink-0 ${
-                          (barIdx + 1) % 4 === 0 ? 'border-[#252e40]' : 'border-[#161c27]'
-                        }`}
+                          (barIdx + 1) % 4 === 0 ? 'border-white/12' : 'border-white/[0.045]'
+                        } ${Math.floor(barIdx / 4) % 2 === 1 ? 'bg-white/[0.014]' : ''}`}
                       />
                     ))}
 
@@ -507,10 +525,10 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
               })}
 
               {/* Hint row matching add-track bar */}
-              <div className="h-[34px] px-3 flex items-center gap-2 text-[10px] text-slate-500">
+              <div className="h-[34px] px-3 flex items-center gap-2 text-[10px] text-zinc-500">
                 <Plus className="w-3 h-3" />
                 <span>
-                  Double-click any track lane to create a clip • Drag clips to arrange • Drag right edge to resize • Click a clip to override pattern or write raw Strudel code
+                  Double-click a lane to create a Clip · Double-click a Clip for Grid Editor · Drag right edge to resize
                 </span>
               </div>
 
@@ -518,10 +536,8 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
               <div
                 ref={playheadRef}
                 style={{ transform: `translateX(${effectiveStart * BAR_WIDTH}px)` }}
-                className={`absolute top-0 bottom-0 w-px z-20 pointer-events-none ${
-                  isPlaying
-                    ? 'bg-cyan-300 shadow-[0_0_8px_rgba(34,211,238,0.9)]'
-                    : 'bg-slate-600/60'
+                className={`absolute top-0 bottom-0 w-[1.5px] z-20 pointer-events-none ${
+                  isPlaying ? 'bg-amber-400' : 'bg-zinc-600/60'
                 }`}
               />
             </div>

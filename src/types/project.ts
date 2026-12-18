@@ -162,6 +162,30 @@ export interface Track {
   clips: TimelineClip[];
 }
 
+export type CustomSampleSource =
+  | {
+      id: string;
+      kind: 'url';
+      url: string;
+    }
+  | {
+      id: string;
+      kind: 'file';
+      name: string;
+      fileName: string;
+      blobUrl: string;
+    };
+
+export function sanitizeSampleName(raw: string): string {
+  const stem = raw.replace(/\.[^/.]+$/, '');
+  const clean = stem
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  if (!clean) return 'sample';
+  return /^[0-9]/.test(clean) ? `s_${clean}` : clean;
+}
+
 export interface ProjectDocument {
   id: string;
   name: string;
@@ -172,6 +196,7 @@ export interface ProjectDocument {
   loopEnd: number;
   loopEnabled: boolean;
   tracks: Track[];
+  customSamples?: CustomSampleSource[];
 }
 
 /**
@@ -193,6 +218,10 @@ export function isValidProjectDocument(value: unknown): value is ProjectDocument
     !Array.isArray(doc.tracks) ||
     doc.tracks.length === 0
   ) {
+    return false;
+  }
+
+  if (doc.customSamples !== undefined && !Array.isArray(doc.customSamples)) {
     return false;
   }
 
@@ -377,12 +406,12 @@ export const NODE_TEMPLATES: Record<PatchNodeType, NodeTemplate> = {
 };
 
 export const TRACK_COLORS = [
-  '#22d3ee', // cyan
-  '#f472b6', // pink
-  '#a78bfa', // violet
-  '#34d399', // emerald
-  '#fbbf24', // amber
-  '#fb7185', // rose
-  '#60a5fa', // blue
-  '#f97316', // orange
+  '#f59e0b', // warm amber
+  '#38bdf8', // steel sky
+  '#34d399', // sage mint
+  '#fb923c', // tangerine coral
+  '#eab308', // brass gold
+  '#f43f5e', // signal rose
+  '#2dd4bf', // studio teal
+  '#d97706', // ochre
 ];

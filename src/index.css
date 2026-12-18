@@ -4,7 +4,32 @@
 @layer base {
   :root {
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    /* Warm anodized graphite hardware palette (HSL) */
+    --surface-0: hsl(220, 10%, 7.5%);
+    --surface-1: hsl(220, 9%, 10.5%);
+    --surface-2: hsl(220, 8%, 13.5%);
+    --surface-3: hsl(220, 7%, 17.5%);
+    --surface-well: hsl(220, 11%, 5.8%);
+
+    --border-subtle: hsla(220, 14%, 100%, 0.06);
+    --border-default: hsla(220, 14%, 100%, 0.11);
+    --border-strong: hsla(220, 14%, 100%, 0.2);
+
+    --text-primary: hsl(220, 15%, 92%);
+    --text-secondary: hsl(220, 10%, 66%);
+    --text-muted: hsl(220, 8%, 46%);
+
+    /* Studio hardware signal accents (no purple/violet on dark) */
+    --accent-amber: hsl(34, 92%, 56%);
+    --accent-amber-soft: hsla(34, 92%, 56%, 0.16);
+    --accent-mint: hsl(154, 58%, 48%);
+    --accent-mint-soft: hsla(154, 58%, 48%, 0.16);
+    --accent-sky: hsl(200, 78%, 58%);
+    --accent-sky-soft: hsla(200, 78%, 58%, 0.16);
+    --accent-danger: hsl(4, 78%, 58%);
+    --accent-danger-soft: hsla(4, 78%, 58%, 0.16);
   }
 
   * {
@@ -20,8 +45,8 @@
     padding: 0;
     overflow: hidden;
     font-family: var(--font-sans);
-    background-color: #0b0d11;
-    color: #e6e9ef;
+    background-color: var(--surface-0);
+    color: var(--text-primary);
   }
 
   code,
@@ -29,37 +54,79 @@
   .font-mono {
     font-family: var(--font-mono);
   }
+
+  ::selection {
+    background: hsla(34, 92%, 56%, 0.28);
+    color: #ffffff;
+  }
 }
 
-/* Custom sleek studio scrollbars */
+/* Subtle tactile anodized chassis texture + specular depth */
+.studio-chassis {
+  background-color: var(--surface-1);
+  background-image:
+    linear-gradient(180deg, hsla(0, 0%, 100%, 0.025) 0%, transparent 100%),
+    radial-gradient(circle at 1px 1px, hsla(0, 0%, 100%, 0.018) 1px, transparent 0);
+  background-size: 100% 100%, 4px 4px;
+}
+
+.studio-well {
+  background-color: var(--surface-well);
+  box-shadow: inset 0 1px 3px hsla(0, 0%, 0%, 0.55), 0 1px 0 hsla(0, 0%, 100%, 0.04);
+}
+
+.studio-module {
+  background: linear-gradient(180deg, hsl(220, 8%, 14.5%) 0%, hsl(220, 9%, 11.5%) 100%);
+  box-shadow:
+    inset 0 1px 0 hsla(0, 0%, 100%, 0.08),
+    0 10px 24px -6px hsla(0, 0%, 0%, 0.65);
+}
+
+.studio-btn {
+  background: linear-gradient(180deg, hsl(220, 8%, 17%) 0%, hsl(220, 9%, 13.5%) 100%);
+  border: 1px solid var(--border-default);
+  box-shadow: inset 0 1px 0 hsla(0, 0%, 100%, 0.06), 0 1px 2px hsla(0, 0%, 0%, 0.35);
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.08s ease;
+}
+
+.studio-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, hsl(220, 8%, 21%) 0%, hsl(220, 9%, 16.5%) 100%);
+  border-color: var(--border-strong);
+}
+
+.studio-btn:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+
+/* Custom sleek scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0d1016;
+  background: var(--surface-0);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #252c38;
+  background: hsl(220, 8%, 22%);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #364154;
+  background: hsl(220, 8%, 31%);
 }
 
-/* React Flow studio dark overrides */
+/* React Flow hardware patch bay styling */
 .react-flow {
-  --xy-background-color: #0d1016;
-  --xy-edge-stroke-default: #4b5a72;
-  --xy-edge-stroke-selected-default: #22d3ee;
-  --xy-connectionline-stroke-default: #22d3ee;
-  --xy-controls-button-background-color: #161b24;
-  --xy-controls-button-background-color-hover: #212836;
-  --xy-controls-button-color: #cbd5e1;
-  --xy-controls-button-border-color: #273042;
+  --xy-background-color: hsl(220, 11%, 6.5%);
+  --xy-edge-stroke-default: hsl(220, 10%, 38%);
+  --xy-edge-stroke-selected-default: hsl(34, 92%, 56%);
+  --xy-connectionline-stroke-default: hsl(34, 92%, 56%);
+  --xy-controls-button-background-color: hsl(220, 9%, 13%);
+  --xy-controls-button-background-color-hover: hsl(220, 8%, 18%);
+  --xy-controls-button-color: hsl(220, 12%, 80%);
+  --xy-controls-button-border-color: hsla(220, 14%, 100%, 0.1);
 }
 
 .react-flow__node {
@@ -71,10 +138,11 @@
 }
 
 .react-flow__handle {
-  width: 10px;
-  height: 10px;
-  border: 2px solid #0d1016;
-  transition: transform 0.12s ease, background-color 0.12s ease;
+  width: 11px;
+  height: 11px;
+  border: 2px solid hsl(220, 11%, 7%);
+  box-shadow: 0 0 0 1px hsla(0, 0%, 100%, 0.15);
+  transition: transform 0.12s ease;
 }
 
 .react-flow__handle:hover {
@@ -85,18 +153,21 @@
   display: none;
 }
 
-/* Tactile range sliders for mixer & node controls */
+/* Tactile horizontal hardware sliders */
 input[type='range'].studio-slider {
   -webkit-appearance: none;
   appearance: none;
   background: transparent;
   cursor: pointer;
+  height: 14px;
 }
 
 input[type='range'].studio-slider::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 9999px;
-  background: #232a36;
+  background: hsl(220, 11%, 6%);
+  border: 1px solid hsla(0, 0%, 100%, 0.06);
+  box-shadow: inset 0 1px 2px hsla(0, 0%, 0%, 0.7);
 }
 
 input[type='range'].studio-slider::-webkit-slider-thumb {
@@ -104,15 +175,59 @@ input[type='range'].studio-slider::-webkit-slider-thumb {
   appearance: none;
   width: 12px;
   height: 12px;
-  border-radius: 9999px;
-  background: #e2e8f0;
-  border: 2px solid #0b0d11;
-  margin-top: -4px;
-  box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.4);
-  transition: transform 0.1s ease, background-color 0.1s ease;
+  border-radius: 3px;
+  background: linear-gradient(180deg, hsl(220, 12%, 88%) 0%, hsl(220, 10%, 66%) 100%);
+  border: 1px solid hsl(220, 12%, 10%);
+  margin-top: -5px;
+  box-shadow: 0 1px 3px hsla(0, 0%, 0%, 0.7);
+  transition: background 0.1s ease, transform 0.1s ease;
 }
 
 input[type='range'].studio-slider:hover::-webkit-slider-thumb {
-  background: #22d3ee;
-  transform: scale(1.1);
+  background: linear-gradient(180deg, #ffffff 0%, hsl(34, 92%, 64%) 100%);
+  transform: scale(1.06);
+}
+
+/* Machined vertical console fader */
+input[type='range'].studio-fader {
+  -webkit-appearance: none;
+  appearance: none;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  background: transparent;
+  cursor: ns-resize;
+  width: 24px;
+  height: 100%;
+}
+
+input[type='range'].studio-fader::-webkit-slider-runnable-track {
+  width: 4px;
+  border-radius: 9999px;
+  background: hsl(220, 12%, 5%);
+  box-shadow: inset 0 1px 3px hsla(0, 0%, 0%, 0.85), 1px 0 0 hsla(0, 0%, 100%, 0.05);
+}
+
+input[type='range'].studio-fader::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 12px;
+  border-radius: 2px;
+  background: linear-gradient(
+    180deg,
+    hsl(220, 10%, 76%) 0%,
+    hsl(220, 9%, 56%) 46%,
+    hsl(220, 12%, 16%) 48%,
+    hsl(220, 12%, 16%) 52%,
+    hsl(220, 9%, 64%) 54%,
+    hsl(220, 10%, 48%) 100%
+  );
+  border: 1px solid hsl(220, 12%, 10%);
+  margin-left: -8px;
+  box-shadow: 0 2px 5px hsla(0, 0%, 0%, 0.75);
+  transition: filter 0.1s ease;
+}
+
+input[type='range'].studio-fader:hover::-webkit-slider-thumb {
+  filter: brightness(1.15);
 }

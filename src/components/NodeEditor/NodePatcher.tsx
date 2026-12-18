@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Background,
   BackgroundVariant,
@@ -12,7 +12,7 @@ import {
   type Node,
   type NodeChange,
 } from '@xyflow/react';
-import { AlertTriangle, Plus } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Plus } from 'lucide-react';
 import { useProjectStore } from '../../store/useProjectStore';
 import { NODE_TEMPLATES, type PatchNodeType } from '../../types/project';
 import { AudioModuleNode, type AudioNodeData } from './AudioModuleNode';
@@ -22,12 +22,14 @@ interface NodePatcherProps {
   trackWarnings: string[];
 }
 
-const PALETTE_GROUPS: Array<{ title: string; color: string; types: PatchNodeType[] }> = [
-  { title: 'Source', color: 'text-cyan-300', types: ['notePattern', 'drumPattern', 'synthVoice', 'rawCode'] },
-  { title: 'Mix', color: 'text-indigo-300', types: ['stack'] },
-  { title: 'Transform', color: 'text-violet-300', types: ['speed', 'euclid', 'scale', 'groove', 'rawChain'] },
-  { title: 'FX', color: 'text-emerald-300', types: ['filter', 'envelope', 'delay', 'reverb', 'drive'] },
+const PALETTE_GROUPS: Array<{ title: string; dotColor: string; types: PatchNodeType[] }> = [
+  { title: 'Source', dotColor: '#38bdf8', types: ['notePattern', 'drumPattern', 'synthVoice', 'rawCode'] },
+  { title: 'Mix', dotColor: '#94a3b8', types: ['stack'] },
+  { title: 'Transform', dotColor: '#f59e0b', types: ['speed', 'euclid', 'scale', 'groove', 'rawChain'] },
+  { title: 'FX', dotColor: '#34d399', types: ['filter', 'envelope', 'delay', 'reverb', 'drive'] },
 ];
+
+const QUICK_ADD_TYPES: PatchNodeType[] = ['filter', 'delay', 'reverb'];
 
 const nodeTypes = {
   audioModule: AudioModuleNode,
@@ -46,9 +48,24 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
   const deleteEdge = useProjectStore((s) => s.deleteEdge);
   const addClip = useProjectStore((s) => s.addClip);
 
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
   const { fitView } = useReactFlow();
 
   const track = project.tracks.find((t) => t.id === selectedTrackId) ?? project.tracks[0];
+
+  // Close Add Module menu on outside click
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as globalThis.Node)) {
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', handlePointerDown);
+    return () => window.removeEventListener('mousedown', handlePointerDown);
+  }, [menuOpen]);
 
   // Auto-fit when switching tracks, loading a preset, or adding/removing nodes
   useEffect(() => {
@@ -82,7 +99,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
       target: e.target,
       animated: isPlaying,
       style: {
-        stroke: isPlaying ? track.color : '#4a5a75',
+        stroke: isPlaying ? track.color : '#525b6b',
         strokeWidth: 2,
       },
     }));
@@ -131,66 +148,108 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
   );
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 min-h-0 bg-[#0d1016]">
-      {/* Node Editor Header + Quick Add Palette */}
-      <div className="shrink-0 bg-[#121620] border-b border-[#1f2633] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 select-none">
+    <div className="flex-1 flex flex-col min-w-0 min-h-0 bg-[var(--surface-well)]">
+      {/* Compact Single-Row Patch Header */}
+      <div className="h-9 shrink-0 studio-chassis border-b border-white/10 px-3 flex items-center justify-between gap-2 select-none">
         <div className="flex items-center gap-2 min-w-0">
           <span
             className="w-2.5 h-2.5 rounded-sm shrink-0"
             style={{ backgroundColor: track.color }}
           />
-          <span className="text-xs font-semibold text-slate-100 truncate">
-            {track.name} Patcher
+          <span className="text-xs font-semibold text-zinc-100 truncate">
+            {track.name} Patch
           </span>
-          <span className="text-[10px] font-mono text-slate-400">
-            ({track.nodes.length} nodes)
+          <span className="text-[10px] font-mono text-zinc-500 tabular-nums shrink-0">
+            {track.nodes.length} mod
           </span>
 
           {!hasClipInLoop && (
             <button
               type="button"
               onClick={() => addClip(track.id, project.loopStart, Math.min(4, project.loopEnd - project.loopStart))}
-              className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-amber-500/15 text-amber-200 border border-amber-400/40 hover:bg-amber-500/25 cursor-pointer"
+              className="studio-btn flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium text-amber-300 hover:text-amber-200 cursor-pointer shrink-0"
             >
               <Plus className="w-3 h-3" />
-              Add Clip in Loop to Hear Track
+              Add Clip in Loop
             </button>
           )}
 
           {trackWarnings.length > 0 && (
             <span
               title={trackWarnings.join('\n')}
-              className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] bg-rose-500/15 text-rose-300 border border-rose-500/35"
+              className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] bg-rose-500/15 text-rose-300 border border-rose-500/30 truncate"
             >
-              <AlertTriangle className="w-3 h-3" />
-              {trackWarnings[0]}
+              <AlertTriangle className="w-3 h-3 shrink-0" />
+              <span className="truncate">{trackWarnings[0]}</span>
             </span>
           )}
         </div>
 
-        {/* Categorized Add Node Buttons */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {PALETTE_GROUPS.map((group) => (
-            <div
-              key={group.title}
-              className="flex items-center gap-1 bg-[#0b0e15] border border-[#222a3a] rounded px-1.5 py-0.5"
+        {/* Quick Inserts + Categorized Add Module Menu */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <div className="hidden md:flex items-center gap-1">
+            {QUICK_ADD_TYPES.map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => addNode(track.id, t)}
+                title={`Add ${NODE_TEMPLATES[t].label}: ${NODE_TEMPLATES[t].shortDesc}`}
+                className="studio-btn px-2 py-1 rounded text-[10px] font-medium text-zinc-300 hover:text-white cursor-pointer"
+              >
+                +{NODE_TEMPLATES[t].label.split(' ')[0]}
+              </button>
+            ))}
+          </div>
+
+          <div ref={menuRef} className="relative">
+            <button
+              id="add-module-btn"
+              type="button"
+              onClick={() => setMenuOpen((o) => !o)}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium border transition-colors cursor-pointer ${
+                menuOpen
+                  ? 'bg-white/12 text-amber-300 border-white/25'
+                  : 'studio-btn text-zinc-100 hover:text-amber-200'
+              }`}
             >
-              <span className={`text-[9px] font-bold uppercase tracking-wider pr-0.5 ${group.color}`}>
-                {group.title}
-              </span>
-              {group.types.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => addNode(track.id, t)}
-                  title={`Add ${NODE_TEMPLATES[t].label}: ${NODE_TEMPLATES[t].shortDesc}`}
-                  className="px-1.5 py-0.5 rounded text-[10px] text-slate-300 hover:text-white hover:bg-[#1e2636] transition-colors cursor-pointer"
-                >
-                  +{NODE_TEMPLATES[t].label.split(' ')[0]}
-                </button>
-              ))}
-            </div>
-          ))}
+              <Plus className="w-3 h-3 text-amber-400" />
+              <span>Add Module</span>
+              <ChevronDown className="w-3 h-3 text-zinc-400" />
+            </button>
+
+            {menuOpen && (
+              <div className="absolute right-0 top-8 z-50 w-[330px] rounded-lg studio-module border border-white/15 p-2.5 grid grid-cols-2 gap-2.5 text-xs">
+                {PALETTE_GROUPS.map((group) => (
+                  <div key={group.title} className="flex flex-col gap-1">
+                    <div className="flex items-center gap-1.5 px-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                      <span
+                        className="w-1.5 h-1.5 rounded-full"
+                        style={{ backgroundColor: group.dotColor }}
+                      />
+                      {group.title}
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      {group.types.map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => {
+                            addNode(track.id, t);
+                            setMenuOpen(false);
+                          }}
+                          title={NODE_TEMPLATES[t].shortDesc}
+                          className="w-full text-left px-2 py-1 rounded text-[11px] text-zinc-200 hover:bg-white/10 hover:text-white transition-colors cursor-pointer flex items-center justify-between gap-1"
+                        >
+                          <span className="truncate">{NODE_TEMPLATES[t].label}</span>
+                          <Plus className="w-3 h-3 text-zinc-500 shrink-0" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -210,7 +269,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
           deleteKeyCode={['Backspace', 'Delete']}
           proOptions={{ hideAttribution: true }}
         >
-          <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="#222a3a" />
+          <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="#262b35" />
           <Controls showInteractive={false} />
         </ReactFlow>
       </div>

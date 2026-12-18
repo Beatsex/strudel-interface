@@ -245,6 +245,26 @@ class StrudelEngine {
     );
   }
 
+  /**
+   * Load a Strudel sample manifest URL (e.g. github:user/repo, https://.../strudel.json, local:).
+   */
+  async loadSampleUrl(url: string): Promise<void> {
+    const trimmed = url.trim();
+    if (!trimmed) throw new Error('Sample URL cannot be empty.');
+    await this.unlockAudio();
+    await samples(trimmed);
+  }
+
+  /**
+   * Register a local audio file via Blob URL into superdough's soundMap for immediate playback.
+   */
+  async registerLocalSample(name: string, file: File): Promise<string> {
+    await this.unlockAudio();
+    const blobUrl = URL.createObjectURL(file);
+    await samples({ [name]: blobUrl });
+    return blobUrl;
+  }
+
   subscribeTelemetry(listener: TelemetryListener): () => void {
     this.telemetryListeners.add(listener);
     if (this.isPlaying && this.rafId === null) {

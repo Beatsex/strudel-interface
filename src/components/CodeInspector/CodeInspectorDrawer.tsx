@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { AlertCircle, AlertTriangle, Check, Copy, ExternalLink } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Check, Copy, Download, ExternalLink } from 'lucide-react';
 import { buildStrudelUrl } from '../../compiler/compileProject';
 
 interface CodeInspectorDrawerProps {
+  projectName: string;
   cleanCode: string;
   runtimeCode: string;
   warnings: string[];
@@ -10,6 +11,7 @@ interface CodeInspectorDrawerProps {
 }
 
 export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.memo(({
+  projectName,
   cleanCode,
   runtimeCode,
   warnings,
@@ -31,18 +33,32 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
     }
   };
 
+  const handleDownload = () => {
+    const slug = projectName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'pattern';
+    const blob = new Blob([cleanCode], { type: 'text/javascript;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${slug}.strudel.js`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
-    <aside className="w-[320px] xl:w-[370px] shrink-0 bg-[#0d1118] border-l border-[#1f2633] flex flex-col min-h-0">
+    <aside
+      aria-label="Compiled Strudel Code Inspector"
+      className="w-[320px] xl:w-[370px] shrink-0 bg-[var(--surface-well)] border-l border-white/10 flex flex-col min-h-0"
+    >
       {/* Header */}
-      <div className="h-9 px-3 border-b border-[#1f2633] flex items-center justify-between gap-2 select-none">
-        <div className="flex items-center bg-[#090c12] border border-[#222a3a] rounded p-0.5">
+      <div className="h-9 px-3 studio-chassis border-b border-white/10 flex items-center justify-between gap-2 select-none">
+        <div className="flex items-center studio-well border border-white/10 rounded p-0.5">
           <button
             type="button"
             onClick={() => setViewMode('clean')}
             className={`px-2 py-0.5 rounded text-[10px] font-semibold transition-colors cursor-pointer ${
               viewMode === 'clean'
-                ? 'bg-cyan-500/20 text-cyan-200'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-white/12 text-amber-300'
+                : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
             Clean Strudel
@@ -52,8 +68,8 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
             onClick={() => setViewMode('runtime')}
             className={`px-2 py-0.5 rounded text-[10px] font-semibold transition-colors cursor-pointer ${
               viewMode === 'runtime'
-                ? 'bg-emerald-500/20 text-emerald-200'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-white/12 text-emerald-300'
+                : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
             Runtime (ref)
@@ -62,20 +78,31 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
 
         <div className="flex items-center gap-1">
           <button
+            id="copy-strudel-btn"
             type="button"
             onClick={handleCopy}
             title="Copy compiled Strudel code"
-            className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-medium bg-[#182030] hover:bg-[#232f46] text-slate-200 border border-[#263248] transition-colors cursor-pointer"
+            className="studio-btn flex items-center gap-1 px-2 py-1 rounded text-[10px] font-medium text-zinc-200 cursor-pointer"
           >
             {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
             <span>{copied ? 'Copied' : 'Copy'}</span>
           </button>
+          <button
+            id="download-strudel-btn"
+            type="button"
+            onClick={handleDownload}
+            title="Download standalone .strudel.js file for strudel.cc"
+            className="studio-btn p-1 rounded text-zinc-200 cursor-pointer"
+          >
+            <Download className="w-3 h-3" />
+          </button>
           <a
+            id="open-strudel-link"
             href={strudelUrl}
             target="_blank"
             rel="noopener noreferrer"
-            title="Open clean Strudel code in strudel.cc"
-            className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-medium bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/35 transition-colors"
+            title="Open standalone code directly in strudel.cc"
+            className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 transition-colors"
           >
             <ExternalLink className="w-3 h-3" />
             <span>strudel.cc</span>
@@ -85,7 +112,7 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
 
       {/* Eval Error Banner */}
       {evalError && (
-        <div className="px-3 py-2 bg-rose-950/60 border-b border-rose-500/40 flex items-start gap-2 text-[11px] text-rose-200">
+        <div className="px-3 py-2 bg-rose-950/60 border-b border-rose-500/35 flex items-start gap-2 text-[11px] text-rose-200">
           <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />
           <div className="min-w-0">
             <div className="font-semibold text-rose-300">Strudel Eval Error (previous pattern kept playing)</div>
@@ -109,30 +136,30 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
       )}
 
       {/* Code Viewer */}
-      <div className="flex-1 overflow-auto p-3 bg-[#090c12]">
-        <pre className="m-0 font-mono text-[11px] leading-relaxed text-slate-200 whitespace-pre-wrap break-words">
+      <div className="flex-1 overflow-auto p-3 studio-well">
+        <pre className="m-0 font-mono text-[11px] leading-relaxed text-zinc-200 whitespace-pre-wrap break-words">
           {displayedCode}
         </pre>
       </div>
 
       {/* Attribution Footer (AGPL-3.0 & Strudel FAQ compliance) */}
-      <div className="px-3 py-1.5 bg-[#10141d] border-t border-[#1f2633] flex items-center justify-between text-[10px] text-slate-500">
+      <footer className="px-3 py-1.5 studio-chassis border-t border-white/10 flex items-center justify-between text-[10px] text-zinc-500">
         <span>
           Audio &amp; pattern engine:{' '}
           <a
             href="https://strudel.cc"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-slate-400 hover:text-cyan-300 underline decoration-slate-600"
+            className="text-zinc-400 hover:text-amber-300 underline decoration-zinc-600"
           >
             Strudel
           </a>{' '}
           (AGPL-3.0)
         </span>
-        <span className="font-mono">
+        <span className="font-mono tabular-nums">
           {displayedCode.split('\n').length} lines
         </span>
-      </div>
+      </footer>
     </aside>
   );
 });

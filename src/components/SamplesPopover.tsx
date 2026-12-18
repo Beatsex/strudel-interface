@@ -1,0 +1,217 @@
+import React, { useRef, useState } from 'react';
+import { FileAudio, Link2, Plus, Trash2, Upload, Volume2, X } from 'lucide-react';
+import { strudelEngine } from '../engine/strudelEngine';
+import { useProjectStore } from '../store/useProjectStore';
+import { sanitizeSampleName, type CustomSampleSource } from '../types/project';
+
+const EMPTY_SAMPLES: CustomSampleSource[] = [];
+
+export const SamplesPopover: React.FC = () => {
+  const customSamples = useProjectStore((s) => s.project.customSamples ?? EMPTY_SAMPLES);
+  const addCustomSample = useProjectStore((s) => s.addCustomSample);
+  const removeCustomSample = useProjectStore((s) => s.removeCustomSample);
+
+  const [open, setOpen] = useState(false);
+  const [urlInput, setUrlInput] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const audioFileRef = useRef<HTMLInputElement | null>(null);
+
+  const handleAddUrl = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = urlInput.trim();
+    if (!trimmed) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await strudelEngine.loadSampleUrl(trimmed);
+      addCustomSample({ kind: 'url', url: trimmed });
+      setUrlInput('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load sample pack URL');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUploadFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const usedNames = new Set(
+        customSamples.filter((s) => s.kind === 'file').map((s) => s.name),
+      );
+      for (const file of files) {
+        const base = sanitizeSampleName(file.name);
+        let name = base;
+        let idx = 2;
+        while (usedNames.has(name)) {
+          name = `${base}_${idx}`;
+          idx += 1;
+        }
+        usedNames.add(name);
+        const blobUrl = await strudelEngine.registerLocalSample(name, file);
+        addCustomSample({ kind: 'file', name, fileName: file.name, blobUrl });
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load local audio file');
+    } finally {
+      setBusy(false);
+      e.target.value = '';
+    }
+  };
+
+  return (
+    <div className="relative">
+      <button
+        id="samples-toggle-btn"
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        title="Load custom Strudel sample packs or local audio files"
+        className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
+          open || customSamples.length > 0
+            ? 'bg-white/10 text-amber-300 border-white/20'
+            : 'studio-btn text-zinc-300 hover:text-white'
+        }`}
+      >
+        <FileAudio className="w-3.5 h-3.5" />
+        <span className="hidden sm:inline">Samples</span>
+        {customSamples.length > 0 && (
+          <span className="px-1 rounded bg-amber-500/20 text-[10px] font-mono text-amber-200 tabular-nums">
+            {customSamples.length}
+          </span>
+        )}
+      </button>
+
+      {open && (
+        <div className="absolute right-0 top-10 z-50 w-[364px] rounded-lg studio-module border border-white/15 p-3.5 flex flex-col gap-3 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-zinc-100">Custom Samples</span>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="p-0.5 rounded text-zinc-400 hover:text-white cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {/* Sample Pack URL form (exported directly to strudel.cc!) */}
+          <form onSubmit={(e) => void handleAddUrl(e)} className="flex flex-col gap-1.5">
+            <label
+              htmlFor="sample-pack-url-input"
+              className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400"
+            >
+              Sample Pack URL (exports to strudel.cc)
+            </label>
+            <div className="flex items-center gap-1.5">
+              <input
+                id="sample-pack-url-input"
+                type="text"
+                value={urlInput}
+                onChange={(e) => setUrlInput(e.target.value)}
+                placeholder="github:user/repo, https://.../strudel.json, local:"
+                className="flex-1 studio-well border border-white/12 rounded px-2 py-1 font-mono text-[11px] text-amber-200 placeholder:text-zinc-500 focus:outline-none focus:border-amber-400/70"
+              />
+              <button
+                type="submit"
+                disabled={busy || !urlInput.trim()}
+                className="flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 disabled:opacity-40 cursor-pointer"
+              >
+                <Plus className="w-3 h-3" />
+                Load
+              </button>
+            </div>
+          </form>
+
+          {/* Local audio files upload */}
+          <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-white/8">
+            <div>
+              <div className="text-[11px] font-medium text-zinc-200">Local Audio Files</div>
+              <div className="text-[10px] text-zinc-400">
+                Plays immediately here as a Strudel sound name
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => audioFileRef.current?.click()}
+              className="studio-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded text-[11px] font-medium text-zinc-100 disabled:opacity-45 cursor-pointer shrink-0"
+            >
+              <Upload className="w-3 h-3 text-emerald-400" />
+              Add Audio
+            </button>
+            <input
+              ref={audioFileRef}
+              type="file"
+              accept="audio/*"
+              multiple
+              onChange={(e) => void handleUploadFiles(e)}
+              className="hidden"
+            />
+          </div>
+
+          {error && (
+            <div className="px-2 py-1.5 rounded bg-rose-500/15 border border-rose-500/35 text-[11px] text-rose-200">
+              {error}
+            </div>
+          )}
+
+          {/* Loaded custom samples list */}
+          {customSamples.length > 0 ? (
+            <div className="max-h-44 overflow-y-auto flex flex-col gap-1 pt-2 border-t border-white/8">
+              {customSamples.map((s) => (
+                <div
+                  key={s.id}
+                  className="flex items-center justify-between gap-2 px-2 py-1.5 rounded studio-well border border-white/8"
+                >
+                  {s.kind === 'url' ? (
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <Link2 className="w-3 h-3 text-amber-400 shrink-0" />
+                      <span className="font-mono text-[10px] text-amber-200 truncate" title={s.url}>
+                        {s.url}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <button
+                        type="button"
+                        aria-label={`Audition ${s.name}`}
+                        onClick={() => void strudelEngine.audition({ kind: 'drums', token: s.name })}
+                        title={`Audition "${s.name}"`}
+                        className="studio-btn p-1 rounded text-zinc-300 hover:text-amber-300 cursor-pointer shrink-0"
+                      >
+                        <Volume2 className="w-3 h-3" />
+                      </button>
+                      <div className="min-w-0">
+                        <div className="font-mono text-[11px] text-emerald-300 truncate">
+                          {s.name}
+                        </div>
+                        <div className="text-[9px] text-zinc-500 truncate">{s.fileName}</div>
+                      </div>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    aria-label="Remove custom sample"
+                    onClick={() => removeCustomSample(s.id)}
+                    className="p-1 rounded text-zinc-500 hover:text-rose-400 cursor-pointer shrink-0"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-[10px] text-zinc-500 leading-relaxed pt-2 border-t border-white/8">
+              Use any loaded sample name directly in a Step Sequencer lane, Drum Pattern, or Note Pattern (e.g.{' '}
+              <code className="text-zinc-300">s(&quot;my_kick&quot;)</code>).
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

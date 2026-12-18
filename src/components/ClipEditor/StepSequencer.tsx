@@ -129,12 +129,12 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden select-none">
       {/* Toolbar */}
-      <div className="shrink-0 px-3 py-1.5 bg-[#10141d] border-b border-[#1f2633] flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="shrink-0 px-3 py-1.5 bg-[var(--surface-1)] border-b border-white/8 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
             Steps / Bar
           </span>
-          <div className="flex items-center bg-[#090c12] border border-[#232c3d] rounded p-0.5">
+          <div className="flex items-center studio-well border border-white/10 rounded p-0.5">
             {([8, 16] as const).map((n) => (
               <button
                 key={n}
@@ -142,8 +142,8 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                 onClick={() => handleSetStepsPerBar(n)}
                 className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold cursor-pointer transition-colors ${
                   stepsPerBar === n
-                    ? 'bg-cyan-500/25 text-cyan-200'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-white/12 text-amber-300'
+                    : 'text-zinc-400 hover:text-zinc-200'
                 }`}
               >
                 {n}
@@ -156,15 +156,15 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
           <button
             type="button"
             onClick={handleAddLane}
-            className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-medium bg-[#182030] hover:bg-[#232f46] text-slate-200 border border-[#263248] cursor-pointer"
+            className="studio-btn flex items-center gap-1 px-2 py-1 rounded text-[10px] font-medium text-zinc-200 cursor-pointer"
           >
-            <Plus className="w-3 h-3 text-cyan-400" />
+            <Plus className="w-3 h-3 text-amber-400" />
             Add Lane
           </button>
           <button
             type="button"
             onClick={handleClear}
-            className="px-2 py-1 rounded text-[10px] font-medium bg-[#182030] hover:bg-rose-500/20 text-slate-300 hover:text-rose-200 border border-[#263248] cursor-pointer"
+            className="studio-btn px-2 py-1 rounded text-[10px] font-medium text-zinc-300 hover:text-rose-200 cursor-pointer"
           >
             Clear
           </button>
@@ -176,7 +176,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
         <div className="min-w-[560px] flex flex-col gap-1.5">
           {/* Step header numbers */}
           <div className="flex items-center gap-2">
-            <div className="w-[146px] shrink-0 text-[10px] font-mono uppercase text-slate-500 pl-1">
+            <div className="w-[148px] shrink-0 text-[10px] font-mono uppercase text-zinc-500 pl-1">
               Sound
             </div>
             <div
@@ -189,12 +189,12 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                 return (
                   <div
                     key={stepIdx}
-                    className={`text-center font-mono text-[10px] py-0.5 rounded ${
+                    className={`text-center font-mono text-[10px] py-0.5 rounded tabular-nums ${
                       isPlayhead
-                        ? 'bg-cyan-400/25 text-cyan-200 font-bold'
+                        ? 'bg-amber-500/25 text-amber-200 font-bold'
                         : isBeatStart
-                          ? 'text-slate-300'
-                          : 'text-slate-500'
+                          ? 'text-zinc-300'
+                          : 'text-zinc-500'
                     }`}
                   >
                     {stepIdx + 1}
@@ -210,13 +210,13 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
             return (
               <div key={lane.id} className="flex items-center gap-2">
                 {/* Audition button + lane sound token & delete */}
-                <div className="w-[146px] shrink-0 flex items-center gap-1">
+                <div className="w-[148px] shrink-0 flex items-center gap-1">
                   <button
                     type="button"
                     aria-label={`Audition ${lane.sound}`}
                     onClick={() => auditionSound(lane.sound)}
                     title={`Audition "${lane.sound}"`}
-                    className="p-1.5 rounded bg-[#151c29] hover:bg-cyan-500/20 border border-[#253044] text-slate-300 hover:text-cyan-200 transition-colors cursor-pointer shrink-0"
+                    className="studio-btn p-1.5 rounded text-zinc-300 hover:text-amber-300 cursor-pointer shrink-0"
                   >
                     <Volume2 className="w-3 h-3" />
                   </button>
@@ -226,21 +226,21 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                     aria-label="Drum sound token"
                     onChange={(e) => handleRenameLane(lane.id, e.target.value)}
                     placeholder="bd"
-                    className="w-full bg-[#131824] border border-[#253044] rounded px-2 py-1.5 font-mono text-[11px] text-cyan-200 focus:outline-none focus:border-cyan-400"
+                    className="w-full studio-well border border-white/10 rounded px-2 py-1.5 font-mono text-[11px] text-zinc-100 focus:outline-none focus:border-amber-400/70"
                   />
                   {grid.drumLanes.length > 1 && (
                     <button
                       type="button"
                       onClick={() => handleRemoveLane(lane.id)}
                       title="Remove lane"
-                      className="p-1 rounded text-slate-500 hover:text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+                      className="p-1 rounded text-zinc-500 hover:text-rose-400 hover:bg-rose-500/15 cursor-pointer"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
                   )}
                 </div>
 
-                {/* Step pads */}
+                {/* Tactile Hardware Step Pads */}
                 <div
                   className="flex-1 grid gap-1"
                   style={{ gridTemplateColumns: `repeat(${stepsPerBar}, minmax(0, 1fr))` }}
@@ -262,21 +262,20 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                           backgroundColor: isActive
                             ? track.color
                             : beatAlt
-                              ? '#161c29'
-                              : '#111622',
-                          boxShadow:
-                            isActive && isPlayhead
-                              ? `0 0 12px ${track.color}`
-                              : isPlayhead
-                                ? 'inset 0 0 0 1px rgba(34,211,238,0.6)'
-                                : undefined,
+                              ? 'hsl(220, 8%, 15.5%)'
+                              : 'hsl(220, 9%, 11.5%)',
+                          boxShadow: isActive
+                            ? 'inset 0 1px 0 rgba(255,255,255,0.3), inset 0 -1px 2px rgba(0,0,0,0.35)'
+                            : 'inset 0 1px 2px rgba(0,0,0,0.45)',
                         }}
-                        className={`h-8 rounded border transition-colors cursor-pointer ${
+                        className={`h-8 rounded-[4px] border transition-colors cursor-pointer ${
                           isActive
-                            ? 'border-white/50'
+                            ? isPlayhead
+                              ? 'border-white'
+                              : 'border-white/35'
                             : isPlayhead
-                              ? 'border-cyan-400/70'
-                              : 'border-[#232d40] hover:border-[#394865]'
+                              ? 'border-amber-400/80'
+                              : 'border-white/8 hover:border-white/22'
                         }`}
                       />
                     );

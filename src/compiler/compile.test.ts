@@ -7,7 +7,12 @@ import { buildStrudelUrl, compileProject } from './compileProject';
 import { extractClipSourcePattern, seedGridFromPattern } from './seedGrid';
 import { clonePreset, PRESET_PROJECTS } from '../store/presets';
 import { useProjectStore } from '../store/useProjectStore';
-import { createDefaultGrid, isValidProjectDocument, type Track } from '../types/project';
+import {
+  createDefaultGrid,
+  isValidProjectDocument,
+  sanitizeSampleName,
+  type Track,
+} from '../types/project';
 
 describe('compileTrackGraph', () => {
   it('compiles a linear Source -> FX -> Track Out chain in clean and runtime modes', () => {
@@ -412,5 +417,48 @@ describe('safety, eject parity & store graph mutations', () => {
     store.deleteTrack(lastId);
     expect(useProjectStore.getState().project.tracks.length).toBe(1);
     store.loadPreset('midnight-electro');
+  });
+
+  it('exports idiomatic strudel.cc labeled tracks with _mute, Ssolo, safe JS labels, and clean base64 URL', () => {
+    const transpile = transpiler as (code: string) => { output: string };
+    const project = clonePreset('midnight-electro');
+    project.tracks[0].name = 'default'; // JS reserved word
+    project.tracks[1].name = 'default'; // duplicate reserved word
+    project.tracks[1].mixer.muted = true;
+    project.tracks[2].name = '808 Arp'; // starts with digit
+    project.tracks[2].mixer.solo = true;
+
+    const { cleanCode } = compileProject(project);
+    expect(cleanCode).toContain('t_default: arrange(');
+    expect(cleanCode).toContain('_t_default: arrange(');
+    expect(cleanCode).toContain('St_808_arp: arrange(');
+    expect(cleanCode).not.toContain('uiGain(');
+    expect(cleanCode).not.toContain('uiParam(');
+    expect(() => transpile(cleanCode)).not.toThrow();
+
+    // Base64 URL round-trips cleanly via plain atob (no mojibake on strudel.cc)
+    const url = buildStrudelUrl(cleanCode);
+    const decoded = atob(decodeURIComponent(url.replace('https://strudel.cc/#', '')));
+    expect(decoded).toBe(cleanCode);
+  });
+
+  it('emits samples() for custom URL packs (auto-awaited by transpiler) and safe comments for local audio files', () => {
+    const transpile = transpiler as (code: string) => { output: string };
+    expect(sanitizeSampleName('808 Kick-Hard.wav')).toBe('s_808_kick_hard');
+    expect(sanitizeSampleName('My Snare!.mp3')).toBe('my_snare');
+
+    const project = clonePreset('midnight-electro');
+    project.customSamples = [
+      { id: 'smp_1', kind: 'url', url: 'github:tidalcycles/dirt-samples' },
+      { id: 'smp_2', kind: 'file', name: 'my_kick', fileName: 'My Kick.wav', blobUrl: 'blob:http://localhost/abc' },
+    ];
+
+    const { cleanCode, runtimeCode } = compileProject(project);
+    expect(cleanCode).toContain(`samples('github:tidalcycles/dirt-samples')`);
+    expect(runtimeCode).toContain(`samples('github:tidalcycles/dirt-samples')`);
+    expect(cleanCode).toContain('// Local sample "my_kick" (My Kick.wav)');
+    expect(cleanCode).not.toContain('blob:');
+    expect(transpile(cleanCode).output).toContain(`await samples('github:tidalcycles/dirt-samples')`);
+    expect(() => transpile(runtimeCode)).not.toThrow();
   });
 });

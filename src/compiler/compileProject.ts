@@ -119,13 +119,50 @@ function buildTrackSegments(
   return { segments, hasCycle };
 }
 
-function wrapMixerChain(expr: string, track: Track, hasAnySolo: boolean, mode: CompileMode): string {
-  const isAudible = hasAnySolo ? track.mixer.solo : !track.mixer.muted;
+const JS_RESERVED = new Set([
+  'break', 'case', 'catch', 'class', 'const', 'continue', 'debugger', 'default',
+  'delete', 'do', 'else', 'enum', 'export', 'extends', 'false', 'finally', 'for',
+  'function', 'if', 'import', 'in', 'instanceof', 'let', 'new', 'null', 'return',
+  'super', 'switch', 'this', 'throw', 'true', 'try', 'typeof', 'var', 'void',
+  'while', 'with', 'yield', 'await', 'static',
+]);
+
+function makeUniqueTrackLabel(
+  track: Track,
+  used: Set<string>,
+  hasAnySolo: boolean,
+): string {
+  let base = track.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  if (!base || /^[0-9]/.test(base) || JS_RESERVED.has(base)) {
+    base = `t_${base || 'track'}`;
+  }
+  // Strudel label conventions: `_name:` mutes; `Sname:` solos when any track is soloed
+  const prefix =
+    hasAnySolo && track.mixer.solo
+      ? 'S'
+      : track.mixer.muted
+        ? '_'
+        : '';
+
+  let candidate = `${prefix}${base}`;
+  let suffix = 2;
+  while (used.has(candidate)) {
+    candidate = `${prefix}${base}_${suffix}`;
+    suffix += 1;
+  }
+  used.add(candidate);
+  return candidate;
+}
+
+function wrapMixerChain(expr: string, track: Track, mode: CompileMode): string {
+  if (expr === 'silence') {
+    return 'silence';
+  }
 
   if (mode === 'clean') {
-    if (!isAudible || expr === 'silence') {
-      return 'silence';
-    }
     let out = expr;
     if (Math.abs(track.mixer.gain - 1) > 0.005) {
       out += `.gain(${fmtNum(track.mixer.gain)})`;
@@ -139,9 +176,6 @@ function wrapMixerChain(expr: string, track: Track, hasAnySolo: boolean, mode: C
 
   // Runtime mode: always attach live ref()-backed gain & pan plus orbit & analyser ID
   // so mute/solo/fader/pan changes take effect instantaneously with zero re-evaluation.
-  if (expr === 'silence') {
-    return 'silence';
-  }
   const safeId = escapeStr(track.id);
   return `${expr}.gain(uiGain("${safeId}", ${fmtNum(track.mixer.gain)})).pan(uiPan("${safeId}", ${fmtNum(track.mixer.pan)})).orbit(${track.orbit}).analyze("${safeId}")`;
 }
@@ -164,6 +198,7 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode): {
 
   const trackResults: CompiledTrackResult[] = [];
   const activeTrackBlocks: string[] = [];
+  const usedLabels = new Set<string>();
 
   for (const track of project.tracks) {
     const trackWarnings: string[] = [];
@@ -178,7 +213,7 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode): {
       arrangedExpr = `arrange(\n${entries}\n)`;
     }
 
-    const withMixer = wrapMixerChain(arrangedExpr, track, hasAnySolo, mode);
+    const withMixer = wrapMixerChain(arrangedExpr, track, mode);
 
     trackResults.push({
       trackId: track.id,
@@ -189,23 +224,43 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode): {
     });
 
     if (withMixer !== 'silence') {
-      const label = track.name
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '_')
-        .replace(/^_+|_+$/g, '') || track.id.replace(/[^a-z0-9_]+/gi, '_');
-      activeTrackBlocks.push(`  // ${sanitizeComment(track.name)} (orbit ${track.orbit})\n  ${withMixer} /* ${label} */`);
+      if (mode === 'clean') {
+        const label = makeUniqueTrackLabel(track, usedLabels, hasAnySolo);
+        activeTrackBlocks.push(`${label}: ${withMixer}`);
+      } else {
+        const label = track.name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '_')
+          .replace(/^_+|_+$/g, '') || track.id.replace(/[^a-z0-9_]+/gi, '_');
+        activeTrackBlocks.push(`  // ${sanitizeComment(track.name)} (orbit ${track.orbit})\n  ${withMixer} /* ${label} */`);
+      }
     }
   }
 
+  const customSampleLines: string[] = [];
+  for (const src of project.customSamples ?? []) {
+    if (src.kind === 'url' && src.url.trim()) {
+      customSampleLines.push(`samples('${escapeStr(src.url.trim())}')`);
+    } else if (src.kind === 'file' && mode === 'clean') {
+      customSampleLines.push(
+        `// Local sample "${sanitizeComment(src.name)}" (${sanitizeComment(src.fileName)}) - host via strudel.json or github: to play on strudel.cc`,
+      );
+    }
+  }
+
+  // Use ASCII punctuation so strudel.cc's atob() hash decoder never produces mojibake
   const headerLines = [
-    `// ${sanitizeComment(project.name)} — ${project.bpm} BPM (${project.beatsPerCycle}/4) | Bars ${windowStart + 1}–${windowEnd}`,
+    `// ${sanitizeComment(project.name)} - ${project.bpm} BPM (${project.beatsPerCycle}/4) | Bars ${windowStart + 1}-${windowEnd}`,
     `setcpm(${fmtNum(cpm)})`,
+    ...customSampleLines,
     '',
   ];
 
   let body: string;
   if (activeTrackBlocks.length === 0) {
     body = 'silence';
+  } else if (mode === 'clean') {
+    body = activeTrackBlocks.join('\n\n');
   } else if (activeTrackBlocks.length === 1) {
     body = `stack(\n${activeTrackBlocks[0]}\n)`;
   } else {

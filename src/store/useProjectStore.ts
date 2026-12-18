@@ -6,6 +6,7 @@ import {
   NODE_TEMPLATES,
   TRACK_COLORS,
   type ClipGrid,
+  type CustomSampleSource,
   type NodeParamValues,
   type PatchEdge,
   type PatchNode,
@@ -39,6 +40,8 @@ interface ProjectStoreState {
   setBpm: (bpm: number) => void;
   setLoopRange: (start: number, end: number) => void;
   toggleLoop: () => void;
+  addCustomSample: (sample: Omit<Extract<CustomSampleSource, { kind: 'url' }>, 'id'> | Omit<Extract<CustomSampleSource, { kind: 'file' }>, 'id'>) => void;
+  removeCustomSample: (sampleId: string) => void;
 
   // UI selection & panels
   selectTrack: (trackId: string) => void;
@@ -102,11 +105,48 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
 
   importProject: (doc) =>
     set((state) => {
-      liveParams.syncFromProject(doc);
+      // Strip stale local blob: entries from imported JSON; remote/manifest URLs remain valid
+      const safeSamples = (doc.customSamples ?? []).filter(
+        (s) => s && typeof s === 'object' && s.kind === 'url' && typeof s.url === 'string',
+      );
+      const nextDoc: ProjectDocument = { ...doc, customSamples: safeSamples };
+      liveParams.syncFromProject(nextDoc);
       return {
-        project: doc,
-        selectedTrackId: doc.tracks[0]?.id ?? '',
+        project: nextDoc,
+        selectedTrackId: nextDoc.tracks[0]?.id ?? '',
         selectedClipId: null,
+        structureVersion: state.structureVersion + 1,
+      };
+    }),
+
+  addCustomSample: (sample) =>
+    set((state) => {
+      const existing = state.project.customSamples ?? [];
+      if (sample.kind === 'url' && existing.some((s) => s.kind === 'url' && s.url === sample.url)) {
+        return state;
+      }
+      const nextEntry = { ...sample, id: makeId('smp') } as CustomSampleSource;
+      return {
+        project: {
+          ...state.project,
+          customSamples: [...existing, nextEntry],
+        },
+        structureVersion: state.structureVersion + 1,
+      };
+    }),
+
+  removeCustomSample: (sampleId) =>
+    set((state) => {
+      const existing = state.project.customSamples ?? [];
+      const removed = existing.find((s) => s.id === sampleId);
+      if (removed?.kind === 'file') {
+        URL.revokeObjectURL(removed.blobUrl);
+      }
+      return {
+        project: {
+          ...state.project,
+          customSamples: existing.filter((s) => s.id !== sampleId),
+        },
         structureVersion: state.structureVersion + 1,
       };
     }),

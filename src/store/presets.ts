@@ -43,14 +43,14 @@ export const PRESET_PROJECTS: ProjectDocument[] = [
             id: 'n_d_drive',
             type: 'drive',
             label: 'Punch Drive',
-            position: { x: 540, y: 120 },
+            position: { x: 590, y: 120 },
             params: { distort: 0.15, crush: 0, phaser: 0 },
           },
           {
             id: 'n_d_out',
             type: 'trackOut',
             label: 'Track Out',
-            position: { x: 800, y: 145 },
+            position: { x: 860, y: 145 },
             params: {},
           },
         ],
@@ -146,7 +146,7 @@ export const PRESET_PROJECTS: ProjectDocument[] = [
       {
         id: 'trk_arp',
         name: 'Pluck Arp',
-        color: '#a78bfa',
+        color: '#fb923c',
         orbit: 3,
         mixer: { gain: 0.62, pan: 0.62, muted: false, solo: false },
         nodes: [
