@@ -1,0 +1,246 @@
+import { detectTrackGridKind, type ProjectDocument, type TimelineClip, type Track } from '../types/project';
+import { compileTrackGraph, escapeStr, type CompileMode } from './compileGraph';
+import { compileGridToMini } from './compileGrid';
+
+export interface CompiledTrackResult {
+  trackId: string;
+  trackName: string;
+  expression: string;
+  warnings: string[];
+  hasCycle: boolean;
+}
+
+export interface CompiledProjectResult {
+  cleanCode: string;
+  runtimeCode: string;
+  tracks: CompiledTrackResult[];
+  warnings: string[];
+  loopLength: number;
+}
+
+function fmtNum(val: number): string {
+  const rounded = Math.round(val * 1000) / 1000;
+  return String(rounded);
+}
+
+function sanitizeComment(value: string): string {
+  return value.replace(/[\r\n]+/g, ' ').replace(/\*\//g, '* /');
+}
+
+interface ArrangementSegment {
+  lengthBars: number;
+  expression: string;
+}
+
+/**
+ * Slice a track's clips onto [windowStart, windowEnd), clamping overlaps cleanly
+ * and inserting `silence` gaps where no clip is active.
+ */
+function buildTrackSegments(
+  track: Track,
+  windowStart: number,
+  windowEnd: number,
+  mode: CompileMode,
+  warnings: string[],
+): { segments: ArrangementSegment[]; hasCycle: boolean } {
+  const windowLength = Math.max(1, windowEnd - windowStart);
+  let hasCycle = false;
+
+  const overlappingClips = track.clips
+    .filter((c) => c.lengthBars > 0 && c.startBar < windowEnd && c.startBar + c.lengthBars > windowStart)
+    .sort((a, b) => a.startBar - b.startBar);
+
+  if (overlappingClips.length === 0) {
+    return { segments: [{ lengthBars: windowLength, expression: 'silence' }], hasCycle: false };
+  }
+
+  const segments: ArrangementSegment[] = [];
+  let cursor = windowStart;
+
+  const compileClipExpr = (clip: TimelineClip): string => {
+    if (clip.mode === 'code') {
+      const raw = clip.rawCode.trim();
+      return raw ? `(${raw})` : 'silence';
+    }
+    if (clip.mode === 'grid') {
+      if (!clip.grid) return 'silence';
+      const mini = compileGridToMini(clip.grid);
+      if (!mini) return 'silence';
+      const res = compileTrackGraph(track, mode, undefined, {
+        kind: clip.grid.kind,
+        mini,
+      });
+      if (res.hasCycle) hasCycle = true;
+      for (const w of res.warnings) {
+        if (!warnings.includes(w)) warnings.push(w);
+      }
+      return res.expression;
+    }
+    const override = clip.mode === 'pattern' && clip.patternOverride.trim() ? clip.patternOverride.trim() : undefined;
+    const res = override
+      ? compileTrackGraph(track, mode, undefined, {
+          kind: detectTrackGridKind(track),
+          mini: override,
+        })
+      : compileTrackGraph(track, mode);
+    if (res.hasCycle) hasCycle = true;
+    for (const w of res.warnings) {
+      if (!warnings.includes(w)) warnings.push(w);
+    }
+    return res.expression;
+  };
+
+  for (const clip of overlappingClips) {
+    const clipStart = Math.max(windowStart, clip.startBar);
+    const clipEnd = Math.min(windowEnd, clip.startBar + clip.lengthBars);
+    if (clipEnd <= cursor) {
+      warnings.push(`Clip "${clip.name}" on "${track.name}" is hidden by an overlapping clip.`);
+      continue;
+    }
+
+    if (clipStart < cursor) {
+      warnings.push(`Clip "${clip.name}" on "${track.name}" overlaps an earlier clip and was trimmed.`);
+    } else if (clipStart > cursor) {
+      segments.push({ lengthBars: clipStart - cursor, expression: 'silence' });
+    }
+
+    const effectiveStart = Math.max(cursor, clipStart);
+    const len = clipEnd - effectiveStart;
+    if (len > 0) {
+      segments.push({ lengthBars: len, expression: compileClipExpr(clip) });
+      cursor = clipEnd;
+    }
+  }
+
+  if (cursor < windowEnd) {
+    segments.push({ lengthBars: windowEnd - cursor, expression: 'silence' });
+  }
+
+  return { segments, hasCycle };
+}
+
+function wrapMixerChain(expr: string, track: Track, hasAnySolo: boolean, mode: CompileMode): string {
+  const isAudible = hasAnySolo ? track.mixer.solo : !track.mixer.muted;
+
+  if (mode === 'clean') {
+    if (!isAudible || expr === 'silence') {
+      return 'silence';
+    }
+    let out = expr;
+    if (Math.abs(track.mixer.gain - 1) > 0.005) {
+      out += `.gain(${fmtNum(track.mixer.gain)})`;
+    }
+    if (Math.abs(track.mixer.pan - 0.5) > 0.005) {
+      out += `.pan(${fmtNum(track.mixer.pan)})`;
+    }
+    out += `.orbit(${track.orbit})`;
+    return out;
+  }
+
+  // Runtime mode: always attach live ref()-backed gain & pan plus orbit & analyser ID
+  // so mute/solo/fader/pan changes take effect instantaneously with zero re-evaluation.
+  if (expr === 'silence') {
+    return 'silence';
+  }
+  const safeId = escapeStr(track.id);
+  return `${expr}.gain(uiGain("${safeId}", ${fmtNum(track.mixer.gain)})).pan(uiPan("${safeId}", ${fmtNum(track.mixer.pan)})).orbit(${track.orbit}).analyze("${safeId}")`;
+}
+
+function compileSingleMode(project: ProjectDocument, mode: CompileMode): {
+  code: string;
+  tracks: CompiledTrackResult[];
+  warnings: string[];
+  loopLength: number;
+} {
+  const warnings: string[] = [];
+  const windowStart = project.loopEnabled ? Math.max(0, project.loopStart) : 0;
+  const windowEnd = project.loopEnabled
+    ? Math.max(windowStart + 1, project.loopEnd)
+    : Math.max(1, project.totalBars);
+  const loopLength = windowEnd - windowStart;
+
+  const hasAnySolo = project.tracks.some((t) => t.mixer.solo);
+  const cpm = project.bpm / Math.max(1, project.beatsPerCycle);
+
+  const trackResults: CompiledTrackResult[] = [];
+  const activeTrackBlocks: string[] = [];
+
+  for (const track of project.tracks) {
+    const trackWarnings: string[] = [];
+    const { segments, hasCycle } = buildTrackSegments(track, windowStart, windowEnd, mode, trackWarnings);
+    warnings.push(...trackWarnings);
+
+    let arrangedExpr: string;
+    if (segments.length === 1) {
+      arrangedExpr = segments[0].expression;
+    } else {
+      const entries = segments.map((s) => `  [${fmtNum(s.lengthBars)}, ${s.expression}]`).join(',\n');
+      arrangedExpr = `arrange(\n${entries}\n)`;
+    }
+
+    const withMixer = wrapMixerChain(arrangedExpr, track, hasAnySolo, mode);
+
+    trackResults.push({
+      trackId: track.id,
+      trackName: track.name,
+      expression: withMixer,
+      warnings: trackWarnings,
+      hasCycle,
+    });
+
+    if (withMixer !== 'silence') {
+      const label = track.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '') || track.id.replace(/[^a-z0-9_]+/gi, '_');
+      activeTrackBlocks.push(`  // ${sanitizeComment(track.name)} (orbit ${track.orbit})\n  ${withMixer} /* ${label} */`);
+    }
+  }
+
+  const headerLines = [
+    `// ${sanitizeComment(project.name)} — ${project.bpm} BPM (${project.beatsPerCycle}/4) | Bars ${windowStart + 1}–${windowEnd}`,
+    `setcpm(${fmtNum(cpm)})`,
+    '',
+  ];
+
+  let body: string;
+  if (activeTrackBlocks.length === 0) {
+    body = 'silence';
+  } else if (activeTrackBlocks.length === 1) {
+    body = `stack(\n${activeTrackBlocks[0]}\n)`;
+  } else {
+    body = `stack(\n${activeTrackBlocks.join(',\n\n')}\n)`;
+  }
+
+  return {
+    code: `${headerLines.join('\n')}${body}\n`,
+    tracks: trackResults,
+    warnings,
+    loopLength,
+  };
+}
+
+export function compileProject(project: ProjectDocument): CompiledProjectResult {
+  const clean = compileSingleMode(project, 'clean');
+  const runtime = compileSingleMode(project, 'runtime');
+
+  return {
+    cleanCode: clean.code,
+    runtimeCode: runtime.code,
+    tracks: runtime.tracks,
+    warnings: runtime.warnings,
+    loopLength: runtime.loopLength,
+  };
+}
+
+/**
+ * Build a UTF-8-safe https://strudel.cc/#<base64> share URL for the clean compiled Strudel code.
+ */
+export function buildStrudelUrl(cleanCode: string): string {
+  const bytes = new TextEncoder().encode(cleanCode);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return `https://strudel.cc/#${encodeURIComponent(btoa(binary))}`;
+}

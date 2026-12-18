@@ -1,0 +1,351 @@
+import * as strudelCore from '@strudel/core';
+import { evalScope, ref, repl, type StrudelHap, type StrudelReplInstance, type StrudelReplState } from '@strudel/core';
+import * as strudelDraw from '@strudel/draw';
+import * as strudelMini from '@strudel/mini';
+import * as strudelTonal from '@strudel/tonal';
+import { transpiler } from '@strudel/transpiler';
+import * as strudelWebaudio from '@strudel/webaudio';
+import {
+  aliasBank,
+  getAnalyzerData,
+  getAudioContext,
+  initAudio,
+  registerSynthSounds,
+  registerZZFXSounds,
+  samples,
+  superdough,
+  webaudioOutput,
+} from '@strudel/webaudio';
+import { liveParams, mixerKey } from './liveParams';
+
+export interface EngineTelemetry {
+  cycle: number;
+  isPlaying: boolean;
+  trackLevels: Record<string, number>;
+  trackActivity: Record<string, number>;
+  masterWave: Float32Array | null;
+}
+
+type TelemetryListener = (telemetry: EngineTelemetry) => void;
+type StatusListener = (status: {
+  isPlaying: boolean;
+  samplesLoaded: boolean;
+  evalError: string | null;
+}) => void;
+
+const DEFAULT_SAMPLE_PACKS = [
+  'https://raw.githubusercontent.com/tidalcycles/uzu-drumkit/main/strudel.json',
+  'https://raw.githubusercontent.com/felixroos/dough-samples/main/tidal-drum-machines.json',
+];
+
+const DEFAULT_ALIAS_BANK =
+  'https://raw.githubusercontent.com/todepond/samples/main/tidal-drum-machines-alias.json';
+
+class StrudelEngine {
+  private instance: StrudelReplInstance | null = null;
+  private scopeReady = false;
+  private audioReady = false;
+  private samplesLoaded = false;
+  private samplesLoadingPromise: Promise<void> | null = null;
+  private isPlaying = false;
+  private evalError: string | null = null;
+  private currentCode = '';
+  private currentCps = 0.5;
+  private playOriginCycle = 0;
+
+  private telemetryListeners = new Set<TelemetryListener>();
+  private statusListeners = new Set<StatusListener>();
+  private trackedIds: string[] = [];
+  private trackLastTrigger = new Map<string, number>();
+  private rafId: number | null = null;
+
+  async ensureScope(): Promise<void> {
+    if (this.scopeReady) return;
+
+    await evalScope(
+      strudelCore,
+      strudelMini,
+      strudelTonal,
+      strudelWebaudio,
+      strudelDraw,
+      {
+        // Live zero-reeval parameter bridge for nodes and track mixers
+        uiParam: (key: string, fallback = 0) => ref(() => liveParams.get(key, fallback)),
+        uiGain: (trackId: string, fallback = 0.8) =>
+          ref(() => liveParams.get(mixerKey(trackId, 'gain'), fallback)),
+        uiPan: (trackId: string, fallback = 0.5) =>
+          ref(() => liveParams.get(mixerKey(trackId, 'pan'), fallback)),
+      },
+    );
+
+    registerSynthSounds();
+    registerZZFXSounds();
+    this.scopeReady = true;
+  }
+
+  private ensureRepl(): StrudelReplInstance {
+    if (this.instance) return this.instance;
+
+    this.instance = repl({
+      onSchedule: (hap: StrudelHap, time: number, cps: number) => {
+        // Track per-track trigger activity for live node/clip LEDs
+        const analyzerId = hap?.value?.analyze;
+        if (typeof analyzerId === 'string') {
+          this.trackLastTrigger.set(analyzerId, performance.now());
+        }
+        webaudioOutput(hap, time, cps);
+      },
+      getTime: () => getAudioContext().currentTime,
+      transpiler,
+      onEvalError: (err: Error) => {
+        this.evalError = err?.message || String(err);
+        this.emitStatus();
+      },
+      onUpdateState: (state: StrudelReplState) => {
+        this.isPlaying = Boolean(state.started);
+        if (state.evalError) {
+          this.evalError = state.evalError.message || String(state.evalError);
+        } else if (!state.pending) {
+          this.evalError = null;
+        }
+        this.emitStatus();
+      },
+      onToggle: (started: boolean) => {
+        this.isPlaying = started;
+        if (started) {
+          this.startTelemetryLoop();
+        }
+        this.emitStatus();
+      },
+    });
+
+    return this.instance;
+  }
+
+  /**
+   * Must be called inside a user gesture handler (click/keydown).
+   * Explicitly resumes AudioContext to work around superdough.mjs:302 auto-resume bug.
+   */
+  async unlockAudio(): Promise<void> {
+    await this.ensureScope();
+    const ctx = getAudioContext();
+    if (ctx.state === 'suspended') {
+      await ctx.resume();
+    }
+    if (!this.audioReady) {
+      await initAudio();
+      this.audioReady = true;
+      this.emitStatus();
+    }
+    // Kick off non-blocking sample pack loading in the background
+    if (!this.samplesLoadingPromise) {
+      this.samplesLoadingPromise = this.loadDefaultSamples();
+    }
+  }
+
+  private async loadDefaultSamples(): Promise<void> {
+    try {
+      const results = await Promise.allSettled([
+        ...DEFAULT_SAMPLE_PACKS.map((url) => samples(url)),
+        aliasBank(DEFAULT_ALIAS_BANK),
+      ]);
+      // Only advertise KIT when at least one sample manifest actually loaded
+      this.samplesLoaded = results.some((r) => r.status === 'fulfilled');
+      this.emitStatus();
+    } catch {
+      // Built-in synths and ZZFX still work offline even if sample CDNs are unreachable
+    }
+  }
+
+  setTrackedIds(ids: string[]): void {
+    this.trackedIds = ids;
+  }
+
+  setBpm(bpm: number, beatsPerCycle = 4): void {
+    const clampedBpm = Math.max(30, Math.min(240, bpm));
+    this.currentCps = clampedBpm / (60 * Math.max(1, beatsPerCycle));
+    if (this.instance) {
+      this.instance.setCps(this.currentCps);
+    }
+  }
+
+  async play(code: string, bpm: number, beatsPerCycle = 4): Promise<void> {
+    await this.unlockAudio();
+    const engine = this.ensureRepl();
+    this.currentCode = code;
+    this.setBpm(bpm, beatsPerCycle);
+    this.playOriginCycle = engine.scheduler.now() || 0;
+    await engine.evaluate(code, true, true);
+    engine.setCps(this.currentCps);
+    // Respect actual scheduler state so eval failures do not leave UI stuck on STOP
+    this.isPlaying = Boolean(engine.state?.started);
+    if (this.isPlaying) {
+      this.startTelemetryLoop();
+    }
+    this.emitStatus();
+  }
+
+  async hotSwap(code: string): Promise<void> {
+    if (!this.isPlaying || !this.instance) {
+      this.currentCode = code;
+      return;
+    }
+    if (code === this.currentCode) return;
+    this.currentCode = code;
+    await this.instance.evaluate(code, true, true);
+    this.instance.setCps(this.currentCps);
+  }
+
+  stop(): void {
+    if (this.instance) {
+      this.instance.stop();
+    }
+    this.isPlaying = false;
+    this.playOriginCycle = 0;
+    this.trackLastTrigger.clear();
+    this.emitStatus();
+    this.emitTelemetryFrame();
+  }
+
+  /**
+   * Trigger a single-shot note or drum sample preview via superdough (works even when stopped).
+   */
+  async audition(params: {
+    kind: 'drums' | 'melodic';
+    token: string;
+    synth?: string;
+    bank?: string;
+    orbit?: number;
+  }): Promise<void> {
+    const token = params.token.trim();
+    if (!token) return;
+    await this.unlockAudio();
+    const ctx = getAudioContext();
+    const now = ctx.currentTime + 0.01;
+    const orbit = params.orbit ?? 1;
+
+    if (params.kind === 'drums') {
+      const value: Record<string, unknown> = { s: token, gain: 0.8, orbit };
+      if (params.bank?.trim()) value.bank = params.bank.trim();
+      superdough(value, now, 0.35);
+      return;
+    }
+
+    const synth = params.synth?.trim();
+    superdough(
+      {
+        note: token,
+        s: synth && synth !== 'none' ? synth : 'sawtooth',
+        gain: 0.65,
+        release: 0.15,
+        orbit,
+      },
+      now,
+      0.28,
+    );
+  }
+
+  subscribeTelemetry(listener: TelemetryListener): () => void {
+    this.telemetryListeners.add(listener);
+    if (this.isPlaying && this.rafId === null) {
+      this.startTelemetryLoop();
+    }
+    return () => {
+      this.telemetryListeners.delete(listener);
+      if (this.telemetryListeners.size === 0 && this.rafId !== null) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+    };
+  }
+
+  subscribeStatus(listener: StatusListener): () => void {
+    this.statusListeners.add(listener);
+    listener({
+      isPlaying: this.isPlaying,
+      samplesLoaded: this.samplesLoaded,
+      evalError: this.evalError,
+    });
+    return () => {
+      this.statusListeners.delete(listener);
+    };
+  }
+
+  private emitStatus(): void {
+    const payload = {
+      isPlaying: this.isPlaying,
+      samplesLoaded: this.samplesLoaded,
+      evalError: this.evalError,
+    };
+    for (const listener of this.statusListeners) {
+      listener(payload);
+    }
+  }
+
+  private startTelemetryLoop(): void {
+    if (this.rafId !== null) return;
+    const tick = () => {
+      this.emitTelemetryFrame();
+      if (this.isPlaying && this.telemetryListeners.size > 0) {
+        this.rafId = requestAnimationFrame(tick);
+      } else {
+        this.rafId = null;
+      }
+    };
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  private emitTelemetryFrame(): void {
+    const nowCycle = this.instance?.scheduler?.now?.() ?? 0;
+    const relativeCycle = this.isPlaying ? Math.max(0, nowCycle - this.playOriginCycle) : 0;
+    const nowMs = performance.now();
+
+    const trackLevels: Record<string, number> = {};
+    const trackActivity: Record<string, number> = {};
+    let masterWave: Float32Array | null = null;
+
+    for (const trackId of this.trackedIds) {
+      let peak = 0;
+      if (this.isPlaying && this.audioReady) {
+        try {
+          const data = getAnalyzerData('time', trackId);
+          if (data && data.length > 0) {
+            for (let i = 0; i < data.length; i += 4) {
+              const abs = Math.abs(data[i]);
+              if (abs > peak) peak = abs;
+            }
+            if (!masterWave) {
+              masterWave = new Float32Array(data);
+            } else {
+              const len = Math.min(masterWave.length, data.length);
+              for (let i = 0; i < len; i++) {
+                masterWave[i] += data[i];
+              }
+            }
+          }
+        } catch {
+          // Analyser not yet allocated for this track
+        }
+      }
+      trackLevels[trackId] = Math.min(1, peak * 1.4);
+
+      const lastTrig = this.trackLastTrigger.get(trackId) ?? 0;
+      const elapsed = nowMs - lastTrig;
+      trackActivity[trackId] = this.isPlaying && elapsed < 260 ? Math.max(0, 1 - elapsed / 260) : 0;
+    }
+
+    const telemetry: EngineTelemetry = {
+      cycle: relativeCycle,
+      isPlaying: this.isPlaying,
+      trackLevels,
+      trackActivity,
+      masterWave,
+    };
+
+    for (const listener of this.telemetryListeners) {
+      listener(telemetry);
+    }
+  }
+}
+
+export const strudelEngine = new StrudelEngine();

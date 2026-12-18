@@ -1,0 +1,37 @@
+# PatchCycle
+
+A browser-based DAW and modular pattern environment powered by Strudel.
+
+## Language
+
+**Arrangement**:
+The multi-track bar/cycle timeline and active loop window that sequences **Clips** across time.
+_Avoid_: Timeline, song
+
+**Track**:
+A horizontal lane in an **Arrangement** owning one **Patch**, one mixer strip/orbit, and zero or more **Clips**.
+_Avoid_: Channel, lane
+
+**Clip**:
+A bar-bounded region on a **Track** that triggers the **Track**'s **Patch**, overrides its pattern via a **Grid** or mini-notation string, or executes raw Strudel code.
+_Avoid_: Region, block
+
+**Patch**:
+A **Track**'s directed acyclic graph of **Modules** routed into `Track Out`.
+_Avoid_: Node graph, chain
+
+**Module**:
+A single source, combiner, transform, FX, or output unit inside a **Patch**.
+_Avoid_: Node, device
+
+**Grid**:
+Structured note or drum-step data owned by a **Clip** that compiles one-way into Strudel mini-notation.
+_Avoid_: Sequence data, MIDI clip
+
+**Step Sequencer**:
+The drum-oriented editor view for a **Grid**, arranged as sound lanes across quantized steps per bar.
+_Avoid_: Drum machine, beat grid
+
+**Piano Roll**:
+The pitch-oriented editor view for a **Grid**, arranged as chromatic note rows with variable step durations.
+_Avoid_: Note editor, melody grid

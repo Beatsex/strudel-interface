@@ -1,0 +1,162 @@
+import { m } from '@strudel/mini';
+import {
+  createDefaultGrid,
+  type ClipGrid,
+  type GridKind,
+  type TimelineClip,
+  type Track,
+} from '../types/project';
+
+interface MiniHapLike {
+  value?: unknown;
+  whole?: {
+    begin?: { valueOf: () => number };
+    end?: { valueOf: () => number };
+  };
+}
+
+const ENHARMONIC_MAP: Record<string, string> = {
+  db: 'c#',
+  'd#': 'eb',
+  gb: 'f#',
+  'g#': 'ab',
+  'a#': 'bb',
+};
+
+function normalizePitch(raw: string): string | null {
+  const match = raw.trim().toLowerCase().match(/^([a-g])(#|b)?([0-7])$/);
+  if (!match) return null;
+  const base = `${match[1]}${match[2] ?? ''}`;
+  const canonical = ENHARMONIC_MAP[base] ?? base;
+  return `${canonical}${match[3]}`;
+}
+
+/**
+ * Extract the best-effort source mini-notation string from an existing non-Grid Clip
+ * so "Convert to Grid" can pre-populate steps/notes via @strudel/mini.
+ */
+export function extractClipSourcePattern(
+  track: Pick<Track, 'nodes'>,
+  clip: Pick<TimelineClip, 'mode' | 'patternOverride' | 'rawCode'>,
+  kind: GridKind,
+): string {
+  if (clip.mode === 'pattern' && clip.patternOverride.trim()) {
+    return clip.patternOverride.trim();
+  }
+
+  if (clip.mode === 'code' && clip.rawCode.trim()) {
+    const match = clip.rawCode.match(/(?:note|s)\(\s*["'`]([^"'`]+)["'`]\s*\)/);
+    return match?.[1]?.trim() ?? '';
+  }
+
+  if (kind === 'drums') {
+    const drumPatterns = track.nodes
+      .filter((n) => n.type === 'drumPattern' && !n.bypassed && n.params.pattern?.trim())
+      .map((n) => n.params.pattern!.trim());
+    return drumPatterns.join(', ');
+  }
+
+  const noteNode = track.nodes.find((n) => n.type === 'notePattern' && !n.bypassed);
+  if (noteNode?.params.pattern?.trim()) {
+    return noteNode.params.pattern.trim();
+  }
+
+  const rawNode = track.nodes.find((n) => n.type === 'rawCode' && !n.bypassed);
+  if (rawNode?.params.code) {
+    const match = rawNode.params.code.match(/(?:note|s)\(\s*["'`]([^"'`]+)["'`]\s*\)/);
+    return match?.[1]?.trim() ?? '';
+  }
+
+  return '';
+}
+
+/**
+ * Seed a structured ClipGrid from a Strudel mini-notation string by quantizing
+ * 1 bar of `@strudel/mini` `queryArc(0, 1)` output (zero custom parser).
+ */
+export function seedGridFromPattern(
+  pattern: string,
+  kind: GridKind,
+  stepsPerBar: 8 | 16 = 16,
+): ClipGrid {
+  const effectiveSteps: 8 | 16 = kind === 'melodic' ? 16 : stepsPerBar;
+  const grid = createDefaultGrid(kind);
+  grid.stepsPerBar = effectiveSteps;
+
+  const trimmed = pattern.trim();
+  if (!trimmed) return grid;
+
+  let haps: MiniHapLike[] = [];
+  try {
+    const pat = m(trimmed) as { queryArc?: (b: number, e: number) => MiniHapLike[] };
+    if (typeof pat?.queryArc === 'function') {
+      haps = pat.queryArc(0, 1);
+    }
+  } catch {
+    // Gracefully fall back to an empty grid if pattern cannot be parsed
+    return grid;
+  }
+
+  if (kind === 'drums') {
+    const laneBySound = new Map(grid.drumLanes.map((l) => [l.sound.toLowerCase(), l]));
+    for (const hap of haps) {
+      if (!hap.whole || typeof hap.value !== 'string') continue;
+      const rawToken = hap.value.trim();
+      if (!rawToken || rawToken === '~') continue;
+      const sound = rawToken.split(':')[0].trim();
+      if (!sound) continue;
+
+      const begin = hap.whole.begin?.valueOf() ?? 0;
+      if (begin < 0 || begin >= 1) continue;
+      const step = Math.max(0, Math.min(effectiveSteps - 1, Math.round(begin * effectiveSteps)));
+
+      let lane = laneBySound.get(sound.toLowerCase());
+      if (!lane) {
+        lane = {
+          id: `lane_seed_${grid.drumLanes.length}_${sound}`,
+          sound,
+          steps: [],
+        };
+        grid.drumLanes.push(lane);
+        laneBySound.set(sound.toLowerCase(), lane);
+      }
+      if (!lane.steps.includes(step)) {
+        lane.steps.push(step);
+      }
+    }
+    for (const lane of grid.drumLanes) {
+      lane.steps.sort((a, b) => a - b);
+    }
+    return grid;
+  }
+
+  // Melodic seeding (quantized to 16th notes with exact duration clamped to the bar)
+  const seen = new Set<string>();
+  let idx = 0;
+  for (const hap of haps) {
+    if (!hap.whole || typeof hap.value !== 'string') continue;
+    const pitch = normalizePitch(hap.value);
+    if (!pitch) continue;
+
+    const begin = hap.whole.begin?.valueOf() ?? 0;
+    const end = hap.whole.end?.valueOf() ?? begin + 1 / 16;
+    if (begin < 0 || begin >= 1) continue;
+
+    const step = Math.max(0, Math.min(15, Math.round(begin * 16)));
+    const key = `${pitch}@${step}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    const rawLen = Math.round((end - begin) * 16);
+    const length = Math.max(1, Math.min(16 - step, rawLen || 1));
+    idx += 1;
+    grid.notes.push({
+      id: `nt_seed_${idx}_${pitch}_${step}`,
+      pitch,
+      step,
+      length,
+    });
+  }
+
+  return grid;
+}

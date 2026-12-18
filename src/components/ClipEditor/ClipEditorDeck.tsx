@@ -1,0 +1,385 @@
+import React, { useEffect, useState } from 'react';
+import { CopyPlus, FileCode2, Grid3X3, Plus } from 'lucide-react';
+import { compileGridToMini } from '../../compiler/compileGrid';
+import { extractClipSourcePattern, seedGridFromPattern } from '../../compiler/seedGrid';
+import { strudelEngine } from '../../engine/strudelEngine';
+import { useProjectStore } from '../../store/useProjectStore';
+import { createDefaultGrid, detectTrackGridKind, type ClipGrid, type GridKind } from '../../types/project';
+import { PianoRoll } from './PianoRoll';
+import { StepSequencer } from './StepSequencer';
+
+interface ClipEditorDeckProps {
+  isPlaying: boolean;
+  loopLength: number;
+}
+
+function barHasContent(grid: ClipGrid, barIndex: number): boolean {
+  const stepsPerBar = grid.kind === 'melodic' ? 16 : grid.stepsPerBar;
+  const start = barIndex * stepsPerBar;
+  const end = start + stepsPerBar;
+  if (grid.kind === 'drums') {
+    return grid.drumLanes.some((l) => l.steps.some((s) => s >= start && s < end));
+  }
+  return grid.notes.some((n) => n.step >= start && n.step < end);
+}
+
+export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
+  isPlaying,
+  loopLength,
+}) => {
+  const project = useProjectStore((s) => s.project);
+  const selectedTrackId = useProjectStore((s) => s.selectedTrackId);
+  const selectedClipId = useProjectStore((s) => s.selectedClipId);
+  const selectClip = useProjectStore((s) => s.selectClip);
+  const addClip = useProjectStore((s) => s.addClip);
+  const updateClip = useProjectStore((s) => s.updateClip);
+  const updateClipGrid = useProjectStore((s) => s.updateClipGrid);
+
+  const [activeBar, setActiveBar] = useState(0);
+  const [playPos, setPlayPos] = useState<{ bar: number | null; step: number | null }>({
+    bar: null,
+    step: null,
+  });
+
+  const track = project.tracks.find((t) => t.id === selectedTrackId) ?? project.tracks[0];
+  const clip = track
+    ? track.clips.find((c) => c.id === selectedClipId) ?? track.clips[0] ?? null
+    : null;
+  const grid = clip?.grid;
+  const barCount = grid?.bars ?? 1;
+  const safeActiveBar = Math.min(activeBar, barCount - 1);
+  const effectiveStart = project.loopEnabled ? project.loopStart : 0;
+  const effectiveSteps = grid ? (grid.kind === 'melodic' ? 16 : grid.stepsPerBar) : 16;
+
+  // Reset or clamp activeBar when switching clips or reducing grid bar count
+  useEffect(() => {
+    setActiveBar(0);
+  }, [clip?.id]);
+
+  useEffect(() => {
+    if (activeBar >= barCount) {
+      setActiveBar(Math.max(0, barCount - 1));
+    }
+  }, [activeBar, barCount]);
+
+  // Only trigger a React update when the active bar or step actually changes
+  useEffect(() => {
+    if (!isPlaying || !clip || !grid) {
+      setPlayPos((prev) => (prev.bar === null && prev.step === null ? prev : { bar: null, step: null }));
+      return;
+    }
+    let lastBar: number | null = null;
+    let lastStep: number | null = null;
+    return strudelEngine.subscribeTelemetry((frame) => {
+      const playheadBar = effectiveStart + (loopLength > 0 ? frame.cycle % loopLength : 0);
+      const inClip =
+        frame.isPlaying &&
+        playheadBar >= clip.startBar &&
+        playheadBar < clip.startBar + clip.lengthBars;
+      const nextBar = inClip ? Math.floor(playheadBar - clip.startBar) % grid.bars : null;
+      const nextStep =
+        nextBar === safeActiveBar
+          ? Math.floor(((playheadBar - clip.startBar) % 1) * effectiveSteps)
+          : null;
+      if (nextBar !== lastBar || nextStep !== lastStep) {
+        lastBar = nextBar;
+        lastStep = nextStep;
+        setPlayPos({ bar: nextBar, step: nextStep });
+      }
+    });
+  }, [isPlaying, clip, grid, effectiveStart, loopLength, safeActiveBar, effectiveSteps]);
+
+  if (!track) return null;
+
+  if (!clip) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center text-slate-400">
+        <Grid3X3 className="w-7 h-7 text-slate-600" />
+        <div className="text-xs">
+          <strong className="text-slate-200">{track.name}</strong> has no Clips yet.
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            addClip(track.id, project.loopStart, Math.min(4, project.loopEnd - project.loopStart));
+          }}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/40 cursor-pointer"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          Add Clip to {track.name}
+        </button>
+      </div>
+    );
+  }
+
+  const playingGridBar = playPos.bar;
+  const activeStep = playPos.step;
+
+  const handleSetGridKind = (nextKind: GridKind) => {
+    updateClipGrid(track.id, clip.id, (prev) => ({ ...prev, kind: nextKind }));
+  };
+
+  const handleSetGridBars = (nextBars: 1 | 2 | 4) => {
+    updateClipGrid(track.id, clip.id, (prev) => ({ ...prev, bars: nextBars }));
+  };
+
+  const handleDuplicateBar = () => {
+    if (!grid) return;
+    const targetBar = safeActiveBar + 1;
+    if (targetBar >= 4) return;
+    const nextBars: 1 | 2 | 4 =
+      targetBar >= grid.bars ? (targetBar >= 2 ? 4 : 2) : grid.bars;
+
+    updateClipGrid(track.id, clip.id, (prev) => {
+      const stepsPerBar = prev.kind === 'melodic' ? 16 : prev.stepsPerBar;
+      const srcStart = safeActiveBar * stepsPerBar;
+      const srcEnd = srcStart + stepsPerBar;
+      const dstStart = targetBar * stepsPerBar;
+      const dstEnd = dstStart + stepsPerBar;
+
+      if (prev.kind === 'drums') {
+        return {
+          ...prev,
+          bars: nextBars,
+          drumLanes: prev.drumLanes.map((lane) => {
+            const kept = lane.steps.filter((s) => s < dstStart || s >= dstEnd);
+            const copied = lane.steps
+              .filter((s) => s >= srcStart && s < srcEnd)
+              .map((s) => s - srcStart + dstStart);
+            return {
+              ...lane,
+              steps: [...kept, ...copied].sort((a, b) => a - b),
+            };
+          }),
+        };
+      }
+
+      const keptNotes = prev.notes.filter((n) => n.step < dstStart || n.step >= dstEnd);
+      const copiedNotes = prev.notes
+        .filter((n) => n.step >= srcStart && n.step < srcEnd)
+        .map((n, idx) => ({
+          ...n,
+          id: `nt_${Date.now().toString(36)}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+          step: n.step - srcStart + dstStart,
+        }));
+      return {
+        ...prev,
+        bars: nextBars,
+        notes: [...keptNotes, ...copiedNotes],
+      };
+    });
+
+    setActiveBar(targetBar);
+  };
+
+  const detectedKind = detectTrackGridKind(track);
+  const sourcePatternPreview = extractClipSourcePattern(track, clip, detectedKind);
+
+  const handleConvertToGrid = (seedFromCurrent: boolean) => {
+    const nextGrid = seedFromCurrent
+      ? seedGridFromPattern(sourcePatternPreview, detectedKind)
+      : createDefaultGrid(detectedKind);
+    updateClip(track.id, clip.id, { mode: 'grid', grid: nextGrid });
+  };
+
+  const handleEjectToPattern = () => {
+    if (!grid) return;
+    const mini = compileGridToMini(grid);
+    updateClip(track.id, clip.id, {
+      mode: 'pattern',
+      patternOverride: mini,
+    });
+  };
+
+  return (
+    <div className="flex-1 flex flex-col min-h-0 bg-[#0d1016]">
+      {/* Clip selector + multi-bar controls inside Clip Editor */}
+      <div className="shrink-0 px-3 py-1.5 bg-[#121620] border-b border-[#1f2633] flex flex-wrap items-center justify-between gap-2 text-xs select-none">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <span
+            className="w-2.5 h-2.5 rounded-sm shrink-0"
+            style={{ backgroundColor: track.color }}
+          />
+          <span className="font-semibold text-slate-100 truncate">
+            {track.name}
+          </span>
+          <span className="text-slate-500">/</span>
+          <select
+            aria-label="Select Clip to edit"
+            value={clip.id}
+            onChange={(e) => selectClip(track.id, e.target.value)}
+            className="bg-[#0b0f17] border border-[#263145] rounded px-2 py-0.5 text-xs text-slate-100 focus:outline-none focus:border-cyan-400 cursor-pointer"
+          >
+            {track.clips.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} (Bars {c.startBar + 1}–{c.startBar + c.lengthBars})
+              </option>
+            ))}
+          </select>
+
+          {/* Multi-bar Grid length & page switcher */}
+          {clip.mode === 'grid' && grid && (
+            <>
+              <div className="h-4 w-px bg-[#222b3a]" />
+              <div className="flex items-center gap-1">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  Bars
+                </span>
+                <div className="flex items-center bg-[#090c12] border border-[#232c3d] rounded p-0.5">
+                  {([1, 2, 4] as const).map((b) => (
+                    <button
+                      key={b}
+                      type="button"
+                      onClick={() => handleSetGridBars(b)}
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold cursor-pointer ${
+                        grid.bars === b
+                          ? 'bg-cyan-500/25 text-cyan-200'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {b}B
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {grid.bars > 1 && (
+                <div className="flex items-center bg-[#090c12] border border-[#232c3d] rounded p-0.5 gap-0.5">
+                  {Array.from({ length: grid.bars }, (_, barIdx) => {
+                    const isViewing = safeActiveBar === barIdx;
+                    const isPlayingBar = playingGridBar === barIdx;
+                    const hasData = barHasContent(grid, barIdx);
+                    return (
+                      <button
+                        key={barIdx}
+                        type="button"
+                        onClick={() => setActiveBar(barIdx)}
+                        className={`flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-semibold cursor-pointer transition-colors ${
+                          isViewing
+                            ? 'bg-[#1d283a] text-white border border-cyan-400/50'
+                            : isPlayingBar
+                              ? 'bg-cyan-500/15 text-cyan-200 border border-cyan-400/30'
+                              : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                        }`}
+                      >
+                        <span>Bar {barIdx + 1}</span>
+                        {isPlayingBar ? (
+                          <span className="w-1.5 h-1.5 rounded-full bg-cyan-300 animate-pulse" />
+                        ) : hasData ? (
+                          <span
+                            className="w-1.5 h-1.5 rounded-full opacity-70"
+                            style={{ backgroundColor: track.color }}
+                          />
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <button
+                type="button"
+                disabled={safeActiveBar >= 3}
+                onClick={handleDuplicateBar}
+                title="Copy current bar into next bar (expands Grid up to 4 bars)"
+                className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-[#182030] hover:bg-[#232f46] text-slate-200 border border-[#263248] disabled:opacity-40 cursor-pointer"
+              >
+                <CopyPlus className="w-3 h-3 text-cyan-400" />
+                <span>Duplicate Bar</span>
+              </button>
+            </>
+          )}
+        </div>
+
+        {clip.mode === 'grid' && grid ? (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleEjectToPattern}
+              title="One-way convert this Grid into editable Strudel mini-notation (ADR-0001)"
+              className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-[#182030] hover:bg-amber-500/20 text-amber-200 border border-amber-500/35 cursor-pointer"
+            >
+              <FileCode2 className="w-3 h-3" />
+              <span>Eject to Pattern</span>
+            </button>
+            <div className="flex items-center bg-[#090c12] border border-[#232c3d] rounded p-0.5">
+              {(
+                [
+                  ['drums', 'Step Sequencer'],
+                  ['melodic', 'Piano Roll'],
+                ] as Array<[GridKind, string]>
+              ).map(([k, label]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => handleSetGridKind(k)}
+                  className={`px-2 py-0.5 rounded text-[10px] font-semibold cursor-pointer transition-colors ${
+                    grid.kind === k
+                      ? 'bg-emerald-500/25 text-emerald-200'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <span className="text-[10px] font-mono text-slate-400 uppercase">
+            Mode: {clip.mode}
+          </span>
+        )}
+      </div>
+
+      {/* Body */}
+      {clip.mode !== 'grid' || !grid ? (
+        <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
+          <div className="text-xs text-slate-300 max-w-lg">
+            <strong className="text-slate-100">{clip.name}</strong> is currently in{' '}
+            <span className="font-mono text-cyan-300">{clip.mode}</span> mode. Convert it to a
+            visual <strong className="text-slate-100">Grid</strong> to edit in the{' '}
+            {detectedKind === 'drums' ? 'Step Sequencer' : 'Piano Roll'}.
+          </div>
+          {sourcePatternPreview && (
+            <div className="max-w-lg px-3 py-1.5 rounded bg-[#090c12] border border-[#222b3a] font-mono text-[11px] text-cyan-200/90 break-all">
+              &quot;{sourcePatternPreview}&quot;
+            </div>
+          )}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleConvertToGrid(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/45 cursor-pointer"
+            >
+              <Grid3X3 className="w-3.5 h-3.5" />
+              Convert to Grid
+            </button>
+            <button
+              type="button"
+              onClick={() => handleConvertToGrid(false)}
+              className="px-3 py-1.5 rounded text-xs font-medium bg-[#182030] hover:bg-[#232f46] text-slate-300 border border-[#263248] cursor-pointer"
+            >
+              Start Empty Grid
+            </button>
+          </div>
+        </div>
+      ) : grid.kind === 'melodic' ? (
+        <PianoRoll
+          track={track}
+          clip={clip}
+          grid={grid}
+          activeBar={safeActiveBar}
+          activeStep={activeStep}
+        />
+      ) : (
+        <StepSequencer
+          track={track}
+          clip={clip}
+          grid={grid}
+          activeBar={safeActiveBar}
+          activeStep={activeStep}
+        />
+      )}
+    </div>
+  );
+};
