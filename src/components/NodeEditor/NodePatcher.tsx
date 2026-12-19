@@ -16,6 +16,7 @@ import { AlertTriangle, ChevronDown, Plus } from 'lucide-react';
 import { useProjectStore } from '../../store/useProjectStore';
 import { NODE_TEMPLATES, type PatchNodeType } from '../../types/project';
 import { AudioModuleNode, type AudioNodeData } from './AudioModuleNode';
+import { PresetBrowser } from './PresetBrowser';
 
 interface NodePatcherProps {
   isPlaying: boolean;
@@ -49,6 +50,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
   const addClip = useProjectStore((s) => s.addClip);
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   const { fitView } = useReactFlow();
@@ -81,6 +83,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
       id: n.id,
       type: 'audioModule',
       position: n.position,
+      selected: n.id === selectedNodeId,
       data: {
         trackId: track.id,
         trackName: track.name,
@@ -89,7 +92,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
         patchNode: n,
       },
     }));
-  }, [track]);
+  }, [track, selectedNodeId]);
 
   const rfEdges: Edge[] = useMemo(() => {
     if (!track) return [];
@@ -113,6 +116,9 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
           moveNode(track.id, ch.id, ch.position);
         } else if (ch.type === 'remove') {
           deleteNode(track.id, ch.id);
+        } else if (ch.type === 'select') {
+          // Nodes are controlled, so selection lives here (used by the preset browser)
+          setSelectedNodeId((cur) => (ch.selected ? ch.id : cur === ch.id ? null : cur));
         }
       }
     },
@@ -200,6 +206,11 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
               </button>
             ))}
           </div>
+
+          <PresetBrowser
+            track={track}
+            selectedNode={track.nodes.find((n) => n.id === selectedNodeId) ?? null}
+          />
 
           <div ref={menuRef} className="relative">
             <button
