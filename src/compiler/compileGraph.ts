@@ -81,6 +81,8 @@ function nodeControls(node: PatchNode): string[] {
     }
     case 'duck':
       return ['duckorbit'];
+    case 'ott':
+      return (p.ottDepth ?? 0.5) > 0.001 ? ['compressor', 'postgain'] : [];
     case 'rawChain':
       return controlsInCode(p.chain ?? '');
     case 'rawCode':
@@ -132,6 +134,24 @@ function paramExpr(
 /** A numeric param is "active" (emitted) when above its threshold or modulated by an LFO. */
 function isActive(node: PatchNode, paramName: string, value: number, threshold: number): boolean {
   return Boolean(node.params.mods?.[paramName]) || value > threshold;
+}
+
+/**
+ * OTT-style squash on superdough's single-band compressor: depth lowers the threshold and raises
+ * the ratio, time scales attack/release, and make-up gain brings quiet detail back up.
+ * shortcut: one band, not OTT's three; true multiband needs a custom AudioWorklet in superdough.
+ */
+export function ottSettings(depth: number, time: number): { compressor: string; postgain: number } {
+  const d = Math.min(Math.max(depth, 0), 1);
+  if (d <= 0.001) return { compressor: '', postgain: 1 };
+  const t = Math.min(Math.max(time, 0), 1);
+  const threshold = Math.round(-6 - 44 * d);
+  const ratio = Math.round(2 + 18 * d);
+  const attack = fmtNum(0.001 + 0.03 * t);
+  const release = fmtNum(0.03 + 0.3 * t);
+  // Make-up gain: 3/4 of the reduction a full-scale peak gets, so the squashed signal stays below 0 dBFS
+  const postgain = Math.round(10 ** ((-threshold * (1 - 1 / ratio) * 0.75) / 20) * 100) / 100;
+  return { compressor: `${threshold}:${ratio}:6:${attack}:${release}`, postgain };
 }
 
 /** Wrap a mini-notation string as a Strudel pattern string literal. */
@@ -451,6 +471,12 @@ function applyNodeTransform(
       }
       if (p.compressor) out += `.compressor("-20:20:10:.002:.02")`;
       return out;
+    }
+
+    case 'ott': {
+      const { compressor, postgain } = ottSettings(p.ottDepth ?? 0.5, p.ottTime ?? 0.5);
+      if (!compressor) return upstream;
+      return `${upstream}.compressor("${compressor}").postgain(${fmtNum(postgain)})`;
     }
 
     case 'duck': {

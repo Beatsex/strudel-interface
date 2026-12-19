@@ -23,6 +23,7 @@ export type PatchNodeType =
   | 'sampler'
   | 'color'
   | 'duck'
+  | 'ott'
   | 'trackOut';
 
 /** Continuous Strudel signals usable as LFO shapes; all run 0..1 before `.range()`. */
@@ -155,6 +156,9 @@ export interface NodeParamValues {
   duckTarget?: number;
   duckDepth?: number;
   duckAttack?: number;
+  // ott
+  ottDepth?: number;
+  ottTime?: number;
   /** LFO modulation per numeric param name. */
   mods?: Record<string, ParamMod>;
 }
@@ -600,6 +604,15 @@ export const NODE_TEMPLATES: Record<PatchNodeType, NodeTemplate> = {
     hasInput: true,
     hasOutput: true,
     defaultParams: { duckTarget: 2, duckDepth: 0.8, duckAttack: 0.15 },
+  },
+  ott: {
+    type: 'ott',
+    category: 'fx',
+    label: 'OTT Squash',
+    shortDesc: 'Heavy compression with make-up gain, OTT style',
+    hasInput: true,
+    hasOutput: true,
+    defaultParams: { ottDepth: 0.5, ottTime: 0.5 },
   },
   trackOut: {
     type: 'trackOut',
