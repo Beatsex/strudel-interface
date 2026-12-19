@@ -17,6 +17,7 @@ import { isValidProjectDocument } from '../types/project';
 import { ProjectsPopover } from './ProjectsPopover';
 import { MidiLearnButton } from './MidiLearnButton';
 import { SamplesPopover } from './SamplesPopover';
+import { ImportCodePopover } from './ImportCodePopover';
 
 interface TransportBarProps {
   isPlaying: boolean;
@@ -334,6 +335,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
 
         <ProjectsPopover />
         <SamplesPopover />
+        <ImportCodePopover />
 
         <MidiLearnButton />
 
