@@ -542,3 +542,30 @@ describe('safety, eject parity & store graph mutations', () => {
     expect(() => transpile(runtimeCode)).not.toThrow();
   });
 });
+
+describe('Piano Roll chords', () => {
+  it('compiles notes sharing onset and length into one chord token that plays and re-seeds', () => {
+    const grid = createDefaultGrid('melodic');
+    grid.notes = [
+      { id: 'a', pitch: 'g3', step: 0, length: 4 },
+      { id: 'b', pitch: 'c3', step: 0, length: 4 },
+      { id: 'c', pitch: 'e3', step: 0, length: 4 },
+      { id: 'd', pitch: 'c4', step: 0, length: 2 },
+      { id: 'e', pitch: 'f3', step: 8, length: 8 },
+    ];
+    const mini = compileGridToMini(grid);
+    expect(mini).toBe('[c3,e3,g3]@4 ~@4 f3@8, c4@2 ~@14');
+
+    const pat = m(mini) as { queryArc: (b: number, e: number) => Array<{ value: string; whole: { begin: { valueOf: () => number }; end: { valueOf: () => number } } }> };
+    const haps = pat
+      .queryArc(0, 1)
+      .map((h) => `${h.value}:${h.whole.begin.valueOf()}-${h.whole.end.valueOf()}`)
+      .sort();
+    expect(haps).toEqual(['c3:0-0.25', 'c4:0-0.125', 'e3:0-0.25', 'f3:0.5-1', 'g3:0-0.25']);
+
+    const reseeded = seedGridFromPattern(mini, 'melodic').notes
+      .map((n) => `${n.pitch}@${n.step}+${n.length}`)
+      .sort();
+    expect(reseeded).toEqual(['c3@0+4', 'c4@0+2', 'e3@0+4', 'f3@8+8', 'g3@0+4']);
+  });
+});
