@@ -185,14 +185,14 @@ html[data-theme='panel'] .react-flow .studio-module {
   --color-zinc-400: #3a3f38;
   --color-zinc-500: #444941;
   --color-zinc-600: #5e635b;
-  --color-amber-100: #5c4100;
-  --color-amber-200: #5c4100;
-  --color-amber-300: #6b4c00;
+  --color-amber-100: #4f3800;
+  --color-amber-200: #4f3800;
+  --color-amber-300: #4f3800;
   --color-amber-400: #f0b92b;
   --color-amber-500: #f0b92b;
   --color-amber-600: #c99511;
-  --color-emerald-200: #0d5c3c;
-  --color-emerald-300: #0f6b45;
+  --color-emerald-200: #0a4f33;
+  --color-emerald-300: #0a4f33;
   --color-sky-200: #15507a;
   --color-sky-300: #185c8a;
   --color-rose-200: #8c1c1c;
@@ -270,6 +270,16 @@ html[data-theme='panel'] .react-flow .studio-module {
 
 html[data-theme='panel'] ::-webkit-scrollbar-thumb {
   background: #8f948c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }
 
 @layer base {

@@ -366,6 +366,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
         </div>
       ) : grid.kind === 'melodic' ? (
         <PianoRoll
+          key={clip.id}
           track={track}
           clip={clip}
           grid={grid}
