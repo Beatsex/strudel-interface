@@ -122,7 +122,9 @@ function paramExpr(
   if (mod) return modExpr(mod);
   const clean = fmtNum(value);
   if (mode === 'runtime') {
-    return `uiParam("${escapeStr(nodeParamKey(node.id, paramName))}", ${clean})`;
+    // Single quotes: the Strudel transpiler turns double-quoted strings into mini-notation patterns,
+    // which would make the key a Pattern and freeze the value at its compile-time fallback.
+    return `uiParam('${escapeStr(nodeParamKey(node.id, paramName))}', ${clean})`;
   }
   return clean;
 }

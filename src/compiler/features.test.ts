@@ -54,7 +54,7 @@ describe('LFO modulation', () => {
     expect(clean).toContain('.lpf(saw.range(200, 1000))');
     const runtime = compileTrackGraph(track, 'runtime').expression;
     expect(runtime).toContain('.lpf(saw.range(200, 1000))');
-    expect(runtime).not.toContain('uiParam("n:f:cutoff"');
+    expect(runtime).not.toContain("uiParam('n:f:cutoff'");
 
     const haps = (await run(clean)).queryArc(0, 1);
     expect(haps.map((h) => h.value.cutoff)).toEqual([200, 400, 600, 800]);
