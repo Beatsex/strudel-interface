@@ -23,10 +23,10 @@ interface NodePatcherProps {
 }
 
 const PALETTE_GROUPS: Array<{ title: string; dotColor: string; types: PatchNodeType[] }> = [
-  { title: 'Source', dotColor: '#38bdf8', types: ['notePattern', 'drumPattern', 'synthVoice', 'rawCode'] },
+  { title: 'Source', dotColor: '#38bdf8', types: ['notePattern', 'drumPattern', 'chordPattern', 'synthVoice', 'rawCode'] },
   { title: 'Mix', dotColor: '#94a3b8', types: ['stack'] },
-  { title: 'Transform', dotColor: '#f59e0b', types: ['speed', 'euclid', 'scale', 'groove', 'rawChain'] },
-  { title: 'FX', dotColor: '#34d399', types: ['filter', 'envelope', 'delay', 'reverb', 'drive'] },
+  { title: 'Transform', dotColor: '#f59e0b', types: ['speed', 'euclid', 'scale', 'groove', 'variation', 'structMask', 'rawChain'] },
+  { title: 'FX', dotColor: '#34d399', types: ['filter', 'envelope', 'delay', 'reverb', 'drive', 'color', 'sampler', 'duck'] },
 ];
 
 const QUICK_ADD_TYPES: PatchNodeType[] = ['filter', 'delay', 'reverb'];

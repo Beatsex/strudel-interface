@@ -38,6 +38,11 @@ export const App: React.FC = () => {
     strudelEngine.setBpm(project.bpm, project.beatsPerCycle);
   }, [project.bpm, project.beatsPerCycle]);
 
+  // Keep the audio engine's orbit-to-channel mapping in step with the project
+  useEffect(() => {
+    strudelEngine.setMultiChannelOrbits(Boolean(project.multiChannelOrbits));
+  }, [project.multiChannelOrbits]);
+
   // Subscribe only to coarse status changes (never 60fps telemetry at top-level App)
   useEffect(() => {
     return strudelEngine.subscribeStatus((st) => {
@@ -176,6 +181,8 @@ export const App: React.FC = () => {
             runtimeCode={compiled.runtimeCode}
             warnings={compiled.warnings}
             evalError={evalError}
+            isPlaying={isPlaying}
+            loopLength={compiled.loopLength}
           />
         )}
       </main>

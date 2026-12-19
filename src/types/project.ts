@@ -16,7 +16,26 @@ export type PatchNodeType =
   | 'delay'
   | 'reverb'
   | 'drive'
+  | 'chordPattern'
+  | 'variation'
+  | 'structMask'
+  | 'sampler'
+  | 'color'
+  | 'duck'
   | 'trackOut';
+
+/** Continuous Strudel signals usable as LFO shapes; all run 0..1 before `.range()`. */
+export const LFO_SHAPES = ['sine', 'cosine', 'saw', 'isaw', 'tri', 'square', 'perlin', 'rand'] as const;
+export type LfoShape = (typeof LFO_SHAPES)[number];
+
+/** LFO modulation attached to one numeric knob: `<shape>.slow(rate).range(min, max)`. */
+export interface ParamMod {
+  shape: LfoShape;
+  /** Length of one LFO period in cycles. */
+  rate: number;
+  min: number;
+  max: number;
+}
 
 export interface NodeParamValues {
   // notePattern / drumPattern
@@ -28,6 +47,10 @@ export interface NodeParamValues {
   detune?: number;
   fm?: number;
   fmh?: number;
+  unison?: number;
+  spread?: number;
+  /** Additive harmonic amplitudes, space separated, e.g. "1 0.5 0.33 0.25". */
+  partials?: string;
   // rawCode / rawChain
   code?: string;
   chain?: string;
@@ -67,6 +90,48 @@ export interface NodeParamValues {
   distort?: number;
   crush?: number;
   phaser?: number;
+  // scale
+  scaleSteps?: number;
+  // chordPattern
+  progression?: string;
+  chordOutput?: 'voicing' | 'root';
+  anchor?: string;
+  voicingMode?: 'below' | 'above' | 'duck' | 'root';
+  rootOctave?: number;
+  // variation
+  offShift?: number;
+  offInterval?: number;
+  ply?: number;
+  iter?: number;
+  swing?: number;
+  condition?: 'none' | 'every' | 'sometimes' | 'often' | 'rarely';
+  conditionN?: number;
+  action?: 'rev' | 'fast2' | 'octave' | 'ply2' | 'jux';
+  // structMask
+  structPattern?: string;
+  maskPattern?: string;
+  // sampler
+  begin?: number;
+  end?: number;
+  speed?: number;
+  cutGroup?: number;
+  loop?: boolean;
+  chop?: number;
+  sliceCount?: number;
+  slicePattern?: string;
+  // color
+  vowel?: string;
+  shape?: number;
+  coarse?: number;
+  tremolo?: number;
+  tremoloDepth?: number;
+  compressor?: boolean;
+  // duck
+  duckTarget?: number;
+  duckDepth?: number;
+  duckAttack?: number;
+  /** LFO modulation per numeric param name. */
+  mods?: Record<string, ParamMod>;
 }
 
 export interface PatchNode {
@@ -90,8 +155,11 @@ export type GridKind = 'drums' | 'melodic';
 
 export interface DrumLane {
   id: string;
+  /** Sound token. `hh|oh` picks one of the alternatives at random on each hit (mini-notation `|`). */
   sound: string;
   steps: number[];
+  /** Per-step play probability (0..1) keyed by absolute step; missing means always (mini-notation `?`). */
+  chance?: Record<number, number>;
 }
 
 export interface MelodicNote {
@@ -127,7 +195,9 @@ export function createDefaultGrid(kind: GridKind): ClipGrid {
 
 export function detectTrackGridKind(track: Pick<Track, 'nodes'>): GridKind {
   const hasDrum = track.nodes.some((n) => n.type === 'drumPattern');
-  const hasNote = track.nodes.some((n) => n.type === 'notePattern' || n.type === 'synthVoice');
+  const hasNote = track.nodes.some(
+    (n) => n.type === 'notePattern' || n.type === 'synthVoice' || n.type === 'chordPattern',
+  );
   if (hasDrum && !hasNote) return 'drums';
   if (hasNote) return 'melodic';
   return 'drums';
@@ -151,11 +221,22 @@ export interface TrackMixer {
   solo: boolean;
 }
 
+export type TrackOutputTarget = 'audio' | 'midi' | 'osc';
+
+export interface TrackOutput {
+  target: TrackOutputTarget;
+  /** WebMIDI output port name (or empty for the first port). */
+  midiPort?: string;
+  midiChannel?: number;
+}
+
 export interface Track {
   id: string;
   name: string;
   color: string;
   orbit: number;
+  /** Where events go. Defaults to the built-in superdough audio engine. */
+  output?: TrackOutput;
   mixer: TrackMixer;
   nodes: PatchNode[];
   edges: PatchEdge[];
@@ -197,6 +278,12 @@ export interface ProjectDocument {
   loopEnabled: boolean;
   tracks: Track[];
   customSamples?: CustomSampleSource[];
+  /** Route each orbit to its own stereo channel pair on multi-channel audio interfaces. */
+  multiChannelOrbits?: boolean;
+  /** Optional Hydra video-synth code run next to the music (`await initHydra()` is added for you). */
+  hydraCode?: string;
+  /** Add inline `._punchcard()` visuals to every track in the strudel.cc export. */
+  exportVisuals?: boolean;
 }
 
 /**
@@ -280,10 +367,10 @@ export const NODE_TEMPLATES: Record<PatchNodeType, NodeTemplate> = {
     type: 'synthVoice',
     category: 'source',
     label: 'Synth Voice',
-    shortDesc: 'Oscillator, unison detune & FM',
+    shortDesc: 'Oscillator, supersaw unison, FM & partials',
     hasInput: true,
     hasOutput: true,
-    defaultParams: { waveform: 'supersaw', detune: 0.15, fm: 0, fmh: 2 },
+    defaultParams: { waveform: 'supersaw', detune: 0.15, fm: 0, fmh: 2, unison: 5, spread: 0.6, partials: '' },
   },
   rawCode: {
     type: 'rawCode',
@@ -393,6 +480,92 @@ export const NODE_TEMPLATES: Record<PatchNodeType, NodeTemplate> = {
     hasInput: true,
     hasOutput: true,
     defaultParams: { distort: 0.2, crush: 0, phaser: 0 },
+  },
+  chordPattern: {
+    type: 'chordPattern',
+    category: 'source',
+    label: 'Chords',
+    shortDesc: 'Chord symbols as voicings or root-note bass',
+    hasInput: false,
+    hasOutput: true,
+    defaultParams: {
+      progression: '<Cm9 Fm9 G7b9 Cm9>',
+      chordOutput: 'voicing',
+      anchor: 'c4',
+      voicingMode: 'above',
+      rootOctave: 2,
+      synth: 'supersaw',
+    },
+  },
+  variation: {
+    type: 'variation',
+    category: 'transform',
+    label: 'Variation',
+    shortDesc: 'off, ply, iter, swing & every/sometimes',
+    hasInput: true,
+    hasOutput: true,
+    defaultParams: {
+      offShift: 0,
+      offInterval: 12,
+      ply: 1,
+      iter: 1,
+      swing: 0,
+      condition: 'none',
+      conditionN: 4,
+      action: 'rev',
+    },
+  },
+  structMask: {
+    type: 'structMask',
+    category: 'transform',
+    label: 'Struct / Mask',
+    shortDesc: 'Impose a rhythm or gate with a pattern',
+    hasInput: true,
+    hasOutput: true,
+    defaultParams: { structPattern: '', maskPattern: '' },
+  },
+  sampler: {
+    type: 'sampler',
+    category: 'fx',
+    label: 'Sampler',
+    shortDesc: 'begin/end, speed, choke, loop, chop & slice',
+    hasInput: true,
+    hasOutput: true,
+    defaultParams: {
+      begin: 0,
+      end: 1,
+      speed: 1,
+      cutGroup: 0,
+      loop: false,
+      chop: 1,
+      sliceCount: 0,
+      slicePattern: '0 1 2 3',
+    },
+  },
+  color: {
+    type: 'color',
+    category: 'fx',
+    label: 'Color',
+    shortDesc: 'Vowel, shape, coarse, tremolo & compressor',
+    hasInput: true,
+    hasOutput: true,
+    defaultParams: {
+      vowel: '',
+      shape: 0,
+      coarse: 0,
+      tremolo: 0,
+      tremoloDepth: 0.5,
+      compressor: false,
+    },
+  },
+  duck: {
+    type: 'duck',
+    category: 'fx',
+    label: 'Sidechain Duck',
+    shortDesc: 'Duck another orbit on every hit',
+    hasInput: true,
+    hasOutput: true,
+    defaultParams: { duckTarget: 2, duckDepth: 0.8, duckAttack: 0.15 },
   },
   trackOut: {
     type: 'trackOut',

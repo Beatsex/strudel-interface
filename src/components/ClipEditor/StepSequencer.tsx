@@ -37,7 +37,8 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
   const auditionSound = (sound: string) => {
     void strudelEngine.audition({
       kind: 'drums',
-      token: sound,
+      // A random-choice lane ("hh|oh") auditions its first alternative
+      token: sound.split('|')[0].trim(),
       bank: primaryDrumBank,
       orbit: track.orbit,
     });
@@ -54,9 +55,28 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
           return { ...lane, steps: [...lane.steps, absStep].sort((a, b) => a - b) };
         }
         if (mode === 'remove' && has) {
-          return { ...lane, steps: lane.steps.filter((s) => s !== absStep) };
+          const chance = lane.chance ? { ...lane.chance } : undefined;
+          if (chance) delete chance[absStep];
+          return { ...lane, steps: lane.steps.filter((s) => s !== absStep), chance };
         }
         return lane;
+      }),
+    }));
+  };
+
+  /** Right-click an active step to cycle its play chance: 100% → 75% → 50% → 25% (mini-notation `?`). */
+  const cycleChance = (laneId: string, localStepIdx: number) => {
+    const absStep = barOffset + localStepIdx;
+    updateClipGrid(track.id, clip.id, (prev) => ({
+      ...prev,
+      drumLanes: prev.drumLanes.map((lane) => {
+        if (lane.id !== laneId || !lane.steps.includes(absStep)) return lane;
+        const current = lane.chance?.[absStep] ?? 1;
+        const next = current > 0.8 ? 0.75 : current > 0.6 ? 0.5 : current > 0.3 ? 0.25 : 1;
+        const chance = { ...(lane.chance ?? {}) };
+        if (next >= 1) delete chance[absStep];
+        else chance[absStep] = next;
+        return { ...lane, chance };
       }),
     }));
   };
@@ -108,7 +128,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
           const nextLocal = nextSteps === 8 ? Math.floor(local / 2) : local * 2;
           return b * nextSteps + nextLocal;
         });
-        return { ...lane, steps: Array.from(new Set(mapped)).sort((a, b) => a - b) };
+        return { ...lane, steps: Array.from(new Set(mapped)).sort((a, b) => a - b), chance: undefined };
       }),
     }));
   };
@@ -225,7 +245,8 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                     value={lane.sound}
                     aria-label="Drum sound token"
                     onChange={(e) => handleRenameLane(lane.id, e.target.value)}
-                    placeholder="bd"
+                    placeholder="bd or hh|oh"
+                    title="Use | for a random choice per hit, e.g. hh|oh"
                     className="w-full studio-well border border-white/10 rounded px-2 py-1.5 font-mono text-[11px] text-zinc-100 focus:outline-none focus:border-amber-400/70"
                   />
                   {grid.drumLanes.length > 1 && (
@@ -247,6 +268,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                 >
                   {Array.from({ length: stepsPerBar }, (_, stepIdx) => {
                     const isActive = activeSet.has(barOffset + stepIdx);
+                    const chance = isActive ? (lane.chance?.[barOffset + stepIdx] ?? 1) : 1;
                     const isPlayhead = activeStep === stepIdx;
                     const beatAlt = Math.floor(stepIdx / beatGroupSize) % 2 === 1;
 
@@ -254,11 +276,20 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                       <button
                         key={stepIdx}
                         type="button"
-                        aria-label={`${lane.sound} step ${stepIdx + 1}`}
+                        aria-label={`${lane.sound} step ${stepIdx + 1}${chance < 1 ? ` (${Math.round(chance * 100)}% chance)` : ''}`}
                         aria-pressed={isActive}
-                        onPointerDown={() => handleCellPointerDown(lane.id, stepIdx, isActive)}
+                        title={isActive ? `${Math.round(chance * 100)}% chance. Right-click to change.` : undefined}
+                        onPointerDown={(e) => {
+                          if (e.button !== 0) return;
+                          handleCellPointerDown(lane.id, stepIdx, isActive);
+                        }}
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          if (isActive) cycleChance(lane.id, stepIdx);
+                        }}
                         onPointerEnter={() => handleCellPointerEnter(lane.id, stepIdx)}
                         style={{
+                          opacity: isActive ? 0.35 + chance * 0.65 : 1,
                           backgroundColor: isActive
                             ? track.color
                             : beatAlt

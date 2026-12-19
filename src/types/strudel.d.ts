@@ -82,7 +82,12 @@ declare module '@strudel/transpiler' {
 
 declare module '@strudel/webaudio' {
   export function getAudioContext(): AudioContext;
-  export function initAudio(options?: { audioDeviceName?: string }): Promise<void>;
+  export function initAudio(options?: {
+    audioDeviceName?: string;
+    maxPolyphony?: number;
+    multiChannelOrbits?: boolean;
+  }): Promise<void>;
+  export function setMultiChannelOrbits(enabled: boolean): void;
   export function superdough(value: Record<string, unknown>, time: number, duration?: number): unknown;
   export function webaudioOutput(hap: unknown, time: number, cps: number): void;
   export function registerSynthSounds(): void;
@@ -115,4 +120,38 @@ declare module '@strudel/draw' {
     stop: () => void;
     invalidate: (scheduler: unknown) => void;
   }
+  export function drawPianoroll(options: Record<string, unknown>): void;
+}
+
+declare module '@strudel/soundfonts' {
+  export function registerSoundfonts(): void;
+}
+
+declare module '@strudel/midi' {
+  export function enableWebMidi(options?: Record<string, unknown>): Promise<unknown>;
+}
+
+declare module '@strudel/osc' {
+  export const osc: unknown;
+}
+
+declare module '@strudel/hydra' {
+  export function initHydra(options?: Record<string, unknown>): Promise<unknown>;
+  export function clearHydra(): void;
+}
+
+declare module 'superdough' {
+  export function getAudioContext(): AudioContext;
+  export function setAudioContext(ctx: AudioContext | null): void;
+  export function getSuperdoughAudioController(): unknown;
+  export function setSuperdoughAudioController(controller: unknown): void;
+  export function resetGlobalEffects(): void;
+  export function initAudio(options?: { multiChannelOrbits?: boolean; maxPolyphony?: number }): Promise<void>;
+  export function superdough(
+    value: Record<string, unknown>,
+    time: number,
+    duration?: number,
+    cps?: number,
+    cycle?: number,
+  ): Promise<unknown>;
 }

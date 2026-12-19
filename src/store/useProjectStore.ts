@@ -13,6 +13,7 @@ import {
   type PatchNodeType,
   type ProjectDocument,
   type TimelineClip,
+  type TrackOutput,
   type Track,
   type TrackMixer,
 } from '../types/project';
@@ -56,6 +57,10 @@ interface ProjectStoreState {
   deleteTrack: (trackId: string) => void;
   renameTrack: (trackId: string, name: string) => void;
   updateTrackMixer: (trackId: string, patch: Partial<TrackMixer>) => void;
+  updateTrackOutput: (trackId: string, patch: Partial<TrackOutput>) => void;
+  updateProjectOptions: (
+    patch: Partial<Pick<ProjectDocument, 'multiChannelOrbits' | 'hydraCode' | 'exportVisuals'>>,
+  ) => void;
 
   // Clip CRUD
   addClip: (trackId: string, startBar: number, lengthBars?: number) => void;
@@ -326,6 +331,23 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
         ...state.project,
         tracks: state.project.tracks.map((t) => (t.id === trackId ? { ...t, name } : t)),
       },
+    })),
+
+  updateTrackOutput: (trackId, patch) =>
+    set((state) => ({
+      project: {
+        ...state.project,
+        tracks: state.project.tracks.map((t) =>
+          t.id === trackId ? { ...t, output: { target: 'audio', ...t.output, ...patch } } : t,
+        ),
+      },
+      structureVersion: state.structureVersion + 1,
+    })),
+
+  updateProjectOptions: (patch) =>
+    set((state) => ({
+      project: { ...state.project, ...patch },
+      structureVersion: state.structureVersion + 1,
     })),
 
   updateTrackMixer: (trackId, patch) =>

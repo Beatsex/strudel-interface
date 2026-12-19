@@ -167,10 +167,24 @@ function makeUniqueTrackLabel(
   return candidate;
 }
 
+/** Route a track's events to WebMIDI or OSC instead of (or in place of) superdough audio. */
+function outputChain(track: Track): string {
+  const out = track.output;
+  if (!out || out.target === 'audio') return '';
+  if (out.target === 'osc') return '.osc()';
+  const ch = Math.max(1, Math.min(16, Math.round(out.midiChannel ?? 1)));
+  const port = out.midiPort?.trim();
+  return `.midichan(${ch}).midi(${port ? `'${escapeStr(port)}'` : ''})`;
+}
+
 function wrapMixerChain(expr: string, track: Track, mode: CompileMode): string {
   if (expr === 'silence') {
     return 'silence';
   }
+  return wrapMixerChainInner(expr, track, mode) + outputChain(track);
+}
+
+function wrapMixerChainInner(expr: string, track: Track, mode: CompileMode): string {
 
   if (mode === 'clean') {
     let out = expr;
@@ -206,6 +220,20 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode): {
   const hasAnySolo = project.tracks.some((t) => t.mixer.solo);
   const cpm = project.bpm / Math.max(1, project.beatsPerCycle);
 
+  // Sidechain ducking only works on an orbit another track actually plays on
+  const orbitsInUse = new Set(project.tracks.map((t) => t.orbit));
+  for (const track of project.tracks) {
+    for (const node of track.nodes) {
+      if (node.type !== 'duck' || node.bypassed) continue;
+      const target = Math.max(1, Math.round(node.params.duckTarget ?? 2));
+      if (target === track.orbit) {
+        warnings.push(`"${node.label}" on "${track.name}" ducks its own orbit ${target}. Pick another track's orbit.`);
+      } else if (!orbitsInUse.has(target)) {
+        warnings.push(`"${node.label}" on "${track.name}" ducks orbit ${target}, but no track plays on it.`);
+      }
+    }
+  }
+
   const trackResults: CompiledTrackResult[] = [];
   const activeTrackBlocks: string[] = [];
   const usedLabels = new Set<string>();
@@ -236,7 +264,8 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode): {
     if (withMixer !== 'silence') {
       if (mode === 'clean') {
         const label = makeUniqueTrackLabel(track, usedLabels, hasAnySolo);
-        activeTrackBlocks.push(`${label}: ${withMixer}`);
+        const visual = project.exportVisuals ? '._punchcard()' : '';
+        activeTrackBlocks.push(`${label}: ${withMixer}${visual}`);
       } else {
         const label = track.name
           .toLowerCase()
@@ -263,8 +292,16 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode): {
     `// ${sanitizeComment(project.name)} - ${project.bpm} BPM (${project.beatsPerCycle}/4) | Bars ${windowStart + 1}-${windowEnd}`,
     `setcpm(${fmtNum(cpm)})`,
     ...customSampleLines,
-    '',
   ];
+
+  const hydra = project.hydraCode?.trim();
+  if (hydra) {
+    headerLines.push('', '// Hydra visuals', 'await initHydra({ detectAudio: true })', hydra);
+  }
+  if (project.multiChannelOrbits && mode === 'clean') {
+    headerLines.push('// Multi-channel orbits: enable "Multi Channel Orbits" in the strudel.cc settings');
+  }
+  headerLines.push('');
 
   let body: string;
   if (activeTrackBlocks.length === 0) {
