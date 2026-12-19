@@ -13,16 +13,16 @@ No install, no account.
 1. Open [PatchCycle](https://beatsex.github.io/strudel-interface/) in a current Chrome, Edge, Firefox or Safari.
 2. Press **Play** (or `Space`) to hear the *Midnight Electro* demo, or pick one of the other [18 presets](#presets) in the project menu.
 3. Click a track on the left. Its patch opens below: change the notes, pick a voice, press ▶ on a module to hear it on its own.
-4. Double-click a clip to edit it in the step sequencer or piano roll.
+4. Double-click a clip to edit it in the step sequencer or piano roll. Right-click clips, tracks, modules and cables for their menus.
 5. Want a blank slate? Pick **New empty project** in the project menu, then add a Synth, Drums or Code track.
 
 ## What you can do
 
-**Arrange.** Tracks and clips on a bar grid with a draggable loop range. Double-click a lane to add a clip, drag its right edge to resize it. A Live tab turns the same clips into a scene launcher with next-bar quantised launches.
+**Arrange.** Tracks and clips on a bar grid with a draggable loop range. Each clip draws its notes or drum hits, so you can read the song at a glance. Double-click a lane to add a clip, drag its right edge to resize it. Click or drag on the bar ruler to move the playhead, even while playing. A Live tab turns the same clips into a scene launcher with next-bar quantised launches.
 
-**Patch.** Each track is a small patch of modules: sources (notes, drums, chords, synth voice, sampler, raw code), pattern transforms (speed, euclid, scale, groove, variation, time window for zoom, loop and step), and effects (filter with an optional ladder model, envelope, delay, reverb, drive, sidechain duck). Any knob can be modulated by an LFO. Modules have a preview button, and the Synth Voice has starting sounds like *Wide pad*, *Sub bass* or *FM bell*.
+**Patch.** Each track is a small patch of modules: sources (notes, drums, chords, synth voice, sampler, raw code), pattern transforms (speed, euclid, scale, groove, variation, time window for zoom, loop and step), and effects (filter with an optional ladder model, envelope, delay, reverb, drive, colour, sidechain duck, OTT squash). Any knob can be modulated by an LFO. Drag a cable end to another port to rewire it, or onto empty canvas to unplug it. Modules have a preview button. The Synth Voice has pulse width with PWM, vibrato, a pitch envelope, noise and FM envelope, and starting sounds like *Wide pad*, *Zap bass*, *PWM strings* or *FM bell*.
 
-**Edit clips.** A drum step sequencer with probability, random choice and repeats, and a piano roll with scale highlighting and 1, 2 or 4 bar loops.
+**Edit clips.** A drum step sequencer with probability, random choice, repeats, and per-lane volume and mute. Open a drum lane in the piano roll to tune its hits. The piano roll has Draw, Paint, Slice and Select tools, a velocity lane, scale highlighting and 1, 2 or 4 bar loops. Double-click a clip and it opens straight in the editor.
 
 ![Step sequencer editing a drum clip](docs/screenshots/clip-editor.png)
 
@@ -32,7 +32,7 @@ No install, no account.
 
 ![Sample browser searching for 909 sounds](docs/screenshots/samples.png)
 
-**Read and keep the code.** The Strudel panel shows the code for the whole project as you work. Copy it, open it on strudel.cc, export WAV audio, save projects in the browser, or share a song as a link.
+**Read and keep the code.** The Strudel panel shows the code for the whole project as you work. Copy it, open it on strudel.cc, export WAV audio, save projects in the browser (`Ctrl/Cmd+S`), or share a song as a link.
 
 ## Presets
 
@@ -63,23 +63,33 @@ Loading a preset replaces the open project; save your own work in **Projects** f
 
 ## Themes
 
-Three colour themes, all checked for WCAG AA text contrast. Switch with the theme menu above the patcher or type "Theme" in the command palette (`Ctrl/Cmd+K`).
+Five colour themes, including the light Vellum. Switch with the theme menu above the patcher or type "Theme" in the command palette (`Ctrl/Cmd+K`).
 
 | Graphite (default) | Studio Grey | Night Steel |
 | --- | --- | --- |
 | ![Graphite theme](docs/screenshots/main.png) | ![Studio Grey theme](docs/screenshots/theme-studio-grey.png) | ![Night Steel theme](docs/screenshots/theme-night-steel.png) |
+
+| Vellum (light) | Patch Panel |
+| --- | --- |
+| ![Vellum light theme](docs/screenshots/theme-vellum.png) | ![Patch Panel theme](docs/screenshots/theme-patch-panel.png) |
 
 ## Keyboard shortcuts
 
 | Key | Action |
 | --- | --- |
 | `Space` | Play / stop |
+| `Home` / `←` / `→` | Go to start / back one bar / forward one bar |
 | `L` | Toggle loop |
 | `1` / `2` | Show patcher / clip editor |
 | `M` | Toggle mixer |
 | `C` | Toggle code panel |
 | `[` / `]` | Previous / next track |
+| `Ctrl/Cmd+B` (or `D`) | Duplicate the selected clip |
+| `Delete` | Delete the selected clip, module or cable |
+| `Ctrl/Cmd+S` | Save the project in this browser |
 | `Ctrl/Cmd+K` | Command palette (every action, searchable) |
+
+FL Studio users also get `F5` (patcher), `F6` / `F7` (step sequencer / piano roll) and `F9` (mixer). In the piano roll, `P` / `B` / `E` / `C` pick the Draw, Paint, Select and Slice tools.
 
 Panel dividers can be dragged, or focused and moved with the arrow keys; double-click resets them.
 
