@@ -15,6 +15,9 @@ export function matchesShortcut(e: KeyLike, combo: string): boolean {
   const parts = combo.split('+');
   const key = parts[parts.length - 1];
   const wantMod = parts.includes('Mod');
+  // AltGr arrives as Ctrl+Alt; on e.g. German layouts it is needed to type [ and ].
+  const altGr = e.ctrlKey && e.altKey && !e.metaKey && key.length === 1 && !/[a-z0-9]/i.test(key);
+  if (altGr) return !wantMod && e.key === key;
   if (wantMod !== (e.metaKey || e.ctrlKey) || e.altKey) return false;
   if (key === 'Space') return e.code === 'Space' && e.shiftKey === parts.includes('Shift');
   if (/^[a-z]$/i.test(key)) {

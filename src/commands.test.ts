@@ -29,6 +29,9 @@ describe('matchesShortcut', () => {
     expect(matchesShortcut(key('['), '[')).toBe(true);
     expect(matchesShortcut(key('?', { shiftKey: true }), '?')).toBe(true);
     expect(matchesShortcut(key('[', { altKey: true }), '[')).toBe(false);
+    // AltGr (Ctrl+Alt) on German layouts
+    expect(matchesShortcut(key('[', { ctrlKey: true, altKey: true }), '[')).toBe(true);
+    expect(matchesShortcut(key('k', { ctrlKey: true, altKey: true }), 'Mod+K')).toBe(false);
   });
 });
 
