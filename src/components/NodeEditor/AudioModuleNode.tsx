@@ -7,6 +7,11 @@ import { formatSeconds, gainToFader } from '../../engine/units';
 import { useProjectStore } from '../../store/useProjectStore';
 import { SYNTH_SOUNDS, firstToken, voiceLabel } from './instruments';
 import { useTooltips } from '../../tooltips';
+import { Knob } from '../ui/Knob';
+import { FilterCurveDisplay } from './visuals/FilterCurveDisplay';
+import { LfoBadgeDisplay } from './visuals/LfoBadgeDisplay';
+import { OscillatorAdsrDisplay } from './visuals/OscillatorAdsrDisplay';
+import { SoftClipperDisplay } from './visuals/SoftClipperDisplay';
 import {
   LFO_SHAPES,
   NODE_TEMPLATES,
@@ -121,6 +126,8 @@ interface ModContextValue {
   /** Owning module, so its sliders get a stable MIDI learn id. */
   nodeId: string;
   mods: Record<string, ParamMod>;
+  /** The module's starting values: what a knob returns to on double-click. */
+  defaults: NodeParamValues;
   setMod: (key: string, mod: ParamMod | undefined) => void;
 }
 
@@ -131,7 +138,9 @@ const numInputClass =
   'nodrag nowheel w-full studio-well border border-transparent rounded px-1 py-0.5 font-mono text-[10px] text-zinc-200 focus:outline-none focus:border-amber-400/70';
 
 const LfoEditor: React.FC<{ mod: ParamMod; onChange: (mod: ParamMod) => void }> = ({ mod, onChange }) => (
-  <div className="grid grid-cols-4 gap-1 pl-1 border-l-2 border-amber-400/50">
+  <div className="flex flex-col gap-1 pl-1 border-l-2 border-amber-400/50">
+    <LfoBadgeDisplay mod={mod} onChange={onChange} />
+    <div className="grid grid-cols-4 gap-1">
     <select
       aria-label="LFO shape"
       value={mod.shape}
@@ -170,6 +179,7 @@ const LfoEditor: React.FC<{ mod: ParamMod; onChange: (mod: ParamMod) => void }> 
       onChange={(e) => onChange({ ...mod, max: Number(e.target.value) })}
       className={numInputClass}
     />
+    </div>
   </div>
 );
 
@@ -196,6 +206,8 @@ interface SliderRowProps {
   modKey?: string;
   /** Plain-language explanation shown on hover. */
   hint?: string;
+  /** Show a rotary knob instead of the slider. */
+  knob?: boolean;
   onChange: (next: number) => void;
 }
 
@@ -208,24 +220,26 @@ const SliderRow: React.FC<SliderRowProps> = ({
   unit = '',
   modKey,
   hint,
+  knob,
   onChange,
 }) => {
   const modCtx = React.useContext(ModContext);
   const showTips = useTooltips();
   const mod = modKey ? modCtx?.mods[modKey] : undefined;
   const canMod = Boolean(modKey && modCtx);
+  const valueText = (v: number) =>
+    unit === 's' ? formatSeconds(v) : `${step < 1 ? v.toFixed(step < 0.05 ? 2 : 1) : Math.round(v)}${unit}`;
 
   return (
-    <div className="flex flex-col gap-0.5" title={showTips ? hint : undefined}>
-      <div className="flex items-center justify-between text-[10px]">
+    <div
+      className={knob ? 'grid grid-cols-[26px_1fr] items-center gap-x-2 gap-y-0.5' : 'flex flex-col gap-0.5'}
+      title={showTips ? hint : undefined}
+    >
+      <div className={`flex items-center justify-between text-[10px] ${knob ? 'col-start-2 row-start-1' : ''}`}>
         <span className="text-zinc-400">{label}</span>
         <span className="flex items-center gap-1">
           <span className="font-mono text-zinc-200 tabular-nums">
-            {mod
-              ? `${mod.shape} ${mod.min}–${mod.max}${unit === 's' ? ' s' : ''}`
-              : unit === 's'
-                ? formatSeconds(value)
-                : `${step < 1 ? value.toFixed(step < 0.05 ? 2 : 1) : Math.round(value)}${unit}`}
+            {mod ? `${mod.shape} ${mod.min}–${mod.max}${unit === 's' ? ' s' : ''}` : valueText(value)}
           </span>
           {canMod && (
             <button
@@ -249,20 +263,42 @@ const SliderRow: React.FC<SliderRowProps> = ({
           )}
         </span>
       </div>
-      <input
-        type="range"
-        data-midi-id={modCtx ? `node:${modCtx.nodeId}:${modKey ?? label}` : undefined}
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        disabled={Boolean(mod)}
-        onChange={(e) => onChange(Number(e.target.value))}
-        aria-label={label}
-        aria-valuetext={unit === 's' ? formatSeconds(value) : undefined}
-        className={`nodrag nowheel studio-slider w-full ${mod ? 'opacity-40' : ''}`}
-      />
-      {mod && modKey && <LfoEditor mod={mod} onChange={(next) => modCtx!.setMod(modKey, next)} />}
+      {knob ? (
+        <div className="col-start-1 row-start-1">
+        <Knob
+          label={label}
+          value={value}
+          min={min}
+          max={max}
+          step={step}
+          size={26}
+          disabled={Boolean(mod)}
+          defaultValue={modKey ? (modCtx?.defaults[modKey as keyof NodeParamValues] as number | undefined) : undefined}
+          format={valueText}
+          midiId={modCtx ? `node:${modCtx.nodeId}:${modKey ?? label}` : undefined}
+          onChange={(v) => onChange(Math.round(v * 1e4) / 1e4)}
+        />
+        </div>
+      ) : (
+        <input
+          type="range"
+          data-midi-id={modCtx ? `node:${modCtx.nodeId}:${modKey ?? label}` : undefined}
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          disabled={Boolean(mod)}
+          onChange={(e) => onChange(Number(e.target.value))}
+          aria-label={label}
+          aria-valuetext={unit === 's' ? formatSeconds(value) : undefined}
+          className={`nodrag nowheel studio-slider w-full ${mod ? 'opacity-40' : ''}`}
+        />
+      )}
+      {mod && modKey && (
+        <div className={knob ? 'col-span-2' : undefined}>
+          <LfoEditor mod={mod} onChange={(next) => modCtx!.setMod(modKey, next)} />
+        </div>
+      )}
     </div>
   );
 };
@@ -312,6 +348,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
   const modContext: ModContextValue = {
     nodeId: patchNode.id,
     mods: p.mods ?? {},
+    defaults: tpl.defaultParams,
     setMod: (key, mod) => {
       const next = { ...(p.mods ?? {}) };
       if (mod) next[key] = mod;
@@ -490,6 +527,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
 
           {patchNode.type === 'synthVoice' && (
             <>
+              <OscillatorAdsrDisplay waveform={p.waveform ?? 'sawtooth'} pulseWidth={p.pw} />
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[10px] text-zinc-400">Sound</span>
                 <select
@@ -802,6 +840,14 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
 
           {patchNode.type === 'filter' && (
             <>
+              <FilterCurveDisplay
+                kind={p.filterType ?? 'lpf'}
+                cutoff={p.cutoff ?? 1400}
+                resonance={p.resonance ?? 2}
+                model={p.ftype ?? (p.ladder ? 'ladder' : '12db')}
+                envDepth={p.envDepth ?? 0}
+                onChange={(cutoff, resonance) => setParam({ cutoff, resonance }, false)}
+              />
               <div className="grid grid-cols-3 gap-1 studio-well p-0.5 rounded border border-transparent">
                 {(['lpf', 'hpf', 'bpf'] as const).map((ft) => (
                   <button
@@ -819,6 +865,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 ))}
               </div>
               <SliderRow
+                knob
                 modKey="cutoff"
                 label="Cutoff"
                 value={p.cutoff ?? 1400}
@@ -829,6 +876,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 onChange={(v) => setParam({ cutoff: v }, false)}
               />
               <SliderRow
+                knob
                 modKey="resonance"
                 label="Resonance"
                 value={p.resonance ?? 2}
@@ -839,6 +887,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               />
               {(p.filterType ?? 'lpf') === 'lpf' && (
                 <SliderRow
+                knob
                 modKey="envDepth"
                   label="Env Depth"
                   value={p.envDepth ?? 0}
@@ -849,15 +898,19 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 />
               )}
               {(p.filterType ?? 'lpf') === 'lpf' && (
-                <label className="nodrag flex items-center justify-between gap-2 text-[10px] text-zinc-400 cursor-pointer" title={showTips ? 'Analog-style ladder filter: rounder, squelchier resonance for acid lines' : undefined}>
-                  Ladder model (acid)
-                  <input
-                    type="checkbox"
-                    checked={Boolean(p.ladder)}
-                    onChange={(e) => setParam({ ladder: e.target.checked }, true)}
-                    className="accent-amber-400 cursor-pointer"
-                  />
-                </label>
+                <div className="flex items-center justify-between gap-2" title={showTips ? 'Filter model: 12 dB is gentle, 24 dB cuts steeper, ladder is the rounder, squelchier acid sound' : undefined}>
+                  <span className="text-[10px] text-zinc-400">Model</span>
+                  <select
+                    aria-label="Filter model"
+                    value={p.ftype ?? (p.ladder ? 'ladder' : '12db')}
+                    onChange={(e) => setParam({ ftype: e.target.value as NodeParamValues['ftype'], ladder: undefined }, true)}
+                    className="nodrag nowheel studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70"
+                  >
+                    <option value="12db" className="bg-[var(--surface-2)]">12 dB</option>
+                    <option value="24db" className="bg-[var(--surface-2)]">24 dB</option>
+                    <option value="ladder" className="bg-[var(--surface-2)]">Ladder (acid)</option>
+                  </select>
+                </div>
               )}
             </>
           )}
@@ -928,7 +981,11 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
 
           {patchNode.type === 'envelope' && (
             <>
+              <OscillatorAdsrDisplay
+                adsr={{ attack: p.attack ?? 0.01, decay: p.decay ?? 0.2, sustain: p.sustain ?? 0.5, release: p.release ?? 0.2 }}
+              />
               <SliderRow
+                knob
                 modKey="attack"
                 label="Attack"
                 value={p.attack ?? 0.01}
@@ -939,6 +996,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 onChange={(v) => setParam({ attack: v }, false)}
               />
               <SliderRow
+                knob
                 modKey="decay"
                 label="Decay"
                 value={p.decay ?? 0.2}
@@ -949,6 +1007,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 onChange={(v) => setParam({ decay: v }, false)}
               />
               <SliderRow
+                knob
                 modKey="sustain"
                 label="Sustain"
                 value={p.sustain ?? 0.5}
@@ -958,6 +1017,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 onChange={(v) => setParam({ sustain: v }, false)}
               />
               <SliderRow
+                knob
                 modKey="release"
                 label="Release"
                 value={p.release ?? 0.2}
@@ -1028,7 +1088,9 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
 
           {patchNode.type === 'drive' && (
             <>
+              <SoftClipperDisplay distort={p.distort ?? 0.2} />
               <SliderRow
+                knob
                 modKey="distort"
                 label="Distort"
                 value={p.distort ?? 0.2}
@@ -1038,6 +1100,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 onChange={(v) => setConditionalNumeric('distort', v, 0.01)}
               />
               <SliderRow
+                knob
                 modKey="crush"
                 label="Bitcrush"
                 value={p.crush ?? 0}
@@ -1047,6 +1110,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 onChange={(v) => setConditionalNumeric('crush', v, 0.99)}
               />
               <SliderRow
+                knob
                 modKey="phaser"
                 label="Phaser"
                 value={p.phaser ?? 0}
@@ -1357,7 +1421,12 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                   ))}
                 </select>
               </div>
+              <SoftClipperDisplay
+                shape={p.shape ?? 0}
+                compressorThreshold={p.compressor ? -20 : undefined}
+              />
               <SliderRow
+                knob
                 modKey="shape"
                 label="Shape"
                 value={p.shape ?? 0}
@@ -1367,6 +1436,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 onChange={(v) => setConditionalNumeric('shape', v, 0.01)}
               />
               <SliderRow
+                knob
                 modKey="coarse"
                 label="Coarse"
                 value={p.coarse ?? 0}
@@ -1376,6 +1446,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 onChange={(v) => setConditionalNumeric('coarse', v, 0.99)}
               />
               <SliderRow
+                knob
                 modKey="tremolo"
                 label="Tremolo Rate"
                 value={p.tremolo ?? 0}
@@ -1386,6 +1457,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               />
               {(p.tremolo ?? 0) > 0.01 && (
                 <SliderRow
+                knob
                 modKey="tremoloDepth"
                   label="Tremolo Depth"
                   value={p.tremoloDepth ?? 0.5}

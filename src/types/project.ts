@@ -37,6 +37,8 @@ export interface ParamMod {
   rate: number;
   min: number;
   max: number;
+  /** Step the LFO into this many values per cycle (`.segment(n)`); left out = read once per event. */
+  seg?: number;
 }
 
 export interface NodeParamValues {

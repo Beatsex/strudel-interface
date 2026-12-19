@@ -1,0 +1,46 @@
+import React from 'react';
+import type { ParamMod } from '../../../types/project';
+
+interface Props {
+  mod: ParamMod;
+  onChange: (mod: ParamMod) => void;
+}
+
+/** Says when the LFO is read: once per event (sample & hold), or stepped with `.segment(n)`. */
+export const LfoBadgeDisplay: React.FC<Props> = ({ mod, onChange }) => {
+  const stepped = (mod.seg ?? 0) > 0;
+  return (
+    <div className="flex items-center gap-1.5 text-[9px] font-mono">
+      <span
+        title="Strudel reads the LFO once at the start of each note and holds that value for the note"
+        className="px-1 py-0.5 rounded bg-amber-500/15 text-amber-200 border border-amber-400/30"
+      >
+        Per-Event (S&amp;H)
+      </span>
+      <button
+        type="button"
+        aria-pressed={stepped}
+        title="Step the LFO into a fixed number of values per cycle (.segment)"
+        onClick={() => onChange({ ...mod, seg: stepped ? undefined : 4 })}
+        className={`nodrag px-1 py-0.5 rounded border cursor-pointer ${
+          stepped ? 'bg-amber-500/20 text-amber-200 border-amber-400/40' : 'text-zinc-500 border-transparent hover:text-zinc-200'
+        }`}
+      >
+        seg
+      </button>
+      {stepped && (
+        <input
+          aria-label="Steps per cycle"
+          title="Steps per cycle"
+          type="number"
+          min={1}
+          max={64}
+          step={1}
+          value={mod.seg}
+          onChange={(e) => onChange({ ...mod, seg: Math.max(1, Math.min(64, Math.round(Number(e.target.value)) || 4)) })}
+          className="nodrag nowheel w-10 studio-well rounded px-1 py-0.5 text-[10px] text-zinc-200"
+        />
+      )}
+    </div>
+  );
+};

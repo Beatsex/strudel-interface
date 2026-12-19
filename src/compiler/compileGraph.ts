@@ -134,7 +134,8 @@ export function modExpr(mod: ParamMod): string {
   const shape = (LFO_SHAPES as readonly string[]).includes(mod.shape) ? mod.shape : 'sine';
   const rate = Math.max(0.0625, Number.isFinite(mod.rate) ? mod.rate : 1);
   const rateCall = Math.abs(rate - 1) < 0.001 ? '' : `.slow(${fmtNum(rate)})`;
-  return `${shape}${rateCall}.range(${fmtNum(mod.min)}, ${fmtNum(mod.max)})`;
+  const seg = Math.round(mod.seg ?? 0);
+  return `${shape}${rateCall}.range(${fmtNum(mod.min)}, ${fmtNum(mod.max)})${seg > 0 ? `.segment(${seg})` : ''}`;
 }
 
 function paramExpr(

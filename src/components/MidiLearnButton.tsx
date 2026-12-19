@@ -71,8 +71,8 @@ export const MidiLearnButton: React.FC = () => {
   useEffect(() => {
     if (!learning) return;
     const onPointerDown = (e: PointerEvent) => {
-      const el = (e.target as Element | null)?.closest?.('input[data-midi-id]');
-      if (el) setArmed(el.getAttribute('data-midi-id'));
+      const el = (e.target as Element | null)?.closest?.('input[data-midi-id], [data-midi-knob]');
+      if (el) setArmed(el.getAttribute('data-midi-id') ?? el.getAttribute('data-midi-knob'));
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -101,10 +101,10 @@ export const MidiLearnButton: React.FC = () => {
     }
   };
 
-  const sel = (id: string) => `input[data-midi-id="${CSS.escape(id)}"]`;
+  const sel = (id: string) => `input[data-midi-id="${CSS.escape(id)}"],[data-midi-knob="${CSS.escape(id)}"]`;
   const outlines = learning
     ? [
-        'input[data-midi-id]{outline:1px dashed rgba(251,191,36,.45);outline-offset:2px}',
+        'input[data-midi-id],[data-midi-knob]{outline:1px dashed rgba(251,191,36,.45);outline-offset:2px}',
         ...Object.values(map).map((id) => `${sel(id)}{outline:1px solid #34d399}`),
         armed ? `${sel(armed)}{outline:2px solid #fbbf24}` : '',
       ].join('\n')

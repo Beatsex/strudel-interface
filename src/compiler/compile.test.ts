@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { m } from '@strudel/mini';
 import { transpiler } from '@strudel/transpiler';
-import { compileTrackGraph, controlsInCode } from './compileGraph';
+import { compileTrackGraph, controlsInCode, modExpr } from './compileGraph';
 import { orderDspChain } from './dspOrder';
 import { compileGridToMini } from './compileGrid';
 import { buildStrudelUrl, compileProject } from './compileProject';
@@ -728,5 +728,12 @@ describe('Orbit isolation', () => {
     const maxOrbit = Math.max(...project.tracks.map((t) => t.orbit));
     expect(code).toContain(`.orbit(${maxOrbit + 1})`);
     expect(line).not.toContain(`.orbit(${track.orbit}).orbit(`);
+  });
+});
+
+describe('LFO stepping', () => {
+  it('reads an LFO once per event by default and steps it with .segment(n)', () => {
+    expect(modExpr({ shape: 'sine', rate: 4, min: 200, max: 2000 })).toBe('sine.slow(4).range(200, 2000)');
+    expect(modExpr({ shape: 'sine', rate: 4, min: 200, max: 2000, seg: 8 })).toBe('sine.slow(4).range(200, 2000).segment(8)');
   });
 });

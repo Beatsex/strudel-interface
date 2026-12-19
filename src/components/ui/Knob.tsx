@@ -18,6 +18,8 @@ export interface KnobProps {
   disabled?: boolean;
   /** Adds "MIDI learn" to the right-click menu. */
   onMidiLearn?: () => void;
+  /** Makes the knob a MIDI learn target (same ids as the range sliders use). */
+  midiId?: string;
 }
 
 /** Pixels of vertical drag that sweep the whole range; Shift divides the speed by FINE. */
@@ -65,6 +67,7 @@ export const Knob: React.FC<KnobProps> = ({
   size = 28,
   disabled,
   onMidiLearn,
+  midiId,
 }) => {
   const drag = useRef<{ y: number; value: number } | null>(null);
   const [editing, setEditing] = useState(false);
@@ -78,13 +81,13 @@ export const Knob: React.FC<KnobProps> = ({
       shortcut: 'Shift = fine · double-click = reset · right-click = menu',
       tone,
     });
-  const commit = (v: number) => {
-    const next = clampValue(snap(v, step, min), min, max);
+  const commit = (v: number, exact = false) => {
+    const next = clampValue(exact ? v : snap(v, step, min), min, max);
     onChange(next);
     return next;
   };
   const reset = () => {
-    if (defaultValue !== undefined) show(commit(defaultValue));
+    if (defaultValue !== undefined) show(commit(defaultValue, true));
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -127,7 +130,7 @@ export const Knob: React.FC<KnobProps> = ({
   const finishEdit = (apply: boolean) => {
     setEditing(false);
     const n = parseFloat(draft.replace(',', '.'));
-    if (apply && Number.isFinite(n)) commit(n);
+    if (apply && Number.isFinite(n)) commit(n, true);
   };
 
   const t = max === min ? 0 : clampValue((value - min) / (max - min), 0, 1);
@@ -166,6 +169,7 @@ export const Knob: React.FC<KnobProps> = ({
         aria-valuenow={value}
         aria-valuetext={format(value)}
         aria-disabled={disabled}
+        data-midi-knob={midiId}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
@@ -183,7 +187,7 @@ export const Knob: React.FC<KnobProps> = ({
           ]);
         }}
         style={{ width: size, height: size, touchAction: 'none' }}
-        className={`inline-flex select-none rounded-full outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--accent-amber)] ${
+        className={`relative inline-flex select-none rounded-full outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--accent-amber)] ${
           disabled ? 'opacity-40' : 'cursor-ns-resize'
         }`}
       >
@@ -195,6 +199,22 @@ export const Knob: React.FC<KnobProps> = ({
           <circle cx={c} cy={c} r={r - 3} fill="var(--surface-3)" />
           <line x1={c} y1={c} x2={px} y2={py} stroke="var(--text-primary)" strokeWidth={2} strokeLinecap="round" />
         </svg>
+        {midiId && (
+          // MIDI CC messages drive tagged range inputs; this invisible one mirrors the knob
+          <input
+            type="range"
+            data-midi-id={midiId}
+            aria-hidden
+            tabIndex={-1}
+            min={min}
+            max={max}
+            step={step ?? (max - min) / 200}
+            value={value}
+            disabled={disabled}
+            onChange={(e) => commit(Number(e.target.value))}
+            className="absolute w-0 h-0 opacity-0 pointer-events-none"
+          />
+        )}
       </div>
       {menu}
     </>
