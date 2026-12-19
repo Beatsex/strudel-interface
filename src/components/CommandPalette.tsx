@@ -1,7 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useMenu } from './useMenu';
 import { Search } from 'lucide-react';
 import { type Command, filterCommands, formatShortcut, isTypingTarget, matchesShortcut } from '../commands';
 import { PRESET_PROJECTS } from '../store/presets';
+import { strudelEngine } from '../engine/strudelEngine';
+import { saveCurrentProject } from './ProjectsPopover';
 import { THEMES, applyTheme } from '../theme';
 import { setTooltips, tooltipsEnabled } from '../tooltips';
 import { useProjectStore } from '../store/useProjectStore';
@@ -29,6 +32,9 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
 
   return [
     { id: 'transport.toggle', group: 'Transport', label: isPlaying ? 'Stop' : 'Play', shortcut: 'Space', run: () => (isPlaying ? onStop() : void onPlay()) },
+    { id: 'transport.start', group: 'Transport', label: 'Go to start', shortcut: 'Home', run: () => strudelEngine.seek(0) },
+    { id: 'transport.back', group: 'Transport', label: 'Back one bar', shortcut: 'ArrowLeft', run: () => strudelEngine.stepBar(-1) },
+    { id: 'transport.forward', group: 'Transport', label: 'Forward one bar', shortcut: 'ArrowRight', run: () => strudelEngine.stepBar(1) },
     { id: 'transport.loop', group: 'Transport', label: 'Toggle loop range', shortcut: 'L', run: () => s().toggleLoop() },
     { id: 'view.patch', group: 'View', label: 'Show patcher', shortcut: '1', run: () => s().setBottomTab('patch') },
     { id: 'view.clip', group: 'View', label: 'Show clip editor', shortcut: '2', run: () => s().setBottomTab('clip') },
@@ -44,12 +50,30 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
       id: 'clip.duplicate',
       group: 'Clip',
       label: 'Duplicate selected clip',
-      shortcut: 'D',
+      shortcut: 'Mod+B',
+      keys: ['D'],
       run: () => {
         const { selectedTrackId, selectedClipId, duplicateClip } = s();
         if (selectedClipId) duplicateClip(selectedTrackId, selectedClipId);
       },
     },
+    {
+      id: 'clip.delete',
+      group: 'Clip',
+      label: 'Delete selected clip',
+      shortcut: 'Delete',
+      evenIfHandled: true,
+      run: () => {
+        // A selected module or cable takes Del; only otherwise does it delete the clip
+        if (document.querySelector('.react-flow__node.selected, .react-flow__edge.selected')) return;
+        const { selectedTrackId, selectedClipId, deleteClip } = s();
+        if (selectedClipId) deleteClip(selectedTrackId, selectedClipId);
+      },
+    },
+    { id: 'project.save', group: 'Project', label: 'Save project in this browser', shortcut: 'Mod+S', run: () => saveCurrentProject() },
+    { id: 'view.fl.patch', group: 'View', label: 'Show patcher', shortcut: 'F5', run: () => s().setBottomTab('patch') },
+    { id: 'view.fl.steps', group: 'View', label: 'Show step sequencer / piano roll', shortcut: 'F6', keys: ['F7'], run: () => s().setBottomTab('clip') },
+    { id: 'view.fl.mixer', group: 'View', label: 'Toggle mixer', shortcut: 'F9', run: () => s().toggleMixer() },
     ...(Object.keys(NODE_TEMPLATES) as PatchNodeType[]).map((type) => ({
       id: `module.add.${type}`,
       group: 'Module',
@@ -74,7 +98,7 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
 
 /** Global keyboard shortcuts plus a searchable command list (Ctrl/Cmd+K). */
 export const CommandPalette: React.FC<CommandPaletteProps> = ({ isPlaying, onPlay, onStop }) => {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useMenu();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const listRef = useRef<HTMLUListElement | null>(null);
@@ -89,9 +113,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isPlaying, onPla
         setOpen((o) => !o);
         return;
       }
+      // defaultPrevented: a focused control (splitter, canvas) already used the key
       if (open || e.repeat || isTypingTarget(e.target)) return;
-      const cmd = commands.find((c) => c.shortcut && matchesShortcut(e, c.shortcut));
-      if (!cmd) return;
+      const cmd = commands.find((c) =>
+        [c.shortcut, ...(c.keys ?? [])].some((k) => k && matchesShortcut(e, k)),
+      );
+      if (!cmd || (e.defaultPrevented && !cmd.evenIfHandled)) return;
       e.preventDefault();
       cmd.run();
     };

@@ -1,16 +1,21 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { strudelEngine } from '../../engine/strudelEngine';
-import { useProjectStore } from '../../store/useProjectStore';
-import { compileGridToMini } from '../../compiler/compileGrid';
-import type { ClipGrid, MelodicNote, TimelineClip, Track } from '../../types/project';
+import { noteMidi } from '../../compiler/clipPreview';
+import type { MelodicNote, Track } from '../../types/project';
 
 interface PianoRollProps {
   track: Track;
-  clip: TimelineClip;
-  grid: ClipGrid;
+  notes: MelodicNote[];
+  onChangeNotes: (fn: (notes: MelodicNote[]) => MelodicNote[]) => void;
   activeBar: number;
   activeStep: number | null;
+  /** Show the velocity lane (hidden for drum lanes). */
+  showVelocity?: boolean;
+  /** Base octave used when there are no notes. */
+  defaultOctave?: number;
+  /** Mini-notation shown in the toolbar; nothing when undefined. */
+  preview?: string;
 }
 
 const STEPS = 16;
@@ -57,18 +62,33 @@ interface NoteDrag {
   origRow: number;
   stepWidth: number;
   moved: boolean;
+  /** Select tool: every selected note moves along with the dragged one. */
+  group?: Array<{ id: string; step: number; midi: number; length: number }>;
 }
+
+type Tool = 'draw' | 'paint' | 'slice' | 'select';
+// Keys work while the piano roll has focus (FL-style letters; C stays the global code-panel key elsewhere)
+const TOOLS: Array<{ id: Tool; label: string; key: string; hint: string }> = [
+  { id: 'draw', label: 'Draw', key: 'P', hint: 'Press to place a note, drag right to stretch it' },
+  { id: 'paint', label: 'Paint', key: 'B', hint: 'Drag across the grid to paint notes' },
+  { id: 'select', label: 'Select', key: 'E', hint: 'Drag a box or Shift-click to select, then drag, use the arrows or Delete' },
+  { id: 'slice', label: 'Slice', key: 'C', hint: 'Click a note to cut it at that step' },
+];
+
+const pitchName = (midi: number) => `${NOTE_NAMES[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}`;
 
 const newNoteId = () => `nt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 
 export const PianoRoll: React.FC<PianoRollProps> = ({
   track,
-  clip,
-  grid,
+  notes,
+  onChangeNotes,
   activeBar,
   activeStep,
+  showVelocity = true,
+  defaultOctave = 2,
+  preview,
 }) => {
-  const updateClipGrid = useProjectStore((s) => s.updateClipGrid);
   const barOffset = activeBar * STEPS;
 
   // Default C2..B4; seed scale highlight from Track's Scale Module if present
@@ -78,13 +98,42 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     track.nodes.find((n) => n.type === 'notePattern')?.params.synth ??
     'sawtooth';
 
-  const [baseOctave, setBaseOctave] = useState(2);
+  // Open on the octave of the lowest note so an existing riff is in view
+  const [baseOctave, setBaseOctave] = useState(() => {
+    const midis = notes.map((n) => noteMidi(n.pitch)).filter((m): m is number => m !== null);
+    if (midis.length === 0) return defaultOctave;
+    return Math.max(MIN_BASE_OCTAVE, Math.min(MAX_BASE_OCTAVE, Math.floor(Math.min(...midis) / 12) - 1));
+  });
   const [scaleRoot, setScaleRoot] = useState<string>(scaleNode?.params.root ?? 'off');
   const [scaleMode, setScaleMode] = useState<string>(scaleNode?.params.scaleMode ?? 'minor');
 
   const gridAreaRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<NoteDrag | null>(null);
   const rowsRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [tool, setTool] = useState<Tool>('draw');
+  // FL-style: new notes take the length of the last note you drew, stretched or clicked
+  const lastLenRef = useRef(1);
+  const paintingRef = useRef(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [marquee, setMarquee] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
+
+  // Low notes (drum lanes sit on c2) render at the bottom of the rows: bring the lowest into view on open.
+  // Rows run high to low pitch, so the last note in DOM order is the lowest. Only this scroller moves.
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    const els = rowsRef.current?.querySelectorAll<HTMLElement>('[data-note-id]');
+    const low = els?.[els.length - 1];
+    if (!scroller || !low) return;
+    const box = scroller.getBoundingClientRect();
+    scroller.scrollTop += low.getBoundingClientRect().top - box.top - box.height / 2;
+  }, []);
+
+  useEffect(() => {
+    const stop = () => (paintingRef.current = false);
+    window.addEventListener('pointerup', stop);
+    return () => window.removeEventListener('pointerup', stop);
+  }, []);
 
   const auditionPitch = (pitch: string) => {
     void strudelEngine.audition({
@@ -127,13 +176,13 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   const handleCellClick = (pitch: string, localStep: number) => {
     const absStep = barOffset + localStep;
     let added = false;
-    updateClipGrid(track.id, clip.id, (prev) => {
+    onChangeNotes((prev) => {
       // Remove if clicking an existing note occupying (pitch, absStep)
-      const hit = prev.notes.find(
+      const hit = prev.find(
         (n) => n.pitch === pitch && absStep >= n.step && absStep < n.step + n.length,
       );
       if (hit) {
-        return { ...prev, notes: prev.notes.filter((n) => n.id !== hit.id) };
+        return prev.filter((n) => n.id !== hit.id);
       }
       added = true;
       const nextNote: MelodicNote = {
@@ -142,16 +191,13 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
         step: absStep,
         length: 1,
       };
-      return { ...prev, notes: [...prev.notes, nextNote] };
+      return [...prev, nextNote];
     });
     if (added) auditionPitch(pitch);
   };
 
   const handleDeleteNote = (noteId: string) => {
-    updateClipGrid(track.id, clip.id, (prev) => ({
-      ...prev,
-      notes: prev.notes.filter((n) => n.id !== noteId),
-    }));
+    onChangeNotes((prev) => prev.filter((n) => n.id !== noteId));
   };
 
   const startDrag = (
@@ -173,79 +219,231 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
       origRow: pitchRows.findIndex((r) => r.pitch === note.pitch),
       stepWidth: Math.max(8, width / STEPS),
       moved: false,
+      group:
+        mode === 'move' && selected.has(note.id) && selected.size > 1
+          ? notes
+              .filter((n) => selected.has(n.id))
+              .map((n) => ({ id: n.id, step: n.step, midi: noteMidi(n.pitch) ?? 48, length: n.length }))
+          : undefined,
     };
   };
 
-  // Press on an empty cell draws a note; dragging right stretches it in the same gesture
-  const beginDraw = (e: React.PointerEvent, pitch: string, localStep: number) => {
-    if (e.button !== 0) return;
-    const note: MelodicNote = { id: newNoteId(), pitch, step: barOffset + localStep, length: 1 };
-    updateClipGrid(track.id, clip.id, (prev) => ({ ...prev, notes: [...prev.notes, note] }));
+  const addNote = (pitch: string, localStep: number): MelodicNote | null => {
+    const step = barOffset + localStep;
+    const length = Math.max(1, Math.min(STEPS - localStep, lastLenRef.current));
+    if (notes.some((n) => n.pitch === pitch && step < n.step + n.length && n.step < step + length)) return null;
+    const note: MelodicNote = { id: newNoteId(), pitch, step, length };
+    onChangeNotes((prev) => [...prev, note]);
     auditionPitch(pitch);
-    startDrag(e, 'resize', note);
+    return note;
+  };
+
+  // Draw: press places a note, dragging right stretches it in the same gesture. Paint: drag lays a run of notes.
+  const beginDraw = (e: React.PointerEvent, pitch: string, localStep: number) => {
+    if (e.button !== 0 || tool === 'slice') return;
+    if (tool === 'select') {
+      rowsRef.current?.setPointerCapture(e.pointerId);
+      setMarquee({ x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY });
+      if (!e.shiftKey) setSelected(new Set());
+      return;
+    }
+    if (tool === 'paint') {
+      paintingRef.current = true;
+      addNote(pitch, localStep);
+      return;
+    }
+    const note = addNote(pitch, localStep);
+    if (note) startDrag(e, 'resize', note);
+  };
+
+  const sliceNote = (e: React.PointerEvent, note: MelodicNote) => {
+    const rect = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
+    const at = barOffset + Math.round(((e.clientX - rect.left) / rect.width) * STEPS);
+    if (at <= note.step || at >= note.step + note.length) return;
+    onChangeNotes((prev) => prev.flatMap((n) =>
+        n.id === note.id
+          ? [
+              { ...n, length: at - n.step },
+              { ...n, id: newNoteId(), step: at, length: n.step + n.length - at },
+            ]
+          : [n],
+      ));
+  };
+
+  // Keyboard editing of the focused note (or the whole selection): arrows move, Shift+arrows change length,
+  // Alt+Up/Down velocity, Delete removes. Handled keys stay here so global shortcuts (Delete = delete clip) don't fire.
+  const onNoteKey = (e: React.KeyboardEvent, note: MelodicNote) => {
+    const ids = selected.has(note.id) ? selected : new Set([note.id]);
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      e.stopPropagation();
+      onChangeNotes((prev) => prev.filter((n) => !ids.has(n.id)));
+      setSelected(new Set());
+      return;
+    }
+    const dx = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    const dy = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0;
+    if (!dx && !dy) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const targets = notes.filter((n) => ids.has(n.id));
+    const lo = Math.min(...targets.map((n) => n.step - barOffset));
+    const hi = Math.max(...targets.map((n) => n.step - barOffset + n.length));
+    const patchOf = (n: MelodicNote): Partial<MelodicNote> | null => {
+      if (e.altKey && dy) return { velocity: Math.round(Math.max(0.05, Math.min(1, (n.velocity ?? 1) + dy * 0.1)) * 100) / 100 };
+      if (e.shiftKey && dx) return { length: Math.max(1, Math.min(STEPS - (n.step - barOffset), n.length + dx)) };
+      if (dx) return lo + dx < 0 || hi + dx > STEPS ? null : { step: n.step + dx };
+      const midi = noteMidi(n.pitch);
+      return midi === null ? null : { pitch: pitchName(midi + dy) };
+    };
+    if (!e.altKey && !e.shiftKey && dy) {
+      const midi = noteMidi(note.pitch);
+      if (midi !== null) auditionPitch(pitchName(midi + dy));
+    }
+    onChangeNotes((prev) => prev.map((n) => {
+        if (!ids.has(n.id)) return n;
+        const patch = patchOf(n);
+        return patch ? { ...n, ...patch } : n;
+      }));
+    // a pitch change remounts the note in another row: keep keyboard focus on it
+    requestAnimationFrame(() =>
+      rowsRef.current?.querySelector<HTMLElement>(`[data-note-id="${note.id}"]`)?.focus(),
+    );
+  };
+
+  // Tool letters and Ctrl+A while focus is inside the piano roll
+  const onRollKey = (e: React.KeyboardEvent) => {
+    if ((e.target as HTMLElement).closest('input, select, textarea')) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+      e.preventDefault();
+      setTool('select');
+      setSelected(new Set(notes.filter((n) => n.step >= barOffset && n.step < barOffset + STEPS).map((n) => n.id)));
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const hit = TOOLS.find((t) => t.key.toLowerCase() === e.key.toLowerCase());
+    if (hit) {
+      e.preventDefault();
+      e.stopPropagation();
+      setTool(hit.id);
+    } else if (e.key === 'Escape' && selected.size) {
+      e.stopPropagation();
+      setSelected(new Set());
+    }
+  };
+
+  const setVelocityAt = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const step = barOffset + Math.floor(((e.clientX - rect.left) / rect.width) * STEPS);
+    const velocity = Math.round(Math.max(0.05, Math.min(1, 1 - (e.clientY - rect.top) / rect.height)) * 100) / 100;
+    if (!notes.some((n) => n.step === step)) return;
+    onChangeNotes((prev) => prev.map((n) => (n.step === step ? { ...n, velocity } : n)));
   };
 
   const onDragMove = (e: React.PointerEvent) => {
+    if (marquee) {
+      setMarquee({ ...marquee, x1: e.clientX, y1: e.clientY });
+      return;
+    }
     const drag = dragRef.current;
     if (!drag) return;
     const dSteps = Math.round((e.clientX - drag.startX) / drag.stepWidth);
     const dRows = Math.round((e.clientY - drag.startY) / ROW_HEIGHT);
+    if (drag.group) {
+      if (dSteps === 0 && dRows === 0 && !drag.moved) return;
+      drag.moved = true;
+      const lo = Math.min(...drag.group.map((g) => g.step - barOffset));
+      const hi = Math.max(...drag.group.map((g) => g.step - barOffset + g.length));
+      const ds = Math.max(-lo, Math.min(STEPS - hi, dSteps));
+      const byId = new Map(drag.group.map((g) => [g.id, g]));
+      onChangeNotes((prev) => prev.map((n) => {
+          const g = byId.get(n.id);
+          return g ? { ...n, step: g.step + ds, pitch: pitchName(g.midi - dRows) } : n;
+        }));
+      return;
+    }
     if (drag.mode === 'resize') {
       const maxLen = STEPS - (drag.origStep - barOffset);
       const length = Math.max(1, Math.min(maxLen, drag.origLen + dSteps));
-      updateClipGrid(track.id, clip.id, (prev) => ({
-        ...prev,
-        notes: prev.notes.map((n) => (n.id === drag.noteId && n.length !== length ? { ...n, length } : n)),
-      }));
+      onChangeNotes((prev) => prev.map((n) => (n.id === drag.noteId && n.length !== length ? { ...n, length } : n)));
       return;
     }
     if (dSteps === 0 && dRows === 0 && !drag.moved) return;
     drag.moved = true;
     const step = Math.max(barOffset, Math.min(barOffset + STEPS - drag.origLen, drag.origStep + dSteps));
     const row = pitchRows[Math.max(0, Math.min(pitchRows.length - 1, drag.origRow + dRows))];
-    const current = grid.notes.find((n) => n.id === drag.noteId);
+    const current = notes.find((n) => n.id === drag.noteId);
     if (!current || !row || (current.step === step && current.pitch === row.pitch)) return;
     if (current.pitch !== row.pitch) auditionPitch(row.pitch);
-    updateClipGrid(track.id, clip.id, (prev) => ({
-      ...prev,
-      notes: prev.notes.map((n) => (n.id === drag.noteId ? { ...n, step, pitch: row.pitch } : n)),
-    }));
+    onChangeNotes((prev) => prev.map((n) => (n.id === drag.noteId ? { ...n, step, pitch: row.pitch } : n)));
   };
 
-  const endDrag = (e: React.PointerEvent) => {
+  const endDrag = () => {
+    if (marquee) {
+      const box = {
+        left: Math.min(marquee.x0, marquee.x1),
+        right: Math.max(marquee.x0, marquee.x1),
+        top: Math.min(marquee.y0, marquee.y1),
+        bottom: Math.max(marquee.y0, marquee.y1),
+      };
+      const hits = [...(rowsRef.current?.querySelectorAll<HTMLElement>('[data-note-id]') ?? [])]
+        .filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top;
+        })
+        .map((el) => el.dataset.noteId!);
+      setSelected((prev) => new Set([...prev, ...hits]));
+      setMarquee(null);
+      return;
+    }
     const drag = dragRef.current;
     dragRef.current = null;
-    // A press on a note that never moved is a click: remove the note
-    if (drag?.mode === 'move' && !drag.moved && e.type === 'pointerup') handleDeleteNote(drag.noteId);
+    // Stretching or clicking a note picks up its length for the next one
+    const note = drag && notes.find((n) => n.id === drag.noteId);
+    if (note && (drag.mode === 'resize' || !drag.moved)) lastLenRef.current = note.length;
   };
 
-  const miniPreview = useMemo(() => compileGridToMini(grid), [grid]);
 
   const handleClear = () => {
     const barEnd = barOffset + STEPS;
-    updateClipGrid(track.id, clip.id, (prev) => ({
-      ...prev,
-      notes: prev.notes.filter((n) => n.step < barOffset || n.step >= barEnd),
-    }));
+    onChangeNotes((prev) => prev.filter((n) => n.step < barOffset || n.step >= barEnd));
   };
 
   const notesByPitch = useMemo(() => {
     const map = new Map<string, MelodicNote[]>();
     const barEnd = barOffset + STEPS;
-    for (const note of grid.notes) {
+    for (const note of notes) {
       if (note.step < barOffset || note.step >= barEnd) continue;
       const list = map.get(note.pitch) ?? [];
       list.push(note);
       map.set(note.pitch, list);
     }
     return map;
-  }, [grid.notes, barOffset]);
+  }, [notes, barOffset]);
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-hidden select-none">
+    <div className="flex-1 flex flex-col min-h-0 overflow-hidden select-none" onKeyDown={onRollKey}>
       {/* Toolbar */}
       <div className="shrink-0 px-3 py-1.5 bg-[var(--surface-1)] border-b border-transparent flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-3">
+          <div role="radiogroup" aria-label="Piano roll tool" className="flex items-center studio-well rounded p-0.5">
+            {TOOLS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="radio"
+                aria-checked={tool === t.id}
+                title={`${t.hint} (${t.key})`}
+                aria-keyshortcuts={t.key}
+                onClick={() => setTool(t.id)}
+                className={`px-2 py-1 rounded text-[10px] font-semibold cursor-pointer transition-colors ${
+                  tool === t.id ? 'bg-amber-400 text-zinc-950' : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
           {/* Octave range control */}
           <div className="flex items-center gap-1">
             <span className="text-[10px] font-semibold text-zinc-400">
@@ -312,14 +510,16 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
         </div>
 
         <div className="flex items-center gap-2 min-w-0">
+          {preview !== undefined && (
           <code
-            title={miniPreview || 'Empty clip'}
+            title={preview || 'Empty clip'}
             className="font-mono text-[10px] text-sky-200 studio-well border border-transparent rounded px-1.5 py-0.5 max-w-[320px] truncate"
           >
-            {miniPreview ? `note("${miniPreview}")` : 'empty'}
+            {preview ? `note("${preview}")` : 'empty'}
           </code>
+          )}
           <span className="text-[10px] text-zinc-500 hidden xl:inline">
-            Drag on empty cells to draw · Drag a note to move · Click a note to remove
+            {TOOLS.find((t) => t.id === tool)?.hint}. Right-click a note to delete it.
           </span>
           <button
             type="button"
@@ -332,7 +532,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
       </div>
 
       {/* Piano Roll Grid */}
-      <div className="flex-1 overflow-auto">
+      <div ref={scrollRef} className="screen flex-1 overflow-auto">
         <div className="min-w-[580px] flex flex-col">
           {/* Sticky step numbers header */}
           <div className="sticky top-0 z-20 flex bg-[var(--surface-1)] border-b border-transparent">
@@ -373,6 +573,18 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
             onPointerUp={endDrag}
             onPointerCancel={endDrag}
           >
+            {marquee && (
+              <div
+                aria-hidden
+                className="fixed z-30 border border-amber-400 bg-amber-400/12 pointer-events-none"
+                style={{
+                  left: Math.min(marquee.x0, marquee.x1),
+                  top: Math.min(marquee.y0, marquee.y1),
+                  width: Math.abs(marquee.x1 - marquee.x0),
+                  height: Math.abs(marquee.y1 - marquee.y0),
+                }}
+              />
+            )}
             {pitchRows.map((row) => {
               const rowNotes = notesByPitch.get(row.pitch) ?? [];
               const inScale = inScaleSet ? inScaleSet.has(row.pc) : true;
@@ -391,8 +603,8 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                     title={`Click to audition ${row.label}`}
                     className={`w-14 shrink-0 border-r border-transparent px-2 flex items-center justify-between font-mono text-[10px] cursor-pointer transition-colors hover:bg-amber-500/20 hover:text-white ${
                       row.isBlack
-                        ? 'bg-[#0e1015] text-zinc-500'
-                        : 'bg-[#1c2028] text-zinc-200'
+                        ? 'bg-[var(--pr-key-black,#0e1015)] text-zinc-500'
+                        : 'bg-[var(--pr-key-white,#1c2028)] text-[var(--pr-key-ink,var(--color-zinc-200))]'
                     } ${!inScale ? 'opacity-45' : ''}`}
                   >
                     <span>{row.label}</span>
@@ -416,14 +628,14 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                         const bgClass = isPlayhead
                           ? 'bg-amber-500/14'
                           : !inScale
-                            ? 'bg-[#0b0d11]'
+                            ? 'bg-[var(--pr-out,#0b0d11)]'
                             : row.isBlack
                               ? beatAlt
-                                ? 'bg-[#12151c]'
-                                : 'bg-[#0f1218]'
+                                ? 'bg-[var(--pr-black-alt,#12151c)]'
+                                : 'bg-[var(--pr-black,#0f1218)]'
                               : beatAlt
-                                ? 'bg-[#181c25]'
-                                : 'bg-[#151820]';
+                                ? 'bg-[var(--pr-white-alt,#181c25)]'
+                                : 'bg-[var(--pr-white,#151820)]';
 
                         return (
                           <button
@@ -431,6 +643,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                             type="button"
                             aria-label={`${row.label} step ${stepIdx + 1}`}
                             onPointerDown={(e) => beginDraw(e, row.pitch, stepIdx)}
+                            onPointerEnter={() => paintingRef.current && addNote(row.pitch, stepIdx)}
                             // keyboard activation only (detail 0); pointer presses draw via onPointerDown
                             onClick={(e) => e.detail === 0 && handleCellClick(row.pitch, stepIdx)}
                             className={`h-full border-r cursor-pointer touch-none transition-colors hover:bg-amber-400/12 ${
@@ -456,16 +669,39 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                       return (
                         <div
                           key={note.id}
-                          onPointerDown={(e) => e.button === 0 && startDrag(e, 'move', note)}
+                          onPointerDown={(e) => {
+                            if (e.button !== 0) return;
+                            if (tool === 'slice') return sliceNote(e, note);
+                            if (tool === 'select' && (e.shiftKey || !selected.has(note.id))) {
+                              setSelected((prev) => {
+                                const next = new Set(e.shiftKey ? prev : []);
+                                if (e.shiftKey && next.has(note.id)) next.delete(note.id);
+                                else next.add(note.id);
+                                return next;
+                              });
+                              if (e.shiftKey) return;
+                            }
+                            startDrag(e, 'move', note);
+                          }}
+                          onContextMenu={(e) => {
+                            e.preventDefault();
+                            handleDeleteNote(note.id);
+                          }}
+                          tabIndex={0}
+                          data-note-id={note.id}
+                          role="button"
+                          aria-label={`${row.label} at step ${localStep + 1}, ${note.length} steps, velocity ${Math.round((note.velocity ?? 1) * 100)}%. Arrows move, Shift plus arrows change length, Alt plus up or down changes velocity, Delete removes.`}
+                          onKeyDown={(e) => onNoteKey(e, note)}
                           style={{
+                            opacity: 0.45 + 0.55 * (note.velocity ?? 1),
                             left: `calc(${leftPct}% + 1px)`,
                             width: `calc(${widthPct}% - 2px)`,
                             backgroundColor: track.color,
                             boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.32)',
                           }}
-                          title={`${row.label} · step ${localStep + 1} (${note.length} st) — drag to move, click to remove, drag right edge to resize`}
-                          className={`absolute top-0.5 bottom-0.5 rounded-[3px] border flex items-center justify-between px-1.5 text-[10px] font-mono font-bold text-zinc-950 cursor-grab active:cursor-grabbing touch-none z-10 overflow-hidden ${
-                            isSounding ? 'border-white' : 'border-black/30'
+                          title={`${row.label}, step ${localStep + 1}, ${note.length} steps, velocity ${Math.round((note.velocity ?? 1) * 100)}%. Drag to move, right-click to delete, drag the right edge to resize.`}
+                          className={`absolute top-0.5 bottom-0.5 rounded-[3px] border flex items-center justify-between px-1.5 text-[10px] font-mono font-bold text-zinc-950 touch-none z-10 overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-400 ${tool === 'slice' ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'} ${
+                            selected.has(note.id) ? 'border-amber-400 ring-2 ring-amber-400' : isSounding ? 'border-white' : 'border-black/30'
                           }`}
                         >
                           <span className="truncate pointer-events-none">
@@ -489,6 +725,37 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
               );
             })}
           </div>
+
+          {/* Velocity lane: drag up or down over a note's start step */}
+          {showVelocity && (
+          <div className="sticky bottom-0 z-20 flex h-16 bg-[var(--surface-1)] border-t border-white/10">
+            <div className="w-14 shrink-0 px-2 py-1 text-[10px] text-zinc-500">Velocity</div>
+            <div
+              role="group"
+              aria-label="Note velocity. Drag over a note's start to set it."
+              className="flex-1 relative cursor-ns-resize touch-none"
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                setVelocityAt(e);
+              }}
+              onPointerMove={(e) => e.buttons === 1 && setVelocityAt(e)}
+            >
+              {notes
+                .filter((n) => n.step >= barOffset && n.step < barOffset + STEPS)
+                .map((n) => (
+                  <div
+                    key={n.id}
+                    className="absolute bottom-1 w-[3px] -ml-px pointer-events-none"
+                    style={{
+                      left: `calc(${((n.step - barOffset + 0.5) / STEPS) * 100}%)`,
+                      height: `calc(${(n.velocity ?? 1) * 100}% - 8px)`,
+                      backgroundColor: track.color,
+                    }}
+                  />
+                ))}
+            </div>
+          </div>
+          )}
         </div>
       </div>
     </div>

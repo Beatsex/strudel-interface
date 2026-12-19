@@ -17,6 +17,7 @@ import {
   type Track,
   type TrackMixer,
 } from '../types/project';
+import { extractClipSourcePattern, isLosslessGrid, seedGridFromPattern } from '../compiler/seedGrid';
 import { clonePreset, emptyProject } from './presets';
 import { instantiateChain, type ChainPreset } from './userPresets';
 
@@ -90,6 +91,8 @@ interface ProjectStoreState {
   ) => void;
   connectNodes: (trackId: string, source: string, target: string) => void;
   deleteEdge: (trackId: string, edgeId: string) => void;
+  /** Move an existing cable to new ends in one undo step; drops it if the new ends are invalid. */
+  reconnectEdge: (trackId: string, edgeId: string, source: string, target: string) => void;
 
   // Preset browser
   addTrackFromChain: (chain: ChainPreset) => void;
@@ -97,6 +100,17 @@ interface ProjectStoreState {
 
 const initialProject = clonePreset('midnight-electro');
 liveParams.syncFromProject(initialProject);
+
+/** Edges after wiring source → target, or null if that cable is invalid or already there. Single-input modules lose their old input. */
+function withConnection(nodes: PatchNode[], edges: PatchEdge[], source: string, target: string): PatchEdge[] | null {
+  if (source === target) return null;
+  const targetNode = nodes.find((n) => n.id === target);
+  if (!targetNode || !nodes.some((n) => n.id === source)) return null;
+  if (edges.some((e) => e.source === source && e.target === target)) return null;
+  const allowMulti = NODE_TEMPLATES[targetNode.type].multiInput || targetNode.type === 'trackOut';
+  const kept = allowMulti ? edges : edges.filter((e) => e.target !== target);
+  return [...kept, { id: makeId('e'), source, target }];
+}
 
 function openProject(state: ProjectStoreState, next: ProjectDocument) {
   liveParams.syncFromProject(next);
@@ -195,7 +209,29 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
     set({ selectedTrackId: trackId, selectedClipId: clipId }),
 
   openClipEditor: (trackId, clipId) =>
-    set({ selectedTrackId: trackId, selectedClipId: clipId, bottomTab: 'clip' }),
+    set((state) => {
+      const open = { selectedTrackId: trackId, selectedClipId: clipId, bottomTab: 'clip' as const };
+      const track = state.project.tracks.find((t) => t.id === trackId);
+      const clip = track?.clips.find((c) => c.id === clipId);
+      if (!track || !clip || clip.mode === 'grid' || clip.mode === 'code') return open;
+      const kind = detectTrackGridKind(track);
+      const src = extractClipSourcePattern(track, clip, kind);
+      if (!src) return open;
+      const grid = seedGridFromPattern(src, kind);
+      if (!isLosslessGrid(src, kind, grid, clip.lengthBars)) return open;
+      return {
+        ...open,
+        project: {
+          ...state.project,
+          tracks: state.project.tracks.map((t) =>
+            t.id === trackId
+              ? { ...t, clips: t.clips.map((c) => (c.id === clipId ? { ...c, mode: 'grid' as const, grid } : c)) }
+              : t,
+          ),
+        },
+        structureVersion: state.structureVersion + 1,
+      };
+    }),
 
   toggleCodeInspector: () =>
     set((state) => ({ showCodeInspector: !state.showCodeInspector })),
@@ -690,28 +726,28 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
 
   connectNodes: (trackId, source, target) =>
     set((state) => {
-      if (source === target) return state;
       const track = state.project.tracks.find((t) => t.id === trackId);
-      if (!track) return state;
-
-      const targetNode = track.nodes.find((n) => n.id === target);
-      if (!targetNode) return state;
-
-      const exists = track.edges.some((e) => e.source === source && e.target === target);
-      if (exists) return state;
-
-      const allowMulti = NODE_TEMPLATES[targetNode.type].multiInput || targetNode.type === 'trackOut';
-      const filteredEdges = allowMulti
-        ? track.edges
-        : track.edges.filter((e) => e.target !== target);
-
-      const newEdge: PatchEdge = { id: makeId('e'), source, target };
+      const edges = track && withConnection(track.nodes, track.edges, source, target);
+      if (!edges) return state;
       return {
         project: {
           ...state.project,
-          tracks: state.project.tracks.map((t) =>
-            t.id === trackId ? { ...t, edges: [...filteredEdges, newEdge] } : t,
-          ),
+          tracks: state.project.tracks.map((t) => (t.id === trackId ? { ...t, edges } : t)),
+        },
+        structureVersion: state.structureVersion + 1,
+      };
+    }),
+
+  reconnectEdge: (trackId, edgeId, source, target) =>
+    set((state) => {
+      const track = state.project.tracks.find((t) => t.id === trackId);
+      if (!track) return state;
+      const rest = track.edges.filter((e) => e.id !== edgeId);
+      const edges = withConnection(track.nodes, rest, source, target) ?? rest;
+      return {
+        project: {
+          ...state.project,
+          tracks: state.project.tracks.map((t) => (t.id === trackId ? { ...t, edges } : t)),
         },
         structureVersion: state.structureVersion + 1,
       };

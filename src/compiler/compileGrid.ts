@@ -1,4 +1,5 @@
 import type { ClipGrid, DrumLane, MelodicNote } from '../types/project';
+import { isTunedLane } from './laneNotes';
 
 /** Mini-notation token for a lane sound; `hh|oh` becomes a random choice `[hh|oh]`. */
 function laneToken(sound: string): string {
@@ -31,7 +32,7 @@ function compressRuns(cells: string[]): string[] {
 
 function compileDrumLaneBar(lane: DrumLane, barIndex: number, stepsPerBar: number): string | null {
   const token = laneToken(lane.sound);
-  if (!token) return null;
+  if (!token || lane.muted) return null;
 
   const startStep = barIndex * stepsPerBar;
   const activeSet = new Set(lane.steps);
@@ -168,4 +169,79 @@ export function compileGridToMini(grid: ClipGrid): string {
 
   const wrappedBars = barExprs.map((expr) => (expr ? `[${expr}]` : '~'));
   return `<${wrappedBars.join(' ')}>`;
+}
+
+type GridLayer = { mini: string; velocity: number; note?: string; clip?: boolean };
+
+/** One bar of a tuned lane as parallel sound/note token lists of identical shape. */
+function tunedBar(lane: DrumLane, token: string, barIndex: number, stepsPerBar: number) {
+  const start = barIndex * stepsPerBar;
+  const hits = lane.steps.filter((s) => s >= start && s < start + stepsPerBar).sort((a, b) => a - b);
+  const mini: string[] = [];
+  const note: string[] = [];
+  let cursor = start;
+  for (let h = 0; h < hits.length; h++) {
+    const step = hits[h];
+    if (step < cursor) continue; // duplicate step
+    for (; cursor < step; cursor++) {
+      mini.push('~');
+      note.push('~');
+    }
+    const next = hits[h + 1] ?? start + stepsPerBar;
+    const len = Math.max(1, Math.min(next - step, start + stepsPerBar - step, Math.round(lane.length?.[step] ?? 1)));
+    const chance = lane.chance?.[step];
+    const drop = chance !== undefined && chance < 0.999 ? `?${Math.round((1 - Math.max(0, chance)) * 100) / 100}` : '';
+    const at = len === 1 ? '' : `@${len}`;
+    mini.push(`${token}${drop}${at}`);
+    note.push(`${lane.pitch?.[step] ?? 'c2'}${at}`);
+    cursor = step + len;
+  }
+  for (; cursor < start + stepsPerBar; cursor++) {
+    mini.push('~');
+    note.push('~');
+  }
+  return { hit: hits.length > 0, mini: mini.join(' '), note: note.join(' ') };
+}
+
+function compileTunedLane(grid: ClipGrid, lane: DrumLane): GridLayer | null {
+  const token = laneToken(lane.sound);
+  if (!token || lane.muted || grid.kind !== 'drums') return null;
+  const stepsPerBar = grid.stepsPerBar === 8 ? 8 : 16;
+  const barCount = grid.bars === 4 ? 4 : grid.bars === 2 ? 2 : 1;
+  const bars = Array.from({ length: barCount }, (_, b) => tunedBar(lane, token, b, stepsPerBar));
+  if (!bars.some((b) => b.hit)) return null;
+  const wrap = (pick: (b: (typeof bars)[number]) => string) =>
+    barCount === 1 ? pick(bars[0]) : `<${bars.map((b) => (b.hit ? `[${pick(b)}]` : '~')).join(' ')}>`;
+  return {
+    mini: wrap((b) => b.mini),
+    note: wrap((b) => b.note),
+    velocity: Math.round(Math.max(0, Math.min(1, lane.gain ?? 1)) * 100) / 100,
+    clip: Object.values(lane.length ?? {}).some((l) => l !== 1),
+  };
+}
+
+/**
+ * The grid split into layers that each share one velocity, so lane volumes and note velocities
+ * reach Strudel as `.velocity()` (the mixer's trailing `.gain()` would overwrite a gain).
+ * Tuned drum lanes (per-step pitch/length) get their own `s().note()` layer after the grouped ones.
+ */
+export function compileGridLayers(grid: ClipGrid): GridLayer[] {
+  const groups = new Map<number, ClipGrid>();
+  const group = (v: number | undefined) => {
+    const key = Math.round(Math.max(0, Math.min(1, v ?? 1)) * 100) / 100;
+    if (!groups.has(key)) groups.set(key, { ...grid, drumLanes: [], notes: [] });
+    return groups.get(key)!;
+  };
+  const tuned: DrumLane[] = [];
+  if (grid.kind === 'drums') {
+    for (const lane of grid.drumLanes) {
+      if (isTunedLane(lane)) tuned.push(lane);
+      else group(lane.gain).drumLanes.push(lane);
+    }
+  } else for (const note of grid.notes) group(note.velocity).notes.push(note);
+  const plain: GridLayer[] = [...groups]
+    .map(([velocity, g]) => ({ mini: compileGridToMini(g), velocity }))
+    .filter((l) => l.mini);
+  const tunedLayers = tuned.map((l) => compileTunedLane(grid, l)).filter((l): l is GridLayer => !!l);
+  return [...plain, ...tunedLayers];
 }

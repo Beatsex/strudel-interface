@@ -51,6 +51,10 @@ export const App: React.FC = () => {
     strudelEngine.setBpm(project.bpm, project.beatsPerCycle);
   }, [project.bpm, project.beatsPerCycle]);
 
+  useEffect(() => {
+    strudelEngine.setLoopLength(compiled.loopLength);
+  }, [compiled.loopLength]);
+
   // Keep the audio engine's orbit-to-channel mapping in step with the project
   useEffect(() => {
     strudelEngine.setMultiChannelOrbits(Boolean(project.multiChannelOrbits));

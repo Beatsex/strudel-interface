@@ -16,8 +16,10 @@ declare module '@strudel/core' {
 
   export interface StrudelScheduler {
     now: () => number;
-    /** Query end of the last scheduler tick, in cycles. */
+    /** Query end of the last scheduler tick, in cycles. The next tick queries from here. */
     lastEnd?: number;
+    /** 0 makes the next tick start a new time checkpoint at `lastEnd`. */
+    num_ticks_since_checkpoint?: number;
     cps: number;
     started: boolean;
     pattern: {

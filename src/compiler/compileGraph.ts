@@ -81,6 +81,8 @@ function nodeControls(node: PatchNode): string[] {
     }
     case 'duck':
       return ['duckorbit'];
+    case 'ott':
+      return (p.ottDepth ?? 0.5) > 0.001 ? ['compressor', 'postgain'] : [];
     case 'rawChain':
       return controlsInCode(p.chain ?? '');
     case 'rawCode':
@@ -132,6 +134,24 @@ function paramExpr(
 /** A numeric param is "active" (emitted) when above its threshold or modulated by an LFO. */
 function isActive(node: PatchNode, paramName: string, value: number, threshold: number): boolean {
   return Boolean(node.params.mods?.[paramName]) || value > threshold;
+}
+
+/**
+ * OTT-style squash on superdough's single-band compressor: depth lowers the threshold and raises
+ * the ratio, time scales attack/release, and make-up gain brings quiet detail back up.
+ * shortcut: one band, not OTT's three; true multiband needs a custom AudioWorklet in superdough.
+ */
+export function ottSettings(depth: number, time: number): { compressor: string; postgain: number } {
+  const d = Math.min(Math.max(depth, 0), 1);
+  if (d <= 0.001) return { compressor: '', postgain: 1 };
+  const t = Math.min(Math.max(time, 0), 1);
+  const threshold = Math.round(-6 - 44 * d);
+  const ratio = Math.round(2 + 18 * d);
+  const attack = fmtNum(0.001 + 0.03 * t);
+  const release = fmtNum(0.03 + 0.3 * t);
+  // Make-up gain: 3/4 of the reduction a full-scale peak gets, so the squashed signal stays below 0 dBFS
+  const postgain = Math.round(10 ** ((-threshold * (1 - 1 / ratio) * 0.75) / 20) * 100) / 100;
+  return { compressor: `${threshold}:${ratio}:6:${attack}:${release}`, postgain };
 }
 
 /** Wrap a mini-notation string as a Strudel pattern string literal. */
@@ -201,6 +221,25 @@ function applyNodeTransform(
         .filter((n) => Number.isFinite(n));
       if (partials.length > 0 && wave !== 'supersaw' && !wave.startsWith('gm_') && !wave.startsWith('wt_')) {
         out += `.partials([${partials.map(fmtNum).join(', ')}])`;
+      }
+      if (fm > 0.001 && (p.fmdecay ?? 0) > 0.001) {
+        out += `.fmdecay(${paramExpr(node, 'fmdecay', p.fmdecay!, mode)}).fmsustain(${paramExpr(node, 'fmsustain', p.fmsustain ?? 0, mode)})`;
+      }
+      if (isActive(node, 'vibmod', p.vibmod ?? 0, 0.001)) {
+        out += `.vib(${paramExpr(node, 'vib', p.vib ?? 5, mode)}).vibmod(${paramExpr(node, 'vibmod', p.vibmod ?? 0, mode)})`;
+      }
+      const penv = p.penv ?? 0;
+      if (Math.abs(penv) > 0.01 || node.params.mods?.penv) {
+        out += `.penv(${paramExpr(node, 'penv', penv, mode)}).pdecay(${paramExpr(node, 'pdecay', p.pdecay ?? 0.1, mode)})`;
+      }
+      if (isActive(node, 'noise', p.noise ?? 0, 0.001)) {
+        out += `.noise(${paramExpr(node, 'noise', p.noise ?? 0, mode)})`;
+      }
+      if (wave === 'pulse') {
+        out += `.pw(${paramExpr(node, 'pw', p.pw ?? 0.5, mode)})`;
+        if (isActive(node, 'pwsweep', p.pwsweep ?? 0, 0.001)) {
+          out += `.pwrate(${paramExpr(node, 'pwrate', p.pwrate ?? 1, mode)}).pwsweep(${paramExpr(node, 'pwsweep', p.pwsweep ?? 0, mode)})`;
+        }
       }
       return out;
     }
@@ -434,6 +473,12 @@ function applyNodeTransform(
       return out;
     }
 
+    case 'ott': {
+      const { compressor, postgain } = ottSettings(p.ottDepth ?? 0.5, p.ottTime ?? 0.5);
+      if (!compressor) return upstream;
+      return `${upstream}.compressor("${compressor}").postgain(${fmtNum(postgain)})`;
+    }
+
     case 'duck': {
       const target = Math.max(1, Math.round(p.duckTarget ?? 2));
       return `${upstream}.duckorbit(${target}).duckdepth(${paramExpr(node, 'duckDepth', p.duckDepth ?? 0.8, mode)}).duckattack(${paramExpr(node, 'duckAttack', p.duckAttack ?? 0.15, mode)})`;
@@ -450,6 +495,8 @@ function applyNodeTransform(
 export interface GraphSourceReplacement {
   kind: 'drums' | 'melodic';
   mini: string;
+  /** Velocity layers from compileGridLayers; when given they replace `mini` as the source. */
+  layers?: Array<{ mini: string; velocity: number; note?: string; clip?: boolean }>;
 }
 
 /**
@@ -484,17 +531,24 @@ export function compileTrackGraph(
   // Inherit primary source voice/bank when a Grid Clip replaces the source layer
   const buildSourceReplacementExpr = (): string => {
     if (!sourceReplacement || !sourceReplacement.mini.trim()) return 'silence';
-    const mini = escapeStr(sourceReplacement.mini.trim());
+    const fn = sourceReplacement.kind === 'drums' ? 's' : 'note';
+    const layers = sourceReplacement.layers;
+    const layerExpr = (l: { mini: string; velocity: number; note?: string; clip?: boolean }) =>
+      `${fn}("${escapeStr(l.mini.trim())}")${l.note ? `.note("${escapeStr(l.note)}")` : ''}${l.clip ? '.clip(1)' : ''}${l.velocity < 0.995 ? `.velocity(${fmtNum(l.velocity)})` : ''}`;
+    const base =
+      layers && layers.length > 0
+        ? layers.length === 1
+          ? layerExpr(layers[0])
+          : `stack(${layers.map(layerExpr).join(', ')})`
+        : `${fn}("${escapeStr(sourceReplacement.mini.trim())}")`;
     if (sourceReplacement.kind === 'drums') {
       const primaryDrum = track.nodes.find((n) => n.type === 'drumPattern');
       const bank = primaryDrum?.params.bank?.trim();
-      const base = `s("${mini}")`;
       return bank ? `${base}.bank('${escapeStr(bank)}')` : base;
     }
     const primaryNote = track.nodes.find((n) => n.type === 'notePattern');
     const hasSynthVoice = track.nodes.some((n) => n.type === 'synthVoice' && !n.bypassed);
     const synth = primaryNote?.params.synth?.trim();
-    const base = `note("${mini}")`;
     if (hasSynthVoice) return base;
     return synth && synth !== 'none' ? `${base}.s('${escapeStr(synth)}')` : `${base}.s('sawtooth')`;
   };

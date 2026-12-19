@@ -3,7 +3,7 @@ import * as core from '@strudel/core';
 import * as mini from '@strudel/mini';
 import * as tonal from '@strudel/tonal';
 import { transpiler } from '@strudel/transpiler';
-import { compileTrackGraph } from './compileGraph';
+import { compileTrackGraph, ottSettings } from './compileGraph';
 import { compileGridToMini } from './compileGrid';
 import { compileProject } from './compileProject';
 import { clonePreset } from '../store/presets';
@@ -260,5 +260,130 @@ describe('time window and ladder filter', () => {
     const filter = (filterType: 'lpf' | 'hpf'): PatchNode => ({ id: 'f', type: 'filter', label: 'F', position: { x: 100, y: 0 }, params: { filterType, cutoff: 800, ladder: true } });
     expect(compileTrackGraph(chain(notes('c3'), filter('lpf')), 'clean').expression).toContain(".ftype('ladder')");
     expect(compileTrackGraph(chain(notes('c3'), filter('hpf')), 'clean').expression).not.toContain('ftype');
+  });
+});
+
+describe('synth voice modulation', () => {
+  const voice = (params: PatchNode['params']): PatchNode => ({ id: 'v', type: 'synthVoice', label: 'V', position: { x: 100, y: 0 }, params });
+
+  it('adds vibrato, pitch envelope, noise, FM envelope and pulse width, all read by Strudel', async () => {
+    const expr = compileTrackGraph(
+      chain(notes('c3'), voice({ waveform: 'pulse', fm: 2, fmdecay: 0.3, fmsustain: 0.1, vib: 6, vibmod: 0.5, penv: 12, pdecay: 0.05, noise: 0.2, pw: 0.3, pwrate: 0.5, pwsweep: 0.2 })),
+      'clean',
+    ).expression;
+    const v = (await run(expr)).queryArc(0, 1)[0].value;
+    expect(v).toMatchObject({ s: 'pulse', fmdecay: 0.3, fmsustain: 0.1, vib: 6, vibmod: 0.5, penv: 12, pdecay: 0.05, noise: 0.2, pw: 0.3, pwrate: 0.5, pwsweep: 0.2 });
+  });
+
+  it('leaves them out at zero, and pulse width off other waveforms', () => {
+    const expr = compileTrackGraph(chain(notes('c3'), voice({ waveform: 'sawtooth', vibmod: 0, penv: 0, noise: 0, fmdecay: 0.3, fm: 0, pw: 0.3 })), 'clean').expression;
+    expect(expr).not.toMatch(/vib|penv|noise|fmdecay|\.pw\(/);
+  });
+});
+
+describe('OTT squash', () => {
+  const ott = (ottDepth: number): PatchNode => ({ id: 'o', type: 'ott', label: 'OTT', position: { x: 100, y: 0 }, params: { ottDepth, ottTime: 0.5 } });
+
+  it('compresses harder with depth and keeps full-scale peaks under 0 dBFS after make-up gain', async () => {
+    for (const depth of [0.25, 0.5, 1]) {
+      const { compressor, postgain } = ottSettings(depth, 0.5);
+      const [threshold, ratio] = compressor.split(':').map(Number);
+      const peakOut = threshold + (0 - threshold) / ratio + 20 * Math.log10(postgain);
+      expect(peakOut).toBeLessThan(0);
+    }
+    expect(ottSettings(1, 0.5).compressor.split(':').map(Number)[1]).toBeGreaterThan(ottSettings(0.25, 0.5).compressor.split(':').map(Number)[1]);
+
+    const expr = compileTrackGraph(chain(notes('c3'), ott(0.5)), 'clean').expression;
+    const v = (await run(expr)).queryArc(0, 1)[0].value;
+    expect(v.compressor).toBe(-28);
+    expect(v.postgain).toBeGreaterThan(1);
+  });
+
+  it('is off at depth 0', () => {
+    expect(compileTrackGraph(chain(notes('c3'), ott(0)), 'clean').expression).not.toContain('compressor');
+  });
+});
+
+describe('grid lane volume, mute and note velocity', () => {
+  it('plays quieter lanes as velocity layers and drops muted lanes', async () => {
+    const { compileGridLayers } = await import('./compileGrid');
+    const { createDefaultGrid } = await import('../types/project');
+    const grid = createDefaultGrid('drums');
+    grid.drumLanes = [
+      { id: 'a', sound: 'bd', steps: [0, 8] },
+      { id: 'b', sound: 'hh', steps: [2, 6], gain: 0.5 },
+      { id: 'c', sound: 'sd', steps: [4], muted: true },
+    ];
+    const layers = compileGridLayers(grid);
+    expect(layers).toEqual([
+      { mini: 'bd ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~ ~ ~', velocity: 1 },
+      { mini: '~ ~ hh ~ ~ ~ hh ~ ~ ~ ~ ~ ~ ~ ~ ~', velocity: 0.5 },
+    ]);
+    const track = {
+      id: 't',
+      name: 'Drums',
+      nodes: [
+        { id: 'd', type: 'drumPattern' as const, label: 'Drums', position: { x: 0, y: 0 }, params: { pattern: 'bd' } },
+        { id: 'out', type: 'trackOut' as const, label: 'Out', position: { x: 0, y: 0 }, params: {} },
+      ],
+      edges: [{ id: 'e', source: 'd', target: 'out' }],
+    };
+    const res = compileTrackGraph(track, 'clean', undefined, { kind: 'drums', mini: 'x', layers });
+    expect(res.expression).toContain('stack(s("bd');
+    expect(res.expression).toContain('.velocity(0.5)');
+  });
+
+  it('groups notes by velocity', async () => {
+    const { compileGridLayers } = await import('./compileGrid');
+    const { createDefaultGrid } = await import('../types/project');
+    const grid = createDefaultGrid('melodic');
+    grid.notes = [
+      { id: '1', pitch: 'c3', step: 0, length: 4 },
+      { id: '2', pitch: 'e3', step: 4, length: 4, velocity: 0.3 },
+    ];
+    expect(compileGridLayers(grid).map((l) => l.velocity)).toEqual([1, 0.3]);
+  });
+});
+
+describe('tuned drum lanes', () => {
+  it('leaves untuned lanes byte-identical', async () => {
+    const { compileGridLayers, compileGridToMini } = await import('./compileGrid');
+    const { createDefaultGrid } = await import('../types/project');
+    const grid = createDefaultGrid('drums');
+    grid.drumLanes = [{ id: 'a', sound: 'bd', steps: [0, 8] }];
+    expect(compileGridToMini(grid)).toBe('bd ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~ ~ ~');
+    const layers = compileGridLayers(grid);
+    expect(layers).toHaveLength(1);
+    expect('note' in layers[0]).toBe(false);
+  });
+
+  it('compiles a tuned lane as s(...).note(...) of the same shape', async () => {
+    const { compileGridLayers } = await import('./compileGrid');
+    const { createDefaultGrid } = await import('../types/project');
+    const grid = createDefaultGrid('drums');
+    grid.drumLanes = [
+      { id: 'a', sound: 'bd', steps: [0] },
+      { id: 'b', sound: '808', steps: [0, 1, 2, 8], pitch: { 8: 'eb2' }, length: { 8: 4 } },
+    ];
+    const layers = compileGridLayers(grid);
+    expect(layers[1]).toEqual({
+      mini: '808 808 808 ~ ~ ~ ~ ~ 808@4 ~ ~ ~ ~',
+      note: 'c2 c2 c2 ~ ~ ~ ~ ~ eb2@4 ~ ~ ~ ~',
+      velocity: 1,
+      clip: true,
+    });
+    const track = {
+      id: 't',
+      name: 'Drums',
+      nodes: [
+        { id: 'd', type: 'drumPattern' as const, label: 'Drums', position: { x: 0, y: 0 }, params: { pattern: 'bd' } },
+        { id: 'out', type: 'trackOut' as const, label: 'Out', position: { x: 0, y: 0 }, params: {} },
+      ],
+      edges: [{ id: 'e', source: 'd', target: 'out' }],
+    };
+    const res = compileTrackGraph(track, 'clean', undefined, { kind: 'drums', mini: 'x', layers });
+    expect(res.expression).toContain('s("808 808 808');
+    expect(res.expression).toContain('.note("c2 c2 c2');
+    expect(res.expression).toContain('.clip(1)');
   });
 });

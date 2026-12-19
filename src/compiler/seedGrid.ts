@@ -1,4 +1,5 @@
 import { m } from '@strudel/mini';
+import { compileGridToMini } from './compileGrid';
 import {
   createDefaultGrid,
   type ClipGrid,
@@ -159,4 +160,29 @@ export function seedGridFromPattern(
   }
 
   return grid;
+}
+
+function onsets(src: string, kind: GridKind, bars: number): string[] {
+  const haps = (m(src) as { queryArc: (b: number, e: number) => any[] }).queryArc(0, bars);
+  return haps
+    .filter((h) => h.whole && Number(h.whole.begin) === Number(h.part.begin))
+    .map((h) =>
+      JSON.stringify([
+        Number(h.whole.begin),
+        kind === 'melodic' ? Number(h.whole.end) : 0,
+        h.value,
+      ]),
+    )
+    .sort();
+}
+
+/** True if the grid plays exactly the same onsets (and note ends if melodic) as `source` over `bars`. */
+export function isLosslessGrid(source: string, kind: GridKind, grid: ClipGrid, bars: number): boolean {
+  try {
+    const a = onsets(source, kind, bars);
+    const b = onsets(compileGridToMini(grid), kind, bars);
+    return a.length > 0 && a.length === b.length && a.every((x, i) => x === b[i]);
+  } catch {
+    return false;
+  }
 }

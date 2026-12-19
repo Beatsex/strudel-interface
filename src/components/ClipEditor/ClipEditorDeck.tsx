@@ -1,10 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CopyPlus, FileCode2, Grid3X3, Plus } from 'lucide-react';
 import { compileGridToMini } from '../../compiler/compileGrid';
-import { extractClipSourcePattern, seedGridFromPattern } from '../../compiler/seedGrid';
+import { duplicateLaneBar, isTunedLane } from '../../compiler/laneNotes';
+import { extractClipSourcePattern, isLosslessGrid, seedGridFromPattern } from '../../compiler/seedGrid';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useProjectStore } from '../../store/useProjectStore';
 import { createDefaultGrid, detectTrackGridKind, type ClipGrid, type GridKind } from '../../types/project';
+import { LanePianoRoll } from './LanePianoRoll';
 import { PianoRoll } from './PianoRoll';
 import { StepSequencer } from './StepSequencer';
 
@@ -36,6 +38,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
   const updateClipGrid = useProjectStore((s) => s.updateClipGrid);
 
   const [activeBar, setActiveBar] = useState(0);
+  const [openLaneId, setOpenLaneId] = useState<string | null>(null);
   const [playPos, setPlayPos] = useState<{ bar: number | null; step: number | null }>({
     bar: null,
     step: null,
@@ -54,13 +57,47 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
   // Reset or clamp activeBar when switching clips or reducing grid bar count
   useEffect(() => {
     setActiveBar(0);
+    setOpenLaneId(null);
   }, [clip?.id]);
+
+  useEffect(() => {
+    if (openLaneId && !grid?.drumLanes.some((l) => l.id === openLaneId)) setOpenLaneId(null);
+  }, [openLaneId, grid]);
 
   useEffect(() => {
     if (activeBar >= barCount) {
       setActiveBar(Math.max(0, barCount - 1));
     }
   }, [activeBar, barCount]);
+
+  // Keep keyboard focus in the deck: the button that opened or closed the lane unmounts, which drops focus to <body>
+  const backBtnRef = useRef<HTMLButtonElement>(null);
+  const lastLaneIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    const closedLaneId = lastLaneIdRef.current;
+    lastLaneIdRef.current = openLaneId;
+    if (openLaneId) {
+      backBtnRef.current?.focus();
+    } else if (closedLaneId && (!document.activeElement || document.activeElement === document.body)) {
+      document.querySelector<HTMLElement>(`[data-lane-piano="${CSS.escape(closedLaneId)}"]`)?.focus();
+    }
+  }, [openLaneId]);
+
+  const gridMini = useMemo(() => (grid ? compileGridToMini(grid) : ''), [grid]);
+
+  const detectedKind = track ? detectTrackGridKind(track) : 'drums';
+  const sourcePatternPreview = track && clip ? extractClipSourcePattern(track, clip, detectedKind) : '';
+  const lengthBars = clip?.lengthBars ?? 1;
+  const clipMode = clip?.mode;
+  // Lossy hint only when there is a source the grid would round; chord modules etc. have none
+  const sourceIsLossy = useMemo(
+    () =>
+      clipMode !== 'grid' &&
+      clipMode !== 'code' &&
+      sourcePatternPreview !== '' &&
+      !isLosslessGrid(sourcePatternPreview, detectedKind, seedGridFromPattern(sourcePatternPreview, detectedKind), lengthBars),
+    [clipMode, sourcePatternPreview, detectedKind, lengthBars],
+  );
 
   // Only trigger a React update when the active bar or step actually changes
   useEffect(() => {
@@ -112,11 +149,15 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
     );
   }
 
+  const openLane =
+    clip.mode === 'grid' && grid?.kind === 'drums' ? grid.drumLanes.find((l) => l.id === openLaneId) : undefined;
+
   const playingGridBar = playPos.bar;
   const activeStep = playPos.step;
 
   const handleSetGridKind = (nextKind: GridKind) => {
     updateClipGrid(track.id, clip.id, (prev) => ({ ...prev, kind: nextKind }));
+    setOpenLaneId(null);
   };
 
   const handleSetGridBars = (nextBars: 1 | 2 | 4) => {
@@ -141,16 +182,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
         return {
           ...prev,
           bars: nextBars,
-          drumLanes: prev.drumLanes.map((lane) => {
-            const kept = lane.steps.filter((s) => s < dstStart || s >= dstEnd);
-            const copied = lane.steps
-              .filter((s) => s >= srcStart && s < srcEnd)
-              .map((s) => s - srcStart + dstStart);
-            return {
-              ...lane,
-              steps: [...kept, ...copied].sort((a, b) => a - b),
-            };
-          }),
+          drumLanes: prev.drumLanes.map((lane) => duplicateLaneBar(lane, safeActiveBar, targetBar, stepsPerBar)),
         };
       }
 
@@ -172,9 +204,6 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
     setActiveBar(targetBar);
   };
 
-  const detectedKind = detectTrackGridKind(track);
-  const sourcePatternPreview = extractClipSourcePattern(track, clip, detectedKind);
-
   const handleConvertToGrid = (seedFromCurrent: boolean) => {
     const nextGrid = seedFromCurrent
       ? seedGridFromPattern(sourcePatternPreview, detectedKind)
@@ -184,15 +213,27 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
 
   const handleEjectToPattern = () => {
     if (!grid) return;
-    const mini = compileGridToMini(grid);
+    if (
+      grid.kind === 'drums' &&
+      grid.drumLanes.some(isTunedLane) &&
+      !window.confirm('Ejecting to a pattern drops the pitch and length of tuned lanes. Continue?')
+    )
+      return;
     updateClip(track.id, clip.id, {
       mode: 'pattern',
-      patternOverride: mini,
+      patternOverride: gridMini,
     });
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-[var(--surface-well)]">
+    <div
+      className="flex-1 flex flex-col min-h-0 bg-[var(--surface-well)]"
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || !openLane || e.defaultPrevented) return;
+        if (e.target instanceof HTMLElement && e.target.closest('input, select, textarea')) return;
+        setOpenLaneId(null);
+      }}
+    >
       {/* Clip selector + multi-bar controls inside Clip Editor */}
       <div className="shrink-0 px-3 py-1.5 studio-chassis border-b border-transparent flex flex-wrap items-center justify-between gap-2 text-xs select-none">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -216,6 +257,21 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
               </option>
             ))}
           </select>
+          {openLane && (
+            <>
+              <span className="text-zinc-500">/</span>
+              <button
+                type="button"
+                ref={backBtnRef}
+                aria-label={`Back to step sequencer from ${openLane.sound} (Esc)`}
+                title="Back to step sequencer (Esc)"
+                onClick={() => setOpenLaneId(null)}
+                className="studio-btn px-2 py-0.5 rounded font-mono text-[11px] text-amber-300 hover:text-amber-200 cursor-pointer"
+              >
+                {openLane.sound}
+              </button>
+            </>
+          )}
 
           {/* Multi-bar Grid length & page switcher */}
           {clip.mode === 'grid' && grid && (
@@ -334,12 +390,18 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
       {/* Body */}
       {clip.mode !== 'grid' || !grid ? (
         <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
-          <div className="text-xs text-zinc-300 max-w-lg">
-            <strong className="text-zinc-100">{clip.name}</strong> is currently in{' '}
-            <span className="font-mono text-amber-300">{clip.mode}</span> mode. Convert it to a
-            visual <strong className="text-zinc-100">Grid</strong> to edit in the{' '}
-            {detectedKind === 'drums' ? 'Step Sequencer' : 'Piano Roll'}.
-          </div>
+          {!sourceIsLossy ? (
+            <div className="text-xs text-zinc-300 max-w-lg">
+              <strong className="text-zinc-100">{clip.name}</strong> is currently in{' '}
+              <span className="font-mono text-amber-300">{clip.mode}</span> mode. Convert it to a
+              visual <strong className="text-zinc-100">Grid</strong> to edit in the{' '}
+              {detectedKind === 'drums' ? 'Step Sequencer' : 'Piano Roll'}.
+            </div>
+          ) : (
+            <div className="text-xs text-zinc-300 max-w-lg">
+              This clip has rhythms the 16-step grid can&apos;t show exactly. Converting rounds them.
+            </div>
+          )}
           {sourcePatternPreview && (
             <div className="max-w-lg px-3 py-1.5 rounded studio-well border border-transparent font-mono text-[11px] text-amber-200/90 break-all">
               &quot;{sourcePatternPreview}&quot;
@@ -353,7 +415,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
               className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 cursor-pointer"
             >
               <Grid3X3 className="w-3.5 h-3.5" />
-              Convert to Grid
+              {sourceIsLossy ? 'Convert anyway' : 'Convert to Grid'}
             </button>
             <button
               type="button"
@@ -366,9 +428,21 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
         </div>
       ) : grid.kind === 'melodic' ? (
         <PianoRoll
+          key={clip.id}
           track={track}
-          clip={clip}
-          grid={grid}
+          notes={grid.notes}
+          onChangeNotes={(fn) => updateClipGrid(track.id, clip.id, (g) => ({ ...g, notes: fn(g.notes) }))}
+          preview={gridMini}
+          activeBar={safeActiveBar}
+          activeStep={activeStep}
+        />
+      ) : openLane ? (
+        <LanePianoRoll
+          key={`${clip.id}:${openLane.id}`}
+          track={track}
+          clipId={clip.id}
+          lane={openLane}
+          stepsPerBar={grid.stepsPerBar}
           activeBar={safeActiveBar}
           activeStep={activeStep}
         />
@@ -379,6 +453,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
           grid={grid}
           activeBar={safeActiveBar}
           activeStep={activeStep}
+          onOpenLane={setOpenLaneId}
         />
       )}
     </div>

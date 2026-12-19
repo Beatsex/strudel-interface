@@ -23,6 +23,7 @@ export type PatchNodeType =
   | 'sampler'
   | 'color'
   | 'duck'
+  | 'ott'
   | 'trackOut';
 
 /** Continuous Strudel signals usable as LFO shapes; all run 0..1 before `.range()`. */
@@ -52,6 +53,21 @@ export interface NodeParamValues {
   spread?: number;
   /** Additive harmonic amplitudes, space separated, e.g. "1 0.5 0.33 0.25". */
   partials?: string;
+  /** Vibrato rate in Hz and depth in semitones (`.vib`, `.vibmod`). */
+  vib?: number;
+  vibmod?: number;
+  /** Pitch envelope: start offset in semitones and glide time in seconds (`.penv`, `.pdecay`). */
+  penv?: number;
+  pdecay?: number;
+  /** FM envelope: how fast the FM amount falls and where it settles (`.fmdecay`, `.fmsustain`). */
+  fmdecay?: number;
+  fmsustain?: number;
+  /** White noise mixed into the oscillator, 0..1 (`.noise`). */
+  noise?: number;
+  /** Pulse waveform: width 0..1, PWM rate in Hz and depth (`.pw`, `.pwrate`, `.pwsweep`). */
+  pw?: number;
+  pwrate?: number;
+  pwsweep?: number;
   // rawCode / rawChain
   code?: string;
   chain?: string;
@@ -140,6 +156,9 @@ export interface NodeParamValues {
   duckTarget?: number;
   duckDepth?: number;
   duckAttack?: number;
+  // ott
+  ottDepth?: number;
+  ottTime?: number;
   /** LFO modulation per numeric param name. */
   mods?: Record<string, ParamMod>;
 }
@@ -170,6 +189,14 @@ export interface DrumLane {
   steps: number[];
   /** Per-step play probability (0..1) keyed by absolute step; missing means always (mini-notation `?`). */
   chance?: Record<number, number>;
+  /** Per-step pitch keyed by absolute step; missing means the sample's root `c2`. */
+  pitch?: Record<number, string>;
+  /** Per-step length in steps keyed by absolute step; stored only when ≠ 1. */
+  length?: Record<number, number>;
+  /** Muted lanes are left out of the pattern. */
+  muted?: boolean;
+  /** Lane volume 0..1 (default 1), played as velocity so the mixer's gain doesn't overwrite it. */
+  gain?: number;
 }
 
 export interface MelodicNote {
@@ -177,6 +204,8 @@ export interface MelodicNote {
   pitch: string;
   step: number;
   length: number;
+  /** 0..1, default 1. */
+  velocity?: number;
 }
 
 export interface ClipGrid {
@@ -585,6 +614,15 @@ export const NODE_TEMPLATES: Record<PatchNodeType, NodeTemplate> = {
     hasInput: true,
     hasOutput: true,
     defaultParams: { duckTarget: 2, duckDepth: 0.8, duckAttack: 0.15 },
+  },
+  ott: {
+    type: 'ott',
+    category: 'fx',
+    label: 'OTT Squash',
+    shortDesc: 'Heavy compression with make-up gain, OTT style',
+    hasInput: true,
+    hasOutput: true,
+    defaultParams: { ottDepth: 0.5, ottTime: 0.5 },
   },
   trackOut: {
     type: 'trackOut',

@@ -1,8 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMenu } from '../useMenu';
 import {
   Background,
   BackgroundVariant,
+  BaseEdge,
   Controls,
+  EdgeLabelRenderer,
+  getBezierPath,
+  type EdgeProps,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
@@ -14,11 +19,12 @@ import {
 } from '@xyflow/react';
 import { patchViewport } from './patchViewport';
 import { compileTrackGraph } from '../../compiler/compileGraph';
-import { AlertTriangle, ChevronDown, Plus } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Plus, X } from 'lucide-react';
 import { useProjectStore } from '../../store/useProjectStore';
 import { NODE_TEMPLATES, type PatchNodeType } from '../../types/project';
 import { AudioModuleNode, type AudioNodeData } from './AudioModuleNode';
 import { PresetBrowser } from './PresetBrowser';
+import { useContextMenu } from '../ContextMenu';
 
 interface NodePatcherProps {
   isPlaying: boolean;
@@ -29,10 +35,36 @@ const PALETTE_GROUPS: Array<{ title: string; dotColor: string; types: PatchNodeT
   { title: 'Source', dotColor: '#38bdf8', types: ['notePattern', 'drumPattern', 'chordPattern', 'synthVoice', 'rawCode'] },
   { title: 'Mix', dotColor: '#94a3b8', types: ['stack'] },
   { title: 'Transform', dotColor: '#f59e0b', types: ['speed', 'euclid', 'scale', 'groove', 'variation', 'structMask', 'timeWindow', 'rawChain'] },
-  { title: 'FX', dotColor: '#34d399', types: ['filter', 'envelope', 'delay', 'reverb', 'drive', 'color', 'sampler', 'duck'] },
+  { title: 'FX', dotColor: '#34d399', types: ['filter', 'envelope', 'delay', 'reverb', 'drive', 'color', 'ott', 'sampler', 'duck'] },
 ];
 
 const QUICK_ADD_TYPES: PatchNodeType[] = ['filter', 'delay', 'reverb'];
+
+/** A patch cable with a wide hit area; when selected it shows a delete button at its middle. */
+const PatchCable: React.FC<EdgeProps> = ({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, style, selected, data }) => {
+  const [path, labelX, labelY] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition });
+  return (
+    <>
+      <BaseEdge id={id} path={path} style={style} interactionWidth={22} />
+      {selected && (
+        <EdgeLabelRenderer>
+          <button
+            type="button"
+            aria-label="Delete connection"
+            title="Delete connection (Del)"
+            onClick={() => (data as { onDelete: () => void }).onDelete()}
+            style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
+            className="nodrag nopan absolute pointer-events-auto w-5 h-5 rounded-full flex items-center justify-center bg-[var(--surface-3)] text-zinc-100 hover:bg-rose-500 shadow cursor-pointer focus-visible:outline focus-visible:outline-amber-400"
+          >
+            <X className="w-3 h-3" />
+          </button>
+        </EdgeLabelRenderer>
+      )}
+    </>
+  );
+};
+
+const edgeTypes = { cable: PatchCable };
 
 const nodeTypes = {
   audioModule: AudioModuleNode,
@@ -51,11 +83,16 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
   const deleteEdge = useProjectStore((s) => s.deleteEdge);
   const addClip = useProjectStore((s) => s.addClip);
 
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useMenu();
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
+  const reconnectedRef = useRef(true);
+  const reconnectEdge = useProjectStore((s) => s.reconnectEdge);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
-  const { getNodes, getNodesBounds, setViewport } = useReactFlow();
+  const { getNodes, getNodesBounds, setViewport, screenToFlowPosition } = useReactFlow();
+  const toggleNodeBypass = useProjectStore((s) => s.toggleNodeBypass);
+  const contextMenu = useContextMenu();
   const paneRef = useRef<HTMLDivElement | null>(null);
 
   const track = project.tracks.find((t) => t.id === selectedTrackId) ?? project.tracks[0];
@@ -114,17 +151,23 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
 
   const rfEdges: Edge[] = useMemo(() => {
     if (!track) return [];
-    return track.edges.map((e) => ({
-      id: e.id,
-      source: e.source,
-      target: e.target,
-      animated: isPlaying,
-      style: {
-        stroke: isPlaying ? track.color : '#525b6b',
-        strokeWidth: 2,
-      },
-    }));
-  }, [track, isPlaying]);
+    return track.edges.map((e) => {
+      const selected = e.id === selectedEdgeId;
+      return {
+        id: e.id,
+        type: 'cable',
+        source: e.source,
+        target: e.target,
+        selected,
+        animated: isPlaying && !selected,
+        data: { onDelete: () => deleteEdge(track.id, e.id) },
+        style: {
+          stroke: selected ? 'var(--color-amber-400)' : isPlaying ? track.color : '#525b6b',
+          strokeWidth: selected ? 3 : 2,
+        },
+      };
+    });
+  }, [track, isPlaying, selectedEdgeId, deleteEdge]);
 
   const handleNodesChange = useCallback(
     (changes: NodeChange[]) => {
@@ -149,6 +192,8 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
       for (const ch of changes) {
         if (ch.type === 'remove') {
           deleteEdge(track.id, ch.id);
+        } else if (ch.type === 'select') {
+          setSelectedEdgeId((cur) => (ch.selected ? ch.id : cur === ch.id ? null : cur));
         }
       }
     },
@@ -163,6 +208,25 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
     [track, connectNodes],
   );
 
+  // Drag a cable end onto another port to rewire it; drop it on empty canvas to unplug it
+  const handleReconnectStart = useCallback(() => {
+    reconnectedRef.current = false;
+  }, []);
+  const handleReconnect = useCallback(
+    (old: Edge, conn: Connection) => {
+      reconnectedRef.current = true;
+      if (track && conn.source && conn.target) reconnectEdge(track.id, old.id, conn.source, conn.target);
+    },
+    [track, reconnectEdge],
+  );
+  const handleReconnectEnd = useCallback(
+    (_e: MouseEvent | TouchEvent, edge: Edge) => {
+      if (!reconnectedRef.current && track) deleteEdge(track.id, edge.id);
+      reconnectedRef.current = true;
+    },
+    [track, deleteEdge],
+  );
+
   if (!track) return null;
 
   const hasClipInLoop = track.clips.some(
@@ -173,6 +237,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
 
   return (
     <div className="flex-1 flex flex-col min-w-0 min-h-0 bg-[var(--surface-well)]">
+      {contextMenu.menu}
       {/* Compact Single-Row Patch Header */}
       <div className="h-9 shrink-0 studio-chassis border-b border-transparent px-3 flex items-center justify-between gap-2 select-none">
         <div className="flex items-center gap-2 min-w-0">
@@ -286,12 +351,48 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
       {/* React Flow Interactive Patch Canvas */}
       <div ref={paneRef} className="flex-1 min-h-0 relative">
         <ReactFlow
+          onNodeContextMenu={(e, n) => {
+            const node = track.nodes.find((x) => x.id === n.id);
+            if (!node) return;
+            const isOut = node.type === 'trackOut';
+            contextMenu.open(e, [
+              { label: node.bypassed ? 'Enable' : 'Bypass', disabled: isOut, run: () => toggleNodeBypass(track.id, node.id) },
+              {
+                label: 'Duplicate',
+                disabled: isOut,
+                run: () =>
+                  addNode(track.id, node.type, { x: node.position.x + 40, y: node.position.y + 60 }, {
+                    label: node.label,
+                    params: structuredClone(node.params),
+                    bypassed: node.bypassed,
+                  }),
+              },
+              { label: 'Delete', shortcut: 'Del', danger: true, disabled: isOut, run: () => deleteNode(track.id, node.id) },
+            ]);
+          }}
+          onEdgeContextMenu={(e, edge) =>
+            contextMenu.open(e, [{ label: 'Delete connection', shortcut: 'Del', danger: true, run: () => deleteEdge(track.id, edge.id) }])
+          }
+          onPaneContextMenu={(e) => {
+            const at = screenToFlowPosition({ x: e.clientX, y: e.clientY });
+            contextMenu.open(
+              e as React.MouseEvent,
+              (['filter', 'envelope', 'delay', 'reverb', 'drive', 'synthVoice', 'notePattern', 'drumPattern'] as PatchNodeType[]).map((type) => ({
+                label: `Add ${NODE_TEMPLATES[type].label}`,
+                run: () => addNode(track.id, type, at),
+              })),
+            );
+          }}
           nodes={rfNodes}
           edges={rfEdges}
           nodeTypes={nodeTypes}
           onNodesChange={handleNodesChange}
           onEdgesChange={handleEdgesChange}
           onConnect={handleConnect}
+          edgeTypes={edgeTypes}
+          onReconnectStart={handleReconnectStart}
+          onReconnect={handleReconnect}
+          onReconnectEnd={handleReconnectEnd}
           minZoom={0.35}
           maxZoom={1.6}
           deleteKeyCode={['Backspace', 'Delete']}
