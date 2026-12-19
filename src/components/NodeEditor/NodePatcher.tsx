@@ -12,6 +12,7 @@ import {
   type Node,
   type NodeChange,
 } from '@xyflow/react';
+import { chainViewport } from './chainViewport';
 import { AlertTriangle, ChevronDown, Plus } from 'lucide-react';
 import { useProjectStore } from '../../store/useProjectStore';
 import { NODE_TEMPLATES, type PatchNodeType } from '../../types/project';
@@ -53,7 +54,8 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
-  const { fitView } = useReactFlow();
+  const { getNodes, getNodesBounds, setViewport } = useReactFlow();
+  const paneRef = useRef<HTMLDivElement | null>(null);
 
   const track = project.tracks.find((t) => t.id === selectedTrackId) ?? project.tracks[0];
 
@@ -71,11 +73,22 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
 
   // Auto-fit when switching tracks, loading a preset, or adding/removing nodes
   useEffect(() => {
-    const timer = setTimeout(() => {
-      fitView({ padding: 0.18, minZoom: 0.85, maxZoom: 1, duration: 180 });
-    }, 35);
+    let timer: ReturnType<typeof setTimeout>;
+    const apply = (triesLeft: number) => {
+      const pane = paneRef.current;
+      const nodes = getNodes();
+      if (!pane || nodes.length === 0) return;
+      const bounds = getNodesBounds(nodes);
+      // Nodes are measured after their first paint; wait for real sizes before placing the view.
+      if (bounds.width === 0 && triesLeft > 0) {
+        timer = setTimeout(() => apply(triesLeft - 1), 50);
+        return;
+      }
+      void setViewport(chainViewport(bounds, pane.clientWidth, pane.clientHeight), { duration: 180 });
+    };
+    timer = setTimeout(() => apply(10), 35);
     return () => clearTimeout(timer);
-  }, [track?.id, track?.nodes.length, project.id, fitView]);
+  }, [track?.id, track?.nodes.length, project.id, getNodes, getNodesBounds, setViewport]);
 
   const rfNodes: Node<AudioNodeData>[] = useMemo(() => {
     if (!track) return [];
@@ -265,7 +278,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
       </div>
 
       {/* React Flow Interactive Patch Canvas */}
-      <div className="flex-1 min-h-0 relative">
+      <div ref={paneRef} className="flex-1 min-h-0 relative">
         <ReactFlow
           nodes={rfNodes}
           edges={rfEdges}
@@ -273,8 +286,6 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
           onNodesChange={handleNodesChange}
           onEdgesChange={handleEdgesChange}
           onConnect={handleConnect}
-          fitView
-          fitViewOptions={{ padding: 0.2, minZoom: 0.85, maxZoom: 1 }}
           minZoom={0.35}
           maxZoom={1.6}
           deleteKeyCode={['Backspace', 'Delete']}
