@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Code2, Drum, Music, Plus, Trash2 } from 'lucide-react';
+import { ChevronsUpDown, Code2, Drum, Music, Plus, Trash2 } from 'lucide-react';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useTrackTelemetry } from '../../engine/useTrackTelemetry';
 import { formatDb, gainToFader } from '../../engine/units';
@@ -131,8 +131,9 @@ const TrackGainField: React.FC<{ gain: number; name: string; onChange: (gain: nu
           setDb(Math.max(-60, db + d));
         }
       }}
-      className="w-[58px] h-5 px-1 rounded studio-well text-right font-mono text-[10px] leading-5 tabular-nums text-zinc-300 cursor-ns-resize touch-none focus-visible:outline-2 focus-visible:outline-amber-400"
+      className="w-[66px] h-6 px-1 rounded studio-well flex items-center justify-between font-mono text-[10px] tabular-nums text-zinc-300 cursor-ns-resize touch-none hover:text-zinc-100 focus-visible:outline-2 focus-visible:outline-amber-400"
     >
+      <ChevronsUpDown aria-hidden className="w-2.5 h-2.5 shrink-0 text-zinc-500" />
       {formatDb(gain)}
     </div>
   );
@@ -445,7 +446,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                       updateTrackMixer(track.id, { muted: !track.mixer.muted });
                     }}
                     title="Mute track"
-                    className={`w-5 h-5 rounded text-[10px] font-bold transition-colors cursor-pointer ${
+                    className={`w-6 h-6 rounded text-[10px] font-bold transition-colors cursor-pointer ${
                       track.mixer.muted
                         ? 'bg-amber-500 text-zinc-950 border border-amber-300/60'
                         : 'studio-btn text-zinc-400 hover:text-zinc-100'
@@ -460,7 +461,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                       updateTrackMixer(track.id, { solo: !track.mixer.solo });
                     }}
                     title="Solo track"
-                    className={`w-5 h-5 rounded text-[10px] font-bold transition-colors cursor-pointer ${
+                    className={`w-6 h-6 rounded text-[10px] font-bold transition-colors cursor-pointer ${
                       track.mixer.solo
                         ? 'bg-sky-400 text-zinc-950 border border-sky-200/60'
                         : 'studio-btn text-zinc-400 hover:text-zinc-100'
@@ -481,7 +482,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                         deleteTrack(track.id);
                       }}
                       title="Delete track"
-                      className="w-5 h-5 rounded flex items-center justify-center text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                      className="w-6 h-6 rounded flex items-center justify-center text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
