@@ -52,7 +52,7 @@ export function remapLaneSteps(lane: DrumLane, from: 8 | 16, to: 8 | 16): DrumLa
 
 /** One note per hit so the piano roll can edit a lane. */
 export function laneToNotes(lane: DrumLane): MelodicNote[] {
-  return lane.steps.map((step) => ({
+  return [...new Set(lane.steps)].sort((a, b) => a - b).map((step) => ({
     id: `${lane.id}:${step}`,
     pitch: lane.pitch?.[step] ?? BASE_PITCH,
     step,
@@ -83,9 +83,23 @@ export function notesToLane(lane: DrumLane, notes: MelodicNote[]): DrumLane {
   return out;
 }
 
-/** True when the stored lane no longer matches the piano roll's local notes (undo, step-sequencer edits). */
+/** Occupied steps only, defaults spelled out: lanes that play the same compare equal. */
+function laneShape(lane: DrumLane): string {
+  const steps = [...new Set(lane.steps)].sort((a, b) => a - b);
+  return JSON.stringify(
+    steps.map((s) => {
+      const p = lane.pitch?.[s] ?? BASE_PITCH;
+      return [s, noteMidi(p) ?? p, lane.length?.[s] ?? 1, lane.chance?.[s] ?? 1];
+    }),
+  );
+}
+
+/**
+ * True when the stored lane no longer matches the piano roll's local notes (undo, step-sequencer edits),
+ * or when two local notes share a step (only one is stored). Must be false for laneToNotes(lane),
+ * or the resync in LanePianoRoll would loop.
+ */
 export function laneNeedsResync(lane: DrumLane, notes: MelodicNote[]): boolean {
-  const fromNotes = notesToLane(lane, notes);
-  const key = (l: DrumLane) => JSON.stringify([l.steps, l.pitch ?? {}, l.length ?? {}, l.chance ?? {}]);
-  return key(fromNotes) !== key(lane);
+  if (new Set(notes.map((n) => n.step)).size !== notes.length) return true;
+  return laneShape(notesToLane(lane, notes)) !== laneShape(lane);
 }

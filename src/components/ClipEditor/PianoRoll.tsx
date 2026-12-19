@@ -110,6 +110,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   const gridAreaRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<NoteDrag | null>(null);
   const rowsRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
   const [tool, setTool] = useState<Tool>('draw');
   // FL-style: new notes take the length of the last note you drew, stretched or clicked
   const lastLenRef = useRef(1);
@@ -117,10 +118,15 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [marquee, setMarquee] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
 
-  // Low notes (drum lanes sit on c2) render at the bottom of the rows: bring the lowest into view on open
+  // Low notes (drum lanes sit on c2) render at the bottom of the rows: bring the lowest into view on open.
+  // Rows run high to low pitch, so the last note in DOM order is the lowest. Only this scroller moves.
   useEffect(() => {
+    const scroller = scrollRef.current;
     const els = rowsRef.current?.querySelectorAll<HTMLElement>('[data-note-id]');
-    els?.[els.length - 1]?.scrollIntoView?.({ block: 'center' });
+    const low = els?.[els.length - 1];
+    if (!scroller || !low) return;
+    const box = scroller.getBoundingClientRect();
+    scroller.scrollTop += low.getBoundingClientRect().top - box.top - box.height / 2;
   }, []);
 
   useEffect(() => {
@@ -526,7 +532,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
       </div>
 
       {/* Piano Roll Grid */}
-      <div className="screen flex-1 overflow-auto">
+      <div ref={scrollRef} className="screen flex-1 overflow-auto">
         <div className="min-w-[580px] flex flex-col">
           {/* Sticky step numbers header */}
           <div className="sticky top-0 z-20 flex bg-[var(--surface-1)] border-b border-transparent">
