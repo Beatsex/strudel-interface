@@ -77,7 +77,7 @@ export const SamplesPopover: React.FC = () => {
         }`}
       >
         <FileAudio className="w-3.5 h-3.5" />
-        <span className="hidden sm:inline">Samples</span>
+        <span className="hidden xl:inline">Samples</span>
         {customSamples.length > 0 && (
           <span className="px-1 rounded bg-amber-500/20 text-[10px] font-mono text-amber-200 tabular-nums">
             {customSamples.length}

@@ -67,7 +67,7 @@ export const ProjectsPopover: React.FC = () => {
         }`}
       >
         <FolderOpen className="w-3.5 h-3.5" />
-        <span className="hidden sm:inline">Projects</span>
+        <span className="hidden xl:inline">Projects</span>
       </button>
 
       {open && (

@@ -72,7 +72,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
   // Auto-fit when switching tracks, loading a preset, or adding/removing nodes
   useEffect(() => {
     const timer = setTimeout(() => {
-      fitView({ padding: 0.18, maxZoom: 1, duration: 180 });
+      fitView({ padding: 0.18, minZoom: 0.85, maxZoom: 1, duration: 180 });
     }, 35);
     return () => clearTimeout(timer);
   }, [track?.id, track?.nodes.length, project.id, fitView]);
@@ -274,7 +274,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
           onEdgesChange={handleEdgesChange}
           onConnect={handleConnect}
           fitView
-          fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
+          fitViewOptions={{ padding: 0.2, minZoom: 0.85, maxZoom: 1 }}
           minZoom={0.35}
           maxZoom={1.6}
           deleteKeyCode={['Backspace', 'Delete']}

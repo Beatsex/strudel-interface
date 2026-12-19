@@ -152,7 +152,8 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           <div className="w-7 h-7 rounded-md studio-well border border-white/12 flex items-center justify-center">
             <Waves className="w-4 h-4 text-amber-400" />
           </div>
-          <div className="leading-tight">
+          {/* Brand text stays for screen readers but frees header width below xl. */}
+          <div className="leading-tight sr-only xl:not-sr-only">
             <h1 className="text-xs font-semibold tracking-wider text-zinc-100 uppercase">
               PatchCycle
             </h1>
@@ -174,7 +175,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
               loadPreset(e.target.value);
             }
           }}
-          className="studio-well border border-white/12 text-xs text-zinc-200 rounded px-2 py-1 focus:outline-none focus:border-amber-400/70 cursor-pointer max-w-[190px] truncate"
+          className="studio-well border border-white/12 text-xs text-zinc-200 rounded px-2 py-1 focus:outline-none focus:border-amber-400/70 cursor-pointer min-w-[120px] max-w-[190px] truncate"
         >
           {PRESET_PROJECTS.map((p) => (
             <option key={p.id} value={p.id} className="bg-[#161920] text-zinc-100">
@@ -316,7 +317,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
 
       {/* Right: Master Scope, Status & Panel Toggles */}
       <div className="flex items-center gap-1.5 shrink-0">
-        <div className="hidden xl:flex items-center gap-2 studio-well border border-white/10 rounded px-1.5 py-0.5">
+        <div className="hidden 2xl:flex items-center gap-2 studio-well border border-white/10 rounded px-1.5 py-0.5">
           <canvas ref={canvasRef} width={88} height={22} className="block" />
           <span
             className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
@@ -340,6 +341,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
         <button
           id="mixer-toggle-btn"
           type="button"
+          title="Mixer"
           onClick={toggleMixer}
           className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
             showMixer
@@ -348,12 +350,13 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           }`}
         >
           <Sliders className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Mixer</span>
+          <span className="hidden xl:inline">Mixer</span>
         </button>
 
         <button
           id="strudel-toggle-btn"
           type="button"
+          title="Strudel code"
           onClick={toggleCodeInspector}
           className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
             showCodeInspector
@@ -362,7 +365,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           }`}
         >
           <Code2 className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Strudel</span>
+          <span className="hidden xl:inline">Strudel</span>
         </button>
       </div>
     </header>
