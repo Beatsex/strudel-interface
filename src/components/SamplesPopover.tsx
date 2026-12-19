@@ -189,7 +189,7 @@ export const SamplesPopover: React.FC = () => {
                         <div className="font-mono text-[11px] text-emerald-300 truncate">
                           {s.name}
                         </div>
-                        <div className="text-[9px] text-zinc-500 truncate">{s.fileName}</div>
+                        <div className="text-[10px] text-zinc-500 truncate">{s.fileName}</div>
                       </div>
                     </div>
                   )}

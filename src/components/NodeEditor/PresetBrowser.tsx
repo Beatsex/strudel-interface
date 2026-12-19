@@ -71,7 +71,7 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({ track, selectedNod
       <button type="button" onClick={onUse} title={hint} className="flex-1 min-w-0 flex items-center gap-1.5 text-left cursor-pointer">
         <Plus className="w-3 h-3 text-zinc-500 shrink-0" />
         <span className="truncate">{p.name}</span>
-        <span className="text-[9px] text-zinc-500 shrink-0">
+        <span className="text-[10px] text-zinc-500 shrink-0">
           {p.kind === 'module' ? p.node.label : `${p.nodes.length} modules`}
         </span>
       </button>
@@ -168,7 +168,7 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({ track, selectedNod
               <button key={p.id} type="button" onClick={() => addTrackFromChain(p)} title="Add as a new track" className={`${rowClass} cursor-pointer text-left`}>
                 <span className="w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: p.color }} />
                 <span className="truncate flex-1">{p.name}</span>
-                <span className="text-[9px] text-zinc-500 shrink-0">{p.nodes.length} modules</span>
+                <span className="text-[10px] text-zinc-500 shrink-0">{p.nodes.length} modules</span>
               </button>
             )),
           )}

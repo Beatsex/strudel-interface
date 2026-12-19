@@ -464,7 +464,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                             boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.32)',
                           }}
                           title={`${row.label} · step ${localStep + 1} (${note.length} st) — drag to move, click to remove, drag right edge to resize`}
-                          className={`absolute top-0.5 bottom-0.5 rounded-[3px] border flex items-center justify-between px-1.5 text-[9px] font-mono font-bold text-zinc-950 cursor-grab active:cursor-grabbing touch-none z-10 overflow-hidden ${
+                          className={`absolute top-0.5 bottom-0.5 rounded-[3px] border flex items-center justify-between px-1.5 text-[10px] font-mono font-bold text-zinc-950 cursor-grab active:cursor-grabbing touch-none z-10 overflow-hidden ${
                             isSounding ? 'border-white' : 'border-black/30'
                           }`}
                         >

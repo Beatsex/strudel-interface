@@ -23,6 +23,7 @@ import { renderWav } from './renderWav';
 export interface EngineTelemetry {
   cycle: number;
   isPlaying: boolean;
+  /** Per-track sample peak, linear (1 = 0 dBFS), capped at 2 (+6 dB) like the fader. */
   trackLevels: Record<string, number>;
   trackActivity: Record<string, number>;
   masterWave: Float32Array | null;
@@ -441,7 +442,7 @@ class StrudelEngine {
           // Analyser not yet allocated for this track
         }
       }
-      trackLevels[trackId] = Math.min(1, peak * 1.4);
+      trackLevels[trackId] = Math.min(2, peak);
 
       const lastTrig = this.trackLastTrigger.get(trackId) ?? 0;
       const elapsed = nowMs - lastTrig;

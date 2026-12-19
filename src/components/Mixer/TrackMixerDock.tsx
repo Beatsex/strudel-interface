@@ -12,9 +12,9 @@ const ChannelMeter: React.FC<{ trackId: string; color: string }> = ({ trackId, c
       <div
         className="w-full rounded-[1px] transition-all duration-75"
         style={{
-          height: `${Math.round(level * 100)}%`,
+          height: `${Math.round(gainToFader(level) * 100)}%`,
           background:
-            level > 0.85
+            level >= 1
               ? 'linear-gradient(to top, #34d399, #f59e0b, #f87171)'
               : `linear-gradient(to top, ${color}88, ${color})`,
         }}
@@ -79,7 +79,7 @@ export const TrackMixerDock: React.FC = () => {
 
               {/* Pan control */}
               <div className="flex flex-col items-center gap-0.5 my-1">
-                <span className="text-[9px] font-mono text-zinc-400 tabular-nums">{panLabel}</span>
+                <span className="text-[10px] font-mono text-zinc-400 tabular-nums">{panLabel}</span>
                 <input
                   aria-label={`${track.name} pan`}
                   data-midi-id={`mixer:${track.id}:pan`}
@@ -141,7 +141,7 @@ export const TrackMixerDock: React.FC = () => {
                       e.stopPropagation();
                       updateTrackMixer(track.id, { muted: !track.mixer.muted });
                     }}
-                    className={`py-0.5 rounded text-[9px] font-bold transition-colors cursor-pointer ${
+                    className={`py-0.5 rounded text-[10px] font-bold transition-colors cursor-pointer ${
                       track.mixer.muted
                         ? 'bg-amber-500 text-zinc-950 border border-amber-300/60'
                         : 'studio-btn text-zinc-400 hover:text-zinc-100'
@@ -155,7 +155,7 @@ export const TrackMixerDock: React.FC = () => {
                       e.stopPropagation();
                       updateTrackMixer(track.id, { solo: !track.mixer.solo });
                     }}
-                    className={`py-0.5 rounded text-[9px] font-bold transition-colors cursor-pointer ${
+                    className={`py-0.5 rounded text-[10px] font-bold transition-colors cursor-pointer ${
                       track.mixer.solo
                         ? 'bg-sky-400 text-zinc-950 border border-sky-200/60'
                         : 'studio-btn text-zinc-400 hover:text-zinc-100'

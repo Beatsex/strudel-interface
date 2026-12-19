@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Code2, Drum, Music, Plus, Trash2 } from 'lucide-react';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useTrackTelemetry } from '../../engine/useTrackTelemetry';
+import { gainToFader } from '../../engine/units';
 import { useProjectStore } from '../../store/useProjectStore';
 import type { TimelineClip, Track } from '../../types/project';
 import { ClipInspectorBar } from './ClipInspectorBar';
@@ -33,8 +34,8 @@ const TrackMiniMeter: React.FC<{ trackId: string; color: string }> = ({ trackId,
       <div
         className="h-full rounded-full transition-all duration-75"
         style={{
-          width: `${Math.round(level * 100)}%`,
-          backgroundColor: level > 0.85 ? '#f87171' : color,
+          width: `${Math.round(gainToFader(level) * 100)}%`,
+          backgroundColor: level >= 1 ? '#f87171' : color,
         }}
       />
     </div>
@@ -228,7 +229,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
         </div>
 
         {/* Bottom mini preview */}
-        <div className="text-[9px] font-mono text-zinc-400 truncate">
+        <div className="text-[10px] font-mono text-zinc-400 truncate">
           {clip.mode === 'code'
             ? clip.rawCode || 'raw strudel...'
             : clip.mode === 'grid'

@@ -2,7 +2,7 @@ import React from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { Power, X } from 'lucide-react';
 import { useTrackTelemetry } from '../../engine/useTrackTelemetry';
-import { formatSeconds } from '../../engine/units';
+import { formatSeconds, gainToFader } from '../../engine/units';
 import { useProjectStore } from '../../store/useProjectStore';
 import {
   LFO_SHAPES,
@@ -1256,8 +1256,8 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 <div
                   className="h-full rounded-full transition-all duration-75"
                   style={{
-                    width: `${Math.round(trackLevel * 100)}%`,
-                    backgroundColor: trackLevel > 0.85 ? '#f87171' : trackColor,
+                    width: `${Math.round(gainToFader(trackLevel) * 100)}%`,
+                    backgroundColor: trackLevel >= 1 ? '#f87171' : trackColor,
                   }}
                 />
               </div>

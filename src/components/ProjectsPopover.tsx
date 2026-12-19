@@ -149,7 +149,7 @@ export const ProjectsPopover: React.FC = () => {
                   className="min-w-0 text-left cursor-pointer"
                 >
                   <div className="text-[11px] text-zinc-100 truncate hover:text-amber-300">{entry.name}</div>
-                  <div className="text-[9px] text-zinc-500">{new Date(entry.savedAt).toLocaleString()}</div>
+                  <div className="text-[10px] text-zinc-500">{new Date(entry.savedAt).toLocaleString()}</div>
                 </button>
                 <button
                   type="button"
