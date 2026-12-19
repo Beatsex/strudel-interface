@@ -13,10 +13,12 @@ import {
   registerSynthSounds,
   registerZZFXSounds,
   samples,
+  setMultiChannelOrbits,
   superdough,
   webaudioOutput,
 } from '@strudel/webaudio';
 import { liveParams, mixerKey } from './liveParams';
+import { renderWav } from './renderWav';
 
 export interface EngineTelemetry {
   cycle: number;
@@ -36,6 +38,8 @@ type StatusListener = (status: {
 const DEFAULT_SAMPLE_PACKS = [
   'https://raw.githubusercontent.com/tidalcycles/uzu-drumkit/main/strudel.json',
   'https://raw.githubusercontent.com/felixroos/dough-samples/main/tidal-drum-machines.json',
+  // Single-cycle wavetables (`wt_digital`, `wt_vgame`); `wt_` sounds auto-loop
+  'https://raw.githubusercontent.com/tidalcycles/uzu-wavetables/main/strudel.json',
 ];
 
 const DEFAULT_ALIAS_BANK =
@@ -52,6 +56,8 @@ class StrudelEngine {
   private currentCode = '';
   private currentCps = 0.5;
   private playOriginCycle = 0;
+  private multiChannelOrbits = false;
+  private exporting = false;
 
   private telemetryListeners = new Set<TelemetryListener>();
   private statusListeners = new Set<StatusListener>();
@@ -62,12 +68,24 @@ class StrudelEngine {
   async ensureScope(): Promise<void> {
     if (this.scopeReady) return;
 
+    // Optional I/O and instrument packages load lazily: they touch browser-only APIs on import
+    const optional: PromiseSettledResult<unknown>[] = await Promise.allSettled([
+      import('@strudel/soundfonts'),
+      import('@strudel/midi'),
+      import('@strudel/osc'),
+      import('@strudel/hydra'),
+    ]);
+    const optionalModules = optional
+      .filter((r): r is PromiseFulfilledResult<unknown> => r.status === 'fulfilled')
+      .map((r) => r.value as Record<string, unknown>);
+
     await evalScope(
       strudelCore,
       strudelMini,
       strudelTonal,
       strudelWebaudio,
       strudelDraw,
+      ...optionalModules,
       {
         // Live zero-reeval parameter bridge for nodes and track mixers
         uiParam: (key: string, fallback = 0) => ref(() => liveParams.get(key, fallback)),
@@ -80,6 +98,11 @@ class StrudelEngine {
 
     registerSynthSounds();
     registerZZFXSounds();
+    const soundfonts = optional[0];
+    if (soundfonts.status === 'fulfilled') {
+      // General MIDI `gm_*` instruments, fetched lazily on first use
+      (soundfonts.value as { registerSoundfonts: () => void }).registerSoundfonts();
+    }
     this.scopeReady = true;
   }
 
@@ -93,7 +116,18 @@ class StrudelEngine {
         if (typeof analyzerId === 'string') {
           this.trackLastTrigger.set(analyzerId, performance.now());
         }
-        webaudioOutput(hap, time, cps);
+        try {
+          webaudioOutput(hap, time, cps);
+        } catch (err) {
+          // superdough throws when a duck target orbit has not played yet; still play the hit itself
+          if (hap?.value?.duckorbit !== undefined && /duck target orbit/i.test(String(err))) {
+            const { duckorbit: _drop, ...rest } = hap.value;
+            void _drop;
+            webaudioOutput({ ...hap, value: rest } as StrudelHap, time, cps);
+          } else {
+            throw err;
+          }
+        }
       },
       getTime: () => getAudioContext().currentTime,
       transpiler,
@@ -133,7 +167,7 @@ class StrudelEngine {
       await ctx.resume();
     }
     if (!this.audioReady) {
-      await initAudio();
+      await initAudio({ multiChannelOrbits: this.multiChannelOrbits });
       this.audioReady = true;
       this.emitStatus();
     }
@@ -154,6 +188,66 @@ class StrudelEngine {
       this.emitStatus();
     } catch {
       // Built-in synths and ZZFX still work offline even if sample CDNs are unreachable
+    }
+  }
+
+  /** Map orbit N to output channels 2N-1/2N on multi-channel audio interfaces. */
+  setMultiChannelOrbits(enabled: boolean): void {
+    this.multiChannelOrbits = enabled;
+    setMultiChannelOrbits(enabled);
+  }
+
+  /** The pattern currently loaded in the scheduler, for visualizers. */
+  getPattern(): { queryArc: (begin: number, end: number) => StrudelHap[] } | null {
+    return this.instance?.scheduler?.pattern ?? null;
+  }
+
+  /** Current scheduler position in cycles (absolute). */
+  nowCycle(): number {
+    return this.instance?.scheduler?.now?.() ?? 0;
+  }
+
+  /** Cycle up to which the scheduler has already queued events; a launch must land after it. */
+  scheduledUntil(): number {
+    return this.instance?.scheduler?.lastEnd ?? 0;
+  }
+
+  /**
+   * Render `cycles` cycles of the given code offline and download them as a WAV file.
+   * Playback is stopped first; the live AudioContext is replaced, so audio is re-initialised afterwards.
+   */
+  async exportWav(code: string, bpm: number, beatsPerCycle: number, cycles: number, name: string): Promise<void> {
+    if (this.exporting) return;
+    this.exporting = true;
+    try {
+      await this.unlockAudio();
+      if (this.samplesLoadingPromise) await this.samplesLoadingPromise;
+      this.stop();
+      const engine = this.ensureRepl();
+      // Analyser taps belong to the live AudioContext and cannot connect to the offline one
+      const offlineCode = code.replace(/\.analyze\("(?:[^"\\]|\\.)*"\)/g, '');
+      const pattern = await engine.evaluate(offlineCode, false, true);
+      if (!pattern) throw new Error(this.evalError ?? 'Code did not produce a pattern.');
+      const cps = Math.max(30, Math.min(240, bpm)) / (60 * Math.max(1, beatsPerCycle));
+      const blob = await renderWav({
+        pattern: pattern as Parameters<typeof renderWav>[0]['pattern'],
+        cps,
+        cycles: Math.max(1, cycles),
+        multiChannelOrbits: this.multiChannelOrbits,
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${name}.wav`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } finally {
+      // superdough closed the live AudioContext; the next play() builds and unlocks a fresh one
+      this.audioReady = false;
+      this.exporting = false;
+      this.emitStatus();
     }
   }
 

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { AlertCircle, AlertTriangle, Check, Copy, Download, ExternalLink } from 'lucide-react';
 import { buildStrudelUrl } from '../../compiler/compileProject';
+import { OutputPanel } from './OutputPanel';
 
 interface CodeInspectorDrawerProps {
   projectName: string;
@@ -8,6 +9,8 @@ interface CodeInspectorDrawerProps {
   runtimeCode: string;
   warnings: string[];
   evalError: string | null;
+  isPlaying: boolean;
+  loopLength: number;
 }
 
 export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.memo(({
@@ -16,11 +19,13 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
   runtimeCode,
   warnings,
   evalError,
+  isPlaying,
+  loopLength,
 }) => {
-  const [viewMode, setViewMode] = useState<'clean' | 'runtime'>('clean');
+  const [viewMode, setViewMode] = useState<'clean' | 'runtime' | 'output'>('clean');
   const [copied, setCopied] = useState(false);
 
-  const displayedCode = viewMode === 'clean' ? cleanCode : runtimeCode;
+  const displayedCode = viewMode === 'runtime' ? runtimeCode : cleanCode;
   const strudelUrl = useMemo(() => buildStrudelUrl(cleanCode), [cleanCode]);
 
   const handleCopy = async () => {
@@ -73,6 +78,17 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
             }`}
           >
             Runtime (ref)
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('output')}
+            className={`px-2 py-0.5 rounded text-[10px] font-semibold transition-colors cursor-pointer ${
+              viewMode === 'output'
+                ? 'bg-white/12 text-sky-300'
+                : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            Output
           </button>
         </div>
 
@@ -135,12 +151,18 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
         </div>
       )}
 
-      {/* Code Viewer */}
-      <div className="flex-1 overflow-auto p-3 studio-well">
-        <pre className="m-0 font-mono text-[11px] leading-relaxed text-zinc-200 whitespace-pre-wrap break-words">
-          {displayedCode}
-        </pre>
-      </div>
+      {/* Code Viewer or Output panel (visuals, WAV render, MIDI/OSC/Hydra routing) */}
+      {viewMode === 'output' ? (
+        <div className="flex-1 overflow-auto">
+          <OutputPanel isPlaying={isPlaying} runtimeCode={runtimeCode} loopLength={loopLength} />
+        </div>
+      ) : (
+        <div className="flex-1 overflow-auto p-3 studio-well">
+          <pre className="m-0 font-mono text-[11px] leading-relaxed text-zinc-200 whitespace-pre-wrap break-words">
+            {displayedCode}
+          </pre>
+        </div>
+      )}
 
       {/* Attribution Footer (AGPL-3.0 & Strudel FAQ compliance) */}
       <footer className="px-3 py-1.5 studio-chassis border-t border-white/10 flex items-center justify-between text-[10px] text-zinc-500">

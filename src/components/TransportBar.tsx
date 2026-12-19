@@ -10,9 +10,12 @@ import {
   Waves,
 } from 'lucide-react';
 import { strudelEngine } from '../engine/strudelEngine';
+import { UndoRedoButtons } from './UndoRedoButtons';
 import { PRESET_PROJECTS } from '../store/presets';
 import { useProjectStore } from '../store/useProjectStore';
 import { isValidProjectDocument } from '../types/project';
+import { ProjectsPopover } from './ProjectsPopover';
+import { MidiLearnButton } from './MidiLearnButton';
 import { SamplesPopover } from './SamplesPopover';
 
 interface TransportBarProps {
@@ -186,6 +189,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
         </select>
 
         <div className="flex items-center gap-1 shrink-0">
+          <UndoRedoButtons />
           <button
             id="export-json-btn"
             type="button"
@@ -328,7 +332,10 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           </span>
         </div>
 
+        <ProjectsPopover />
         <SamplesPopover />
+
+        <MidiLearnButton />
 
         <button
           id="mixer-toggle-btn"

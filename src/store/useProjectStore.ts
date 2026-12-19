@@ -13,10 +13,12 @@ import {
   type PatchNodeType,
   type ProjectDocument,
   type TimelineClip,
+  type TrackOutput,
   type Track,
   type TrackMixer,
 } from '../types/project';
 import { clonePreset } from './presets';
+import { instantiateChain, type ChainPreset } from './userPresets';
 
 let uidCounter = 1;
 function makeId(prefix: string): string {
@@ -30,7 +32,7 @@ interface ProjectStoreState {
   selectedClipId: string | null;
   showCodeInspector: boolean;
   showMixer: boolean;
-  bottomTab: 'patch' | 'clip';
+  bottomTab: 'patch' | 'clip' | 'live';
   /** Incremented ONLY on structural changes (edges, node add/remove, text/clip/grid edits) that require Strudel re-eval. */
   structureVersion: number;
 
@@ -49,13 +51,17 @@ interface ProjectStoreState {
   openClipEditor: (trackId: string, clipId: string) => void;
   toggleCodeInspector: () => void;
   toggleMixer: () => void;
-  setBottomTab: (tab: 'patch' | 'clip') => void;
+  setBottomTab: (tab: 'patch' | 'clip' | 'live') => void;
 
   // Track CRUD & Mixer (mixer changes do NOT bump structureVersion — zero-reeval via ref()!)
   addTrack: (kind?: 'synth' | 'drums' | 'code') => void;
   deleteTrack: (trackId: string) => void;
   renameTrack: (trackId: string, name: string) => void;
   updateTrackMixer: (trackId: string, patch: Partial<TrackMixer>) => void;
+  updateTrackOutput: (trackId: string, patch: Partial<TrackOutput>) => void;
+  updateProjectOptions: (
+    patch: Partial<Pick<ProjectDocument, 'multiChannelOrbits' | 'hydraCode' | 'exportVisuals'>>,
+  ) => void;
 
   // Clip CRUD
   addClip: (trackId: string, startBar: number, lengthBars?: number) => void;
@@ -65,7 +71,13 @@ interface ProjectStoreState {
   duplicateClip: (trackId: string, clipId: string) => void;
 
   // Per-track Node Graph CRUD
-  addNode: (trackId: string, type: PatchNodeType, position?: { x: number; y: number }) => void;
+  /** `preset` restores a saved module's label/params instead of the template defaults. */
+  addNode: (
+    trackId: string,
+    type: PatchNodeType,
+    position?: { x: number; y: number },
+    preset?: Pick<PatchNode, 'label' | 'params' | 'bypassed'>,
+  ) => void;
   deleteNode: (trackId: string, nodeId: string) => void;
   moveNode: (trackId: string, nodeId: string, position: { x: number; y: number }) => void;
   toggleNodeBypass: (trackId: string, nodeId: string) => void;
@@ -77,6 +89,9 @@ interface ProjectStoreState {
   ) => void;
   connectNodes: (trackId: string, source: string, target: string) => void;
   deleteEdge: (trackId: string, edgeId: string) => void;
+
+  // Preset browser
+  addTrackFromChain: (chain: ChainPreset) => void;
 }
 
 const initialProject = clonePreset('midnight-electro');
@@ -328,6 +343,23 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
       },
     })),
 
+  updateTrackOutput: (trackId, patch) =>
+    set((state) => ({
+      project: {
+        ...state.project,
+        tracks: state.project.tracks.map((t) =>
+          t.id === trackId ? { ...t, output: { target: 'audio', ...t.output, ...patch } } : t,
+        ),
+      },
+      structureVersion: state.structureVersion + 1,
+    })),
+
+  updateProjectOptions: (patch) =>
+    set((state) => ({
+      project: { ...state.project, ...patch },
+      structureVersion: state.structureVersion + 1,
+    })),
+
   updateTrackMixer: (trackId, patch) =>
     set((state) => {
       const nextProject: ProjectDocument = {
@@ -459,7 +491,7 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
       };
     }),
 
-  addNode: (trackId, type, position) =>
+  addNode: (trackId, type, position, preset) =>
     set((state) => {
       const tpl = NODE_TEMPLATES[type];
       const track = state.project.tracks.find((t) => t.id === trackId);
@@ -498,9 +530,10 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
             const newNode: PatchNode = {
               id: newNodeId,
               type,
-              label: tpl.label,
+              label: preset?.label ?? tpl.label,
               position: computedPos,
-              params: { ...tpl.defaultParams },
+              params: preset ? structuredClone(preset.params) : { ...tpl.defaultParams },
+              bypassed: preset?.bypassed,
             };
             nextNodes.push(newNode);
             nextEdges.push(
@@ -535,9 +568,10 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
       const newNode: PatchNode = {
         id: makeId('n'),
         type,
-        label: tpl.label,
+        label: preset?.label ?? tpl.label,
         position: computedPos,
-        params: { ...tpl.defaultParams },
+        params: preset ? structuredClone(preset.params) : { ...tpl.defaultParams },
+        bypassed: preset?.bypassed,
       };
 
       const nextProject: ProjectDocument = {
@@ -693,4 +727,40 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
       },
       structureVersion: state.structureVersion + 1,
     })),
+
+  addTrackFromChain: (chain) =>
+    set((state) => {
+      const { nodes, edges } = instantiateChain(chain, makeId);
+      const maxOrbit = state.project.tracks.reduce((acc, t) => Math.max(acc, t.orbit), 0);
+      const newTrack: Track = {
+        id: makeId('trk'),
+        name: chain.name,
+        color: chain.color ?? TRACK_COLORS[state.project.tracks.length % TRACK_COLORS.length],
+        orbit: maxOrbit + 1,
+        mixer: chain.mixer
+          ? { ...chain.mixer, muted: false, solo: false }
+          : { gain: 0.75, pan: 0.5, muted: false, solo: false },
+        nodes,
+        edges,
+        clips: [
+          {
+            id: makeId('clip'),
+            name: 'Clip 1',
+            startBar: state.project.loopStart,
+            lengthBars: Math.min(4, state.project.loopEnd - state.project.loopStart),
+            mode: 'track',
+            patternOverride: '',
+            rawCode: '',
+          },
+        ],
+      };
+      const nextProject: ProjectDocument = { ...state.project, tracks: [...state.project.tracks, newTrack] };
+      liveParams.syncFromProject(nextProject);
+      return {
+        project: nextProject,
+        selectedTrackId: newTrack.id,
+        selectedClipId: newTrack.clips[0].id,
+        structureVersion: state.structureVersion + 1,
+      };
+    }),
 }));

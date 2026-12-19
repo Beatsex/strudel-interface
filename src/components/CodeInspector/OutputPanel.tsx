@@ -1,0 +1,174 @@
+import React, { useState } from 'react';
+import { FileAudio, Loader2 } from 'lucide-react';
+import { liveParams } from '../../engine/liveParams';
+import { strudelEngine } from '../../engine/strudelEngine';
+import { useProjectStore } from '../../store/useProjectStore';
+import type { TrackOutputTarget } from '../../types/project';
+import { PatternVisualizer } from './PatternVisualizer';
+
+interface OutputPanelProps {
+  isPlaying: boolean;
+  runtimeCode: string;
+  loopLength: number;
+}
+
+const inputClass =
+  'studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70';
+
+const Toggle: React.FC<{ label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }> = ({
+  label,
+  hint,
+  checked,
+  onChange,
+}) => (
+  <label className="flex items-start gap-2 text-[11px] text-zinc-200 cursor-pointer">
+    <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5" />
+    <span className="flex flex-col">
+      <span>{label}</span>
+      <span className="text-[10px] text-zinc-500 leading-snug">{hint}</span>
+    </span>
+  </label>
+);
+
+/** Visual feedback, WAV render, and where each track's events go (audio, WebMIDI, OSC, Hydra). */
+export const OutputPanel: React.FC<OutputPanelProps> = ({ isPlaying, runtimeCode, loopLength }) => {
+  const project = useProjectStore((s) => s.project);
+  const updateProjectOptions = useProjectStore((s) => s.updateProjectOptions);
+  const updateTrackOutput = useProjectStore((s) => s.updateTrackOutput);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  const handleExportWav = async () => {
+    setExporting(true);
+    setExportError(null);
+    try {
+      liveParams.syncFromProject(project);
+      const slug = project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'patchcycle';
+      await strudelEngine.exportWav(runtimeCode, project.bpm, project.beatsPerCycle, loopLength, slug);
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleMultiChannel = (enabled: boolean) => {
+    strudelEngine.setMultiChannelOrbits(enabled);
+    updateProjectOptions({ multiChannelOrbits: enabled });
+  };
+
+  const hasMidi = project.tracks.some((t) => t.output?.target === 'midi');
+  const hasOsc = project.tracks.some((t) => t.output?.target === 'osc');
+
+  return (
+    <div className="flex flex-col gap-3 p-3 text-xs">
+      <section className="flex flex-col gap-1.5">
+        <h3 className="text-[11px] font-semibold text-zinc-200">Visuals</h3>
+        <PatternVisualizer
+          isPlaying={isPlaying}
+          trackIds={project.tracks.map((t) => t.id)}
+          hasHydra={Boolean(project.hydraCode?.trim())}
+        />
+        <Toggle
+          label="Add visuals to the strudel.cc export"
+          hint="Puts ._punchcard() under every track in the exported code."
+          checked={Boolean(project.exportVisuals)}
+          onChange={(v) => updateProjectOptions({ exportVisuals: v })}
+        />
+      </section>
+
+      <section className="flex flex-col gap-1.5">
+        <h3 className="text-[11px] font-semibold text-zinc-200">Render</h3>
+        <button
+          type="button"
+          onClick={() => void handleExportWav()}
+          disabled={exporting}
+          className="studio-btn self-start flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-medium text-zinc-100 cursor-pointer disabled:opacity-50"
+        >
+          {exporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileAudio className="w-3.5 h-3.5" />}
+          <span>{exporting ? 'Rendering…' : `Export WAV (${loopLength} bars)`}</span>
+        </button>
+        <span className="text-[10px] text-zinc-500 leading-snug">
+          Renders the loop range offline. Playback stops while it renders. MIDI and OSC tracks are not in the file.
+        </span>
+        {exportError && <span className="text-[10px] text-rose-300">{exportError}</span>}
+      </section>
+
+      <section className="flex flex-col gap-1.5">
+        <h3 className="text-[11px] font-semibold text-zinc-200">Track outputs</h3>
+        {project.tracks.map((track) => {
+          const out = track.output ?? { target: 'audio' as TrackOutputTarget };
+          return (
+            <div key={track.id} className="flex flex-wrap items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: track.color }} />
+              <span className="w-20 truncate text-[11px] text-zinc-200">{track.name}</span>
+              <select
+                aria-label={`${track.name} output`}
+                value={out.target}
+                onChange={(e) => updateTrackOutput(track.id, { target: e.target.value as TrackOutputTarget })}
+                className={inputClass}
+              >
+                <option value="audio" className="bg-[#161920]">Audio</option>
+                <option value="midi" className="bg-[#161920]">MIDI</option>
+                <option value="osc" className="bg-[#161920]">OSC</option>
+              </select>
+              {out.target === 'midi' && (
+                <>
+                  <input
+                    aria-label={`${track.name} MIDI port`}
+                    type="text"
+                    value={out.midiPort ?? ''}
+                    onChange={(e) => updateTrackOutput(track.id, { midiPort: e.target.value })}
+                    placeholder="first port"
+                    className={`${inputClass} w-24`}
+                  />
+                  <input
+                    aria-label={`${track.name} MIDI channel`}
+                    type="number"
+                    min={1}
+                    max={16}
+                    value={out.midiChannel ?? 1}
+                    onChange={(e) => updateTrackOutput(track.id, { midiChannel: Number(e.target.value) || 1 })}
+                    className={`${inputClass} w-12`}
+                  />
+                </>
+              )}
+            </div>
+          );
+        })}
+        {hasMidi && (
+          <span className="text-[10px] text-zinc-500 leading-snug">
+            WebMIDI works in Chrome and Edge, not in Safari or on iOS. The browser asks for MIDI access on Play.
+          </span>
+        )}
+        {hasOsc && (
+          <span className="text-[10px] text-zinc-500 leading-snug">
+            OSC needs SuperCollider with SuperDirt and Strudel&apos;s local OSC bridge (`pnpm run osc` in the Strudel repo).
+          </span>
+        )}
+        <Toggle
+          label="Multi-channel orbits"
+          hint="Orbit N plays on output channels 2N-1 and 2N, for routing tracks into a DAW via an audio interface."
+          checked={Boolean(project.multiChannelOrbits)}
+          onChange={handleMultiChannel}
+        />
+      </section>
+
+      <section className="flex flex-col gap-1.5">
+        <h3 className="text-[11px] font-semibold text-zinc-200">Hydra visuals</h3>
+        <textarea
+          rows={4}
+          value={project.hydraCode ?? ''}
+          onChange={(e) => updateProjectOptions({ hydraCode: e.target.value })}
+          spellCheck={false}
+          placeholder={'osc(10, 0.1, () => a.fft[0] * 4).kaleid(4).out()'}
+          className="w-full studio-well border border-white/12 rounded p-1.5 font-mono text-[10px] leading-relaxed text-amber-200 focus:outline-none focus:border-amber-400/70 resize-y"
+        />
+        <span className="text-[10px] text-zinc-500 leading-snug">
+          Runs with <code>await initHydra({'{ detectAudio: true }'})</code>, so <code>a.fft</code> follows the audio. Use{' '}
+          <code>H(&quot;1 2 4&quot;)</code> to drive Hydra from a pattern. Hydra loads from unpkg.com.
+        </span>
+      </section>
+    </div>
+  );
+};

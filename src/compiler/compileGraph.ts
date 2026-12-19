@@ -1,5 +1,5 @@
 import { nodeParamKey } from '../engine/liveParams';
-import type { PatchEdge, PatchNode, Track } from '../types/project';
+import { LFO_SHAPES, type ParamMod, type PatchEdge, type PatchNode, type Track } from '../types/project';
 
 export type CompileMode = 'clean' | 'runtime';
 
@@ -7,6 +7,84 @@ export interface GraphCompileResult {
   expression: string;
   warnings: string[];
   hasCycle: boolean;
+  /** Superdough controls (e.g. `lpf`, `room`, `gain`) already set by the patch on the way to Track Out. */
+  controls: string[];
+}
+
+/**
+ * Per-event superdough controls. Each one is applied once per event in a fixed signal-chain order,
+ * so setting it twice in a chain overwrites the earlier value instead of adding a second stage.
+ */
+const SUPERDOUGH_CONTROLS = new Set([
+  'lpf', 'lpq', 'lpenv', 'hpf', 'hpq', 'hpenv', 'bpf', 'bpq', 'bpenv', 'cutoff', 'resonance',
+  'hcutoff', 'hresonance', 'bandf', 'bandq', 'vowel', 'ftype',
+  'attack', 'decay', 'sustain', 'release',
+  'delay', 'delaytime', 'delayfeedback', 'room', 'roomsize', 'size',
+  'distort', 'dist', 'crush', 'coarse', 'shape', 'phaser', 'tremolo', 'compressor',
+  'gain', 'velocity', 'postgain', 'pan',
+  'begin', 'end', 'speed', 'cut', 'tremolodepth', 'duckorbit', 'unison', 'spread',
+]);
+
+/** Find superdough controls set by literal `.name(` calls in user-written Strudel code. */
+export function controlsInCode(code: string): string[] {
+  const found = new Set<string>();
+  for (const match of code.matchAll(/\.([A-Za-z_$][\w$]*)\s*\(/g)) {
+    if (SUPERDOUGH_CONTROLS.has(match[1])) found.add(match[1]);
+  }
+  return [...found];
+}
+
+/** Controls a module sets itself, mirroring what `applyNodeTransform` emits. */
+function nodeControls(node: PatchNode): string[] {
+  if (node.bypassed) return [];
+  const p = node.params;
+  switch (node.type) {
+    case 'filter': {
+      const ft = p.filterType ?? 'lpf';
+      const qFn = ft === 'hpf' ? 'hpq' : ft === 'bpf' ? 'bpq' : 'lpq';
+      const out = [ft, qFn];
+      if (Math.abs(p.envDepth ?? 0) > 0.05 && ft === 'lpf') out.push('lpenv');
+      return out;
+    }
+    case 'envelope':
+      return ['attack', 'decay', 'sustain', 'release'];
+    case 'delay':
+      return (p.amount ?? 0.35) > 0.001 ? ['delay', 'delaytime', 'delayfeedback'] : [];
+    case 'reverb':
+      return (p.amount ?? 0.3) > 0.001 ? ['room', 'roomsize'] : [];
+    case 'drive': {
+      const out: string[] = [];
+      if ((p.distort ?? 0) > 0.01) out.push('distort');
+      if ((p.crush ?? 0) >= 1) out.push('crush');
+      if ((p.phaser ?? 0) > 0.05) out.push('phaser');
+      return out;
+    }
+    case 'sampler': {
+      const out: string[] = [];
+      if ((p.begin ?? 0) > 0.001) out.push('begin');
+      if ((p.end ?? 1) < 0.999) out.push('end');
+      if (Math.abs((p.speed ?? 1) - 1) > 0.001) out.push('speed');
+      if ((p.cutGroup ?? 0) > 0) out.push('cut');
+      return out;
+    }
+    case 'color': {
+      const out: string[] = [];
+      if (p.vowel?.trim()) out.push('vowel');
+      if ((p.shape ?? 0) > 0.01) out.push('shape');
+      if ((p.coarse ?? 0) > 0.99) out.push('coarse');
+      if ((p.tremolo ?? 0) > 0.01) out.push('tremolo');
+      if (p.compressor) out.push('compressor');
+      return out;
+    }
+    case 'duck':
+      return ['duckorbit'];
+    case 'rawChain':
+      return controlsInCode(p.chain ?? '');
+    case 'rawCode':
+      return controlsInCode(p.code ?? '');
+    default:
+      return [];
+  }
 }
 
 export function escapeStr(value: string): string {
@@ -23,18 +101,46 @@ function fmtNum(val: number): string {
   return String(rounded);
 }
 
+/** Strudel expression for an LFO: a continuous signal sampled at each event onset. */
+export function modExpr(mod: ParamMod): string {
+  const shape = (LFO_SHAPES as readonly string[]).includes(mod.shape) ? mod.shape : 'sine';
+  const rate = Math.max(0.0625, Number.isFinite(mod.rate) ? mod.rate : 1);
+  const rateCall = Math.abs(rate - 1) < 0.001 ? '' : `.slow(${fmtNum(rate)})`;
+  return `${shape}${rateCall}.range(${fmtNum(mod.min)}, ${fmtNum(mod.max)})`;
+}
+
 function paramExpr(
-  nodeId: string,
+  node: PatchNode,
   paramName: string,
   value: number,
   mode: CompileMode,
 ): string {
+  const mod = node.params.mods?.[paramName];
+  if (mod) return modExpr(mod);
   const clean = fmtNum(value);
   if (mode === 'runtime') {
-    return `uiParam("${escapeStr(nodeParamKey(nodeId, paramName))}", ${clean})`;
+    return `uiParam("${escapeStr(nodeParamKey(node.id, paramName))}", ${clean})`;
   }
   return clean;
 }
+
+/** A numeric param is "active" (emitted) when above its threshold or modulated by an LFO. */
+function isActive(node: PatchNode, paramName: string, value: number, threshold: number): boolean {
+  return Boolean(node.params.mods?.[paramName]) || value > threshold;
+}
+
+/** Wrap a mini-notation string as a Strudel pattern string literal. */
+function mini(value: string): string {
+  return `"${escapeStr(value)}"`;
+}
+
+const VARIATION_ACTIONS: Record<string, string> = {
+  rev: 'rev',
+  fast2: 'fast(2)',
+  octave: 'add(note(12))',
+  ply2: 'ply(2)',
+  jux: 'jux(rev)',
+};
 
 function applyNodeTransform(
   node: PatchNode,
@@ -74,11 +180,21 @@ function applyNodeTransform(
       const fmh = p.fmh ?? 2;
       const base = upstreamExprs.length > 0 ? upstream : 'note("c3")';
       let out = `${base}.s('${escapeStr(wave)}')`;
-      if (detune > 0.001) {
-        out += `.detune(${paramExpr(node.id, 'detune', detune, mode)})`;
+      if (isActive(node, 'detune', detune, 0.001)) {
+        out += `.detune(${paramExpr(node, 'detune', detune, mode)})`;
       }
-      if (fm > 0.001) {
-        out += `.fm(${paramExpr(node.id, 'fm', fm, mode)}).fmh(${paramExpr(node.id, 'fmh', fmh, mode)})`;
+      if (fm > 0.001 || node.params.mods?.fm) {
+        out += `.fm(${paramExpr(node, 'fm', fm, mode)}).fmh(${paramExpr(node, 'fmh', fmh, mode)})`;
+      }
+      if (wave === 'supersaw') {
+        out += `.unison(${Math.max(1, Math.round(p.unison ?? 5))}).spread(${paramExpr(node, 'spread', p.spread ?? 0.6, mode)})`;
+      }
+      const partials = (p.partials ?? '')
+        .split(/[\s,]+/)
+        .map(Number)
+        .filter((n) => Number.isFinite(n));
+      if (partials.length > 0 && wave !== 'supersaw' && !wave.startsWith('gm_') && !wave.startsWith('wt_')) {
+        out += `.partials([${partials.map(fmtNum).join(', ')}])`;
       }
       return out;
     }
@@ -97,10 +213,10 @@ function applyNodeTransform(
     case 'speed': {
       const fn = p.speedMode === 'slow' ? 'slow' : 'fast';
       const factor = Math.max(0.125, p.factor ?? 1);
-      if (Math.abs(factor - 1) < 0.001 && mode === 'clean') {
+      if (Math.abs(factor - 1) < 0.001 && mode === 'clean' && !node.params.mods?.factor) {
         return upstream;
       }
-      return `${upstream}.${fn}(${paramExpr(node.id, 'factor', factor, mode)})`;
+      return `${upstream}.${fn}(${paramExpr(node, 'factor', factor, mode)})`;
     }
 
     case 'euclid': {
@@ -118,8 +234,12 @@ function applyNodeTransform(
       const scaleMode = p.scaleMode?.trim() || 'minor';
       const transpose = Math.round(p.transpose ?? 0);
       let out = `${upstream}.scale('${escapeStr(root)}:${escapeStr(scaleMode)}')`;
-      if (transpose !== 0) {
-        out += `.transpose(${paramExpr(node.id, 'transpose', transpose, mode)})`;
+      const steps = Math.round(p.scaleSteps ?? 0);
+      if (steps !== 0) {
+        out += `.scaleTranspose(${steps})`;
+      }
+      if (transpose !== 0 || node.params.mods?.transpose) {
+        out += `.transpose(${paramExpr(node, 'transpose', transpose, mode)})`;
       }
       return out;
     }
@@ -130,8 +250,8 @@ function applyNodeTransform(
       if (p.palindrome) out += '.palindrome()';
       if (p.juxRev) out += '.jux(rev)';
       const degrade = p.degrade ?? 0;
-      if (degrade > 0.001) {
-        out += `.degradeBy(${paramExpr(node.id, 'degrade', degrade, mode)})`;
+      if (isActive(node, 'degrade', degrade, 0.001)) {
+        out += `.degradeBy(${paramExpr(node, 'degrade', degrade, mode)})`;
       }
       return out;
     }
@@ -149,12 +269,12 @@ function applyNodeTransform(
       const res = Math.max(0, p.resonance ?? 1);
       const envDepth = p.envDepth ?? 0;
       const qFn = ft === 'hpf' ? 'hpq' : ft === 'bpf' ? 'bpq' : 'lpq';
-      let out = `${upstream}.${ft}(${paramExpr(node.id, 'cutoff', cutoff, mode)})`;
+      let out = `${upstream}.${ft}(${paramExpr(node, 'cutoff', cutoff, mode)})`;
       if (res > 0.05 || mode === 'runtime') {
-        out += `.${qFn}(${paramExpr(node.id, 'resonance', res, mode)})`;
+        out += `.${qFn}(${paramExpr(node, 'resonance', res, mode)})`;
       }
-      if (Math.abs(envDepth) > 0.05 && ft === 'lpf') {
-        out += `.lpenv(${paramExpr(node.id, 'envDepth', envDepth, mode)})`;
+      if ((Math.abs(envDepth) > 0.05 || node.params.mods?.envDepth) && ft === 'lpf') {
+        out += `.lpenv(${paramExpr(node, 'envDepth', envDepth, mode)})`;
       }
       return out;
     }
@@ -164,22 +284,22 @@ function applyNodeTransform(
       const decay = Math.max(0.01, p.decay ?? 0.2);
       const sustain = Math.max(0, Math.min(1, p.sustain ?? 0.5));
       const release = Math.max(0.01, p.release ?? 0.2);
-      return `${upstream}.attack(${paramExpr(node.id, 'attack', attack, mode)}).decay(${paramExpr(node.id, 'decay', decay, mode)}).sustain(${paramExpr(node.id, 'sustain', sustain, mode)}).release(${paramExpr(node.id, 'release', release, mode)})`;
+      return `${upstream}.attack(${paramExpr(node, 'attack', attack, mode)}).decay(${paramExpr(node, 'decay', decay, mode)}).sustain(${paramExpr(node, 'sustain', sustain, mode)}).release(${paramExpr(node, 'release', release, mode)})`;
     }
 
     case 'delay': {
       const amount = Math.max(0, p.amount ?? 0.35);
       const time = Math.max(0.02, p.time ?? 0.25);
       const feedback = Math.max(0, Math.min(0.92, p.feedback ?? 0.45));
-      if (amount <= 0.001 && mode === 'clean') return upstream;
-      return `${upstream}.delay(${paramExpr(node.id, 'amount', amount, mode)}).delaytime(${paramExpr(node.id, 'time', time, mode)}).delayfeedback(${paramExpr(node.id, 'feedback', feedback, mode)})`;
+      if (!isActive(node, 'amount', amount, 0.001) && mode === 'clean') return upstream;
+      return `${upstream}.delay(${paramExpr(node, 'amount', amount, mode)}).delaytime(${paramExpr(node, 'time', time, mode)}).delayfeedback(${paramExpr(node, 'feedback', feedback, mode)})`;
     }
 
     case 'reverb': {
       const amount = Math.max(0, p.amount ?? 0.3);
       const size = Math.max(0.1, p.size ?? 2.5);
-      if (amount <= 0.001 && mode === 'clean') return upstream;
-      return `${upstream}.room(${paramExpr(node.id, 'amount', amount, mode)}).roomsize(${paramExpr(node.id, 'size', size, mode)})`;
+      if (!isActive(node, 'amount', amount, 0.001) && mode === 'clean') return upstream;
+      return `${upstream}.room(${paramExpr(node, 'amount', amount, mode)}).roomsize(${paramExpr(node, 'size', size, mode)})`;
     }
 
     case 'drive': {
@@ -187,16 +307,115 @@ function applyNodeTransform(
       const distort = p.distort ?? 0;
       const crush = p.crush ?? 0;
       const phaser = p.phaser ?? 0;
-      if (distort > 0.01) {
-        out += `.distort(${paramExpr(node.id, 'distort', distort, mode)})`;
+      if (isActive(node, 'distort', distort, 0.01)) {
+        out += `.distort(${paramExpr(node, 'distort', distort, mode)})`;
       }
-      if (crush >= 1) {
-        out += `.crush(${paramExpr(node.id, 'crush', crush, mode)})`;
+      if (isActive(node, 'crush', crush, 0.99)) {
+        out += `.crush(${paramExpr(node, 'crush', crush, mode)})`;
       }
-      if (phaser > 0.05) {
-        out += `.phaser(${paramExpr(node.id, 'phaser', phaser, mode)})`;
+      if (isActive(node, 'phaser', phaser, 0.05)) {
+        out += `.phaser(${paramExpr(node, 'phaser', phaser, mode)})`;
       }
       return out;
+    }
+
+    case 'chordPattern': {
+      const prog = (patternOverride !== undefined ? patternOverride : p.progression)?.trim() || '<Cm9 Fm9>';
+      const synth = p.synth?.trim();
+      let out: string;
+      if (p.chordOutput === 'root') {
+        out = `chord(${mini(prog)}).rootNotes(${Math.round(p.rootOctave ?? 2)})`;
+      } else {
+        const anchor = p.anchor?.trim();
+        const vm = p.voicingMode ?? 'below';
+        out = `chord(${mini(prog)})${anchor ? `.anchor('${escapeStr(anchor)}')` : ''}.mode('${escapeStr(vm)}').voicing()`;
+      }
+      return synth && synth !== 'none' ? `${out}.s('${escapeStr(synth)}')` : out;
+    }
+
+    case 'variation': {
+      let out = upstream;
+      const shift = p.offShift ?? 0;
+      if (shift > 0.001) {
+        const interval = Math.round(p.offInterval ?? 12);
+        const fn = interval === 0 ? 'x => x' : `x => x.add(note(${interval}))`;
+        out += `.off(${fmtNum(shift)}, ${fn})`;
+      }
+      const ply = Math.round(p.ply ?? 1);
+      if (ply > 1) out += `.ply(${ply})`;
+      const iter = Math.round(p.iter ?? 1);
+      if (iter > 1) out += `.iter(${iter})`;
+      const swing = p.swing ?? 0;
+      if (isActive(node, 'swing', swing, 0.001)) {
+        out += `.swingBy(${paramExpr(node, 'swing', swing, mode)}, 4)`;
+      }
+      const action = VARIATION_ACTIONS[p.action ?? 'rev'] ?? 'rev';
+      const fn = action === 'rev' ? 'rev' : `x => x.${action}`;
+      switch (p.condition ?? 'none') {
+        case 'every':
+          out += `.lastOf(${Math.max(2, Math.round(p.conditionN ?? 4))}, ${fn})`;
+          break;
+        case 'sometimes':
+          out += `.sometimes(${fn})`;
+          break;
+        case 'often':
+          out += `.often(${fn})`;
+          break;
+        case 'rarely':
+          out += `.rarely(${fn})`;
+          break;
+      }
+      return out;
+    }
+
+    case 'structMask': {
+      let out = upstream;
+      if (p.structPattern?.trim()) out += `.struct(${mini(p.structPattern.trim())})`;
+      if (p.maskPattern?.trim()) out += `.mask(${mini(p.maskPattern.trim())})`;
+      return out;
+    }
+
+    case 'sampler': {
+      let out = upstream;
+      const sliceCount = Math.round(p.sliceCount ?? 0);
+      if (sliceCount > 1) {
+        out += `.slice(${sliceCount}, ${mini(p.slicePattern?.trim() || '0')})`;
+      }
+      const chop = Math.round(p.chop ?? 1);
+      if (chop > 1) out += `.chop(${chop})`;
+      const begin = p.begin ?? 0;
+      const end = p.end ?? 1;
+      if (isActive(node, 'begin', begin, 0.001)) out += `.begin(${paramExpr(node, 'begin', begin, mode)})`;
+      if (end < 0.999 || node.params.mods?.end) out += `.end(${paramExpr(node, 'end', end, mode)})`;
+      const speed = p.speed ?? 1;
+      if (Math.abs(speed - 1) > 0.001 || node.params.mods?.speed || mode === 'runtime') {
+        out += `.speed(${paramExpr(node, 'speed', speed, mode)})`;
+      }
+      const cut = Math.round(p.cutGroup ?? 0);
+      if (cut > 0) out += `.cut(${cut})`;
+      if (p.loop) out += '.loop(1)';
+      return out;
+    }
+
+    case 'color': {
+      let out = upstream;
+      const vowel = p.vowel?.trim();
+      if (vowel) out += `.vowel(${mini(vowel)})`;
+      const shape = p.shape ?? 0;
+      if (isActive(node, 'shape', shape, 0.01)) out += `.shape(${paramExpr(node, 'shape', shape, mode)})`;
+      const coarse = p.coarse ?? 0;
+      if (isActive(node, 'coarse', coarse, 0.99)) out += `.coarse(${paramExpr(node, 'coarse', coarse, mode)})`;
+      const trem = p.tremolo ?? 0;
+      if (isActive(node, 'tremolo', trem, 0.01)) {
+        out += `.tremolo(${paramExpr(node, 'tremolo', trem, mode)}).tremolodepth(${paramExpr(node, 'tremoloDepth', p.tremoloDepth ?? 0.5, mode)})`;
+      }
+      if (p.compressor) out += `.compressor("-20:20:10:.002:.02")`;
+      return out;
+    }
+
+    case 'duck': {
+      const target = Math.max(1, Math.round(p.duckTarget ?? 2));
+      return `${upstream}.duckorbit(${target}).duckdepth(${paramExpr(node, 'duckDepth', p.duckDepth ?? 0.8, mode)}).duckattack(${paramExpr(node, 'duckAttack', p.duckAttack ?? 0.15, mode)})`;
     }
 
     case 'trackOut': {
@@ -237,7 +456,7 @@ export function compileTrackGraph(
   const outNode = track.nodes.find((n) => n.type === 'trackOut');
   if (!outNode) {
     warnings.push(`Track "${track.name}" has no Track Out node.`);
-    return { expression: 'silence', warnings, hasCycle: false };
+    return { expression: 'silence', warnings, hasCycle: false, controls: [] };
   }
 
   // Inherit primary source voice/bank when a Grid Clip replaces the source layer
@@ -265,7 +484,12 @@ export function compileTrackGraph(
     const node = nodeMap.get(nodeId);
     if (!node) return false;
     let res = false;
-    if (node.type === 'notePattern' || node.type === 'drumPattern' || node.type === 'rawCode') {
+    if (
+      node.type === 'notePattern' ||
+      node.type === 'drumPattern' ||
+      node.type === 'chordPattern' ||
+      node.type === 'rawCode'
+    ) {
       res = true;
     } else if (node.type === 'stack') {
       const nextSeen = new Set(seen);
@@ -279,6 +503,8 @@ export function compileTrackGraph(
 
   const visiting = new Set<string>();
   const memo = new Map<string, string>();
+  // Controls set at or upstream of each node, used to flag modules that silently overwrite each other
+  const controlsMemo = new Map<string, Set<string>>();
   let hasCycle = false;
   let overrideApplied = false;
 
@@ -295,6 +521,7 @@ export function compileTrackGraph(
 
     if (sourceReplacement && isPureSourceSubtree(nodeId)) {
       const replaced = buildSourceReplacementExpr();
+      controlsMemo.set(nodeId, new Set());
       memo.set(nodeId, replaced);
       return replaced;
     }
@@ -314,13 +541,29 @@ export function compileTrackGraph(
     if (
       patternOverride !== undefined &&
       !overrideApplied &&
-      (node.type === 'notePattern' || node.type === 'drumPattern')
+      (node.type === 'notePattern' || node.type === 'drumPattern' || node.type === 'chordPattern')
     ) {
       overrideForNode = patternOverride;
       overrideApplied = true;
     }
 
     const expr = applyNodeTransform(node, upstreamExprs, mode, overrideForNode);
+
+    const upstreamControls = new Set<string>();
+    for (const edge of sortedEdges) {
+      for (const c of controlsMemo.get(edge.source) ?? []) upstreamControls.add(c);
+    }
+    const own = nodeControls(node);
+    const overwritten = own.filter((c) => upstreamControls.has(c));
+    if (overwritten.length > 0) {
+      warnings.push(
+        `"${node.label}" on "${track.name}" overwrites ${overwritten.map((c) => `.${c}()`).join(', ')} from an earlier module. ` +
+          'Strudel applies each effect once per event in a fixed order, so chaining the same effect twice does not stack.',
+      );
+    }
+    for (const c of own) upstreamControls.add(c);
+    controlsMemo.set(nodeId, upstreamControls);
+
     visiting.delete(nodeId);
     memo.set(nodeId, expr);
     return expr;
@@ -329,12 +572,12 @@ export function compileTrackGraph(
   const expression = visit(outNode.id);
 
   if (hasCycle) {
-    return { expression: 'silence', warnings, hasCycle: true };
+    return { expression: 'silence', warnings, hasCycle: true, controls: [] };
   }
 
   if (expression === 'silence' && track.nodes.length > 1 && !sourceReplacement) {
     warnings.push(`Track "${track.name}" has nothing wired into Track Out.`);
   }
 
-  return { expression, warnings, hasCycle: false };
+  return { expression, warnings, hasCycle: false, controls: [...(controlsMemo.get(outNode.id) ?? [])] };
 }

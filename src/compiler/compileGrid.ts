@@ -1,7 +1,36 @@
 import type { ClipGrid, DrumLane, MelodicNote } from '../types/project';
 
+/** Mini-notation token for a lane sound; `hh|oh` becomes a random choice `[hh|oh]`. */
+function laneToken(sound: string): string {
+  const alts = sound
+    .split('|')
+    .map((a) => a.trim())
+    .filter(Boolean);
+  if (alts.length === 0) return '';
+  return alts.length > 1 ? `[${alts.join('|')}]` : alts[0];
+}
+
+/** Collapse runs of identical hits into replication (`hh!3`), leaving rests and chance hits alone. */
+function compressRuns(cells: string[]): string[] {
+  const out: string[] = [];
+  let i = 0;
+  while (i < cells.length) {
+    let j = i + 1;
+    while (j < cells.length && cells[j] === cells[i]) j++;
+    const run = j - i;
+    const canReplicate = cells[i] !== '~' && !cells[i].includes('?');
+    if (run > 1 && canReplicate) {
+      out.push(`${cells[i]}!${run}`);
+    } else {
+      for (let k = 0; k < run; k++) out.push(cells[i]);
+    }
+    i = j;
+  }
+  return out;
+}
+
 function compileDrumLaneBar(lane: DrumLane, barIndex: number, stepsPerBar: number): string | null {
-  const token = lane.sound.trim();
+  const token = laneToken(lane.sound);
   if (!token) return null;
 
   const startStep = barIndex * stepsPerBar;
@@ -10,15 +39,23 @@ function compileDrumLaneBar(lane: DrumLane, barIndex: number, stepsPerBar: numbe
   const cells: string[] = [];
 
   for (let i = 0; i < stepsPerBar; i++) {
-    if (activeSet.has(startStep + i)) {
+    const abs = startStep + i;
+    if (activeSet.has(abs)) {
       hasHit = true;
-      cells.push(token);
+      const chance = lane.chance?.[abs];
+      // `?p` drops the event with probability p, so a play chance c becomes `?(1-c)`
+      if (chance !== undefined && chance < 0.999) {
+        const drop = Math.round((1 - Math.max(0, chance)) * 100) / 100;
+        cells.push(`${token}?${drop}`);
+      } else {
+        cells.push(token);
+      }
     } else {
       cells.push('~');
     }
   }
 
-  return hasHit ? cells.join(' ') : null;
+  return hasHit ? compressRuns(cells).join(' ') : null;
 }
 
 function compileDrumBar(lanes: DrumLane[], barIndex: number, stepsPerBar: number): string {
@@ -53,11 +90,22 @@ function compileMelodicBar(notes: MelodicNote[], barIndex: number, stepsPerBar: 
 
   if (barNotes.length === 0) return '';
 
+  // Notes sharing onset and length form one chord token (`[c3,e3,g3]@4`) instead of one layer each
+  const chordMap = new Map<string, { pitch: string; step: number; length: number }>();
+  for (const note of barNotes) {
+    const key = `${note.step}:${note.length}`;
+    const chord = chordMap.get(key);
+    if (chord) chord.pitch = `${chord.pitch},${note.pitch}`;
+    else chordMap.set(key, { ...note });
+  }
+  const chords = [...chordMap.values()];
+  for (const c of chords) if (c.pitch.includes(',')) c.pitch = `[${c.pitch}]`;
+
   // Greedy packing into non-overlapping voice layers so simultaneous notes of mixed lengths sustain accurately
   const layers: Array<Array<{ pitch: string; step: number; length: number }>> = [];
   const layerEndStep: number[] = [];
 
-  for (const note of barNotes) {
+  for (const note of chords) {
     let placed = false;
     for (let i = 0; i < layers.length; i++) {
       if (layerEndStep[i] <= note.step) {

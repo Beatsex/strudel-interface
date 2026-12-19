@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useProjectStore } from '../../store/useProjectStore';
+import { compileGridToMini } from '../../compiler/compileGrid';
 import type { ClipGrid, MelodicNote, TimelineClip, Track } from '../../types/project';
 
 interface PianoRollProps {
@@ -16,6 +17,7 @@ const STEPS = 16;
 const VISIBLE_OCTAVES = 3;
 const MIN_BASE_OCTAVE = 1;
 const MAX_BASE_OCTAVE = 4; // C4..B6
+const ROW_HEIGHT = 24; // matches h-6 on pitch rows
 
 const NOTE_NAMES = ['c', 'c#', 'd', 'eb', 'e', 'f', 'f#', 'g', 'ab', 'a', 'bb', 'b'] as const;
 const BLACK_KEY_INDEXES = new Set([1, 3, 6, 8, 10]);
@@ -45,14 +47,19 @@ const ROOT_LABELS = [
   { label: 'B', pc: 11 },
 ];
 
-interface ResizeDrag {
+interface NoteDrag {
+  mode: 'resize' | 'move';
   noteId: string;
   startX: number;
+  startY: number;
+  origStep: number;
   origLen: number;
-  lastLen: number;
-  maxLen: number;
+  origRow: number;
   stepWidth: number;
+  moved: boolean;
 }
+
+const newNoteId = () => `nt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 
 export const PianoRoll: React.FC<PianoRollProps> = ({
   track,
@@ -76,7 +83,8 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   const [scaleMode, setScaleMode] = useState<string>(scaleNode?.params.scaleMode ?? 'minor');
 
   const gridAreaRef = useRef<HTMLDivElement | null>(null);
-  const resizeRef = useRef<ResizeDrag | null>(null);
+  const dragRef = useRef<NoteDrag | null>(null);
+  const rowsRef = useRef<HTMLDivElement | null>(null);
 
   const auditionPitch = (pitch: string) => {
     void strudelEngine.audition({
@@ -129,7 +137,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
       }
       added = true;
       const nextNote: MelodicNote = {
-        id: `nt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        id: newNoteId(),
         pitch,
         step: absStep,
         length: 1,
@@ -146,38 +154,72 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     }));
   };
 
-  const beginResize = (e: React.PointerEvent, note: MelodicNote) => {
+  const startDrag = (
+    e: React.PointerEvent,
+    mode: NoteDrag['mode'],
+    note: Pick<MelodicNote, 'id' | 'pitch' | 'step' | 'length'>,
+  ) => {
     e.stopPropagation();
+    // Capture on the rows container: a moved note remounts in another row and would drop a capture on itself
+    rowsRef.current?.setPointerCapture(e.pointerId);
     const width = gridAreaRef.current?.getBoundingClientRect().width ?? 640;
-    const localStep = note.step - barOffset;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    resizeRef.current = {
+    dragRef.current = {
+      mode,
       noteId: note.id,
       startX: e.clientX,
+      startY: e.clientY,
+      origStep: note.step,
       origLen: note.length,
-      lastLen: note.length,
-      maxLen: STEPS - localStep,
-      stepWidth: width / STEPS,
+      origRow: pitchRows.findIndex((r) => r.pitch === note.pitch),
+      stepWidth: Math.max(8, width / STEPS),
+      moved: false,
     };
   };
 
-  const onResizeMove = (e: React.PointerEvent) => {
-    const drag = resizeRef.current;
+  // Press on an empty cell draws a note; dragging right stretches it in the same gesture
+  const beginDraw = (e: React.PointerEvent, pitch: string, localStep: number) => {
+    if (e.button !== 0) return;
+    const note: MelodicNote = { id: newNoteId(), pitch, step: barOffset + localStep, length: 1 };
+    updateClipGrid(track.id, clip.id, (prev) => ({ ...prev, notes: [...prev.notes, note] }));
+    auditionPitch(pitch);
+    startDrag(e, 'resize', note);
+  };
+
+  const onDragMove = (e: React.PointerEvent) => {
+    const drag = dragRef.current;
     if (!drag) return;
-    const deltaSteps = Math.round((e.clientX - drag.startX) / Math.max(8, drag.stepWidth));
-    const nextLen = Math.max(1, Math.min(drag.maxLen, drag.origLen + deltaSteps));
-    if (nextLen === drag.lastLen) return;
-    drag.lastLen = nextLen;
+    const dSteps = Math.round((e.clientX - drag.startX) / drag.stepWidth);
+    const dRows = Math.round((e.clientY - drag.startY) / ROW_HEIGHT);
+    if (drag.mode === 'resize') {
+      const maxLen = STEPS - (drag.origStep - barOffset);
+      const length = Math.max(1, Math.min(maxLen, drag.origLen + dSteps));
+      updateClipGrid(track.id, clip.id, (prev) => ({
+        ...prev,
+        notes: prev.notes.map((n) => (n.id === drag.noteId && n.length !== length ? { ...n, length } : n)),
+      }));
+      return;
+    }
+    if (dSteps === 0 && dRows === 0 && !drag.moved) return;
+    drag.moved = true;
+    const step = Math.max(barOffset, Math.min(barOffset + STEPS - drag.origLen, drag.origStep + dSteps));
+    const row = pitchRows[Math.max(0, Math.min(pitchRows.length - 1, drag.origRow + dRows))];
+    const current = grid.notes.find((n) => n.id === drag.noteId);
+    if (!current || !row || (current.step === step && current.pitch === row.pitch)) return;
+    if (current.pitch !== row.pitch) auditionPitch(row.pitch);
     updateClipGrid(track.id, clip.id, (prev) => ({
       ...prev,
-      notes: prev.notes.map((n) => (n.id === drag.noteId ? { ...n, length: nextLen } : n)),
+      notes: prev.notes.map((n) => (n.id === drag.noteId ? { ...n, step, pitch: row.pitch } : n)),
     }));
   };
 
-  const endResize = (e: React.PointerEvent) => {
-    e.stopPropagation();
-    resizeRef.current = null;
+  const endDrag = (e: React.PointerEvent) => {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    // A press on a note that never moved is a click: remove the note
+    if (drag?.mode === 'move' && !drag.moved && e.type === 'pointerup') handleDeleteNote(drag.noteId);
   };
+
+  const miniPreview = useMemo(() => compileGridToMini(grid), [grid]);
 
   const handleClear = () => {
     const barEnd = barOffset + STEPS;
@@ -269,9 +311,15 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] text-zinc-500 hidden md:inline">
-            Click cell to add/remove · Drag note right edge to stretch length
+        <div className="flex items-center gap-2 min-w-0">
+          <code
+            title={miniPreview || 'Empty clip'}
+            className="font-mono text-[10px] text-sky-200 studio-well border border-white/10 rounded px-1.5 py-0.5 max-w-[320px] truncate"
+          >
+            {miniPreview ? `note("${miniPreview}")` : 'empty'}
+          </code>
+          <span className="text-[10px] text-zinc-500 hidden xl:inline">
+            Drag on empty cells to draw · Drag a note to move · Click a note to remove
           </span>
           <button
             type="button"
@@ -318,7 +366,13 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
           </div>
 
           {/* Pitch rows */}
-          <div className="relative">
+          <div
+            ref={rowsRef}
+            className="relative"
+            onPointerMove={onDragMove}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+          >
             {pitchRows.map((row) => {
               const rowNotes = notesByPitch.get(row.pitch) ?? [];
               const inScale = inScaleSet ? inScaleSet.has(row.pc) : true;
@@ -376,8 +430,10 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                             key={stepIdx}
                             type="button"
                             aria-label={`${row.label} step ${stepIdx + 1}`}
-                            onClick={() => handleCellClick(row.pitch, stepIdx)}
-                            className={`h-full border-r cursor-pointer transition-colors hover:bg-amber-400/12 ${
+                            onPointerDown={(e) => beginDraw(e, row.pitch, stepIdx)}
+                            // keyboard activation only (detail 0); pointer presses draw via onPointerDown
+                            onClick={(e) => e.detail === 0 && handleCellClick(row.pitch, stepIdx)}
+                            className={`h-full border-r cursor-pointer touch-none transition-colors hover:bg-amber-400/12 ${
                               (stepIdx + 1) % 4 === 0
                                 ? 'border-white/12'
                                 : 'border-white/[0.045]'
@@ -400,18 +456,15 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                       return (
                         <div
                           key={note.id}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteNote(note.id);
-                          }}
+                          onPointerDown={(e) => e.button === 0 && startDrag(e, 'move', note)}
                           style={{
                             left: `calc(${leftPct}% + 1px)`,
                             width: `calc(${widthPct}% - 2px)`,
                             backgroundColor: track.color,
                             boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.32)',
                           }}
-                          title={`${row.label} · step ${localStep + 1} (${note.length} st) — click to remove, drag right edge to resize`}
-                          className={`absolute top-0.5 bottom-0.5 rounded-[3px] border flex items-center justify-between px-1.5 text-[9px] font-mono font-bold text-zinc-950 cursor-pointer z-10 overflow-hidden ${
+                          title={`${row.label} · step ${localStep + 1} (${note.length} st) — drag to move, click to remove, drag right edge to resize`}
+                          className={`absolute top-0.5 bottom-0.5 rounded-[3px] border flex items-center justify-between px-1.5 text-[9px] font-mono font-bold text-zinc-950 cursor-grab active:cursor-grabbing touch-none z-10 overflow-hidden ${
                             isSounding ? 'border-white' : 'border-black/30'
                           }`}
                         >
@@ -425,10 +478,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                             aria-valuemin={1}
                             aria-valuemax={STEPS - localStep}
                             aria-valuenow={note.length}
-                            onPointerDown={(e) => beginResize(e, note)}
-                            onPointerMove={onResizeMove}
-                            onPointerUp={endResize}
-                            onClick={(e) => e.stopPropagation()}
+                            onPointerDown={(e) => startDrag(e, 'resize', note)}
                             className="absolute right-0 top-0 bottom-0 w-2 cursor-ew-resize bg-black/25 hover:bg-white/60"
                           />
                         </div>
