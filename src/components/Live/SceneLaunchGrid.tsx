@@ -93,7 +93,7 @@ export const SceneLaunchGrid: React.FC<{ isPlaying: boolean }> = ({ isPlaying })
                         disabled={!enabled || (playing === null && !pendingStop)}
                         onClick={() => fire({ [track.id]: null })}
                         className={`p-0.5 rounded cursor-pointer disabled:opacity-30 disabled:cursor-default ${
-                          pendingStop ? 'text-amber-300 animate-pulse' : 'text-zinc-400 hover:text-zinc-100'
+                          pendingStop ? 'text-amber-300 motion-safe:animate-pulse' : 'text-zinc-400 hover:text-zinc-100'
                         }`}
                       >
                         <Square className="w-3 h-3" />
@@ -133,7 +133,7 @@ export const SceneLaunchGrid: React.FC<{ isPlaying: boolean }> = ({ isPlaying })
                           isPlayingClip
                             ? 'bg-emerald-500/20 border-emerald-400/70 text-emerald-100'
                             : isQueued
-                              ? 'border-amber-400/70 text-amber-100 animate-pulse'
+                              ? 'border-amber-400/70 text-amber-100 motion-safe:animate-pulse'
                               : 'border-white/10 text-zinc-300 hover:bg-white/5'
                         }`}
                         style={{ boxShadow: `inset 3px 0 0 ${track.color}` }}

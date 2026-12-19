@@ -259,7 +259,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             max={240}
             value={project.bpm}
             onChange={(e) => setBpm(Number(e.target.value) || 120)}
-            className="w-11 bg-transparent text-xs font-mono font-semibold text-amber-300 text-right focus:outline-none tabular-nums"
+            className="w-11 bg-transparent text-xs font-mono font-semibold text-amber-300 text-right focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 rounded-sm tabular-nums"
           />
         </div>
 
@@ -297,7 +297,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
               max={project.loopEnd}
               value={project.loopStart + 1}
               onChange={(e) => setLoopRange((Number(e.target.value) || 1) - 1, project.loopEnd)}
-              className="w-7 bg-transparent text-zinc-200 text-center focus:outline-none tabular-nums"
+              className="w-7 bg-transparent text-zinc-200 text-center focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 rounded-sm tabular-nums"
             />
             <span className="text-zinc-500">–</span>
             <input
@@ -308,7 +308,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
               max={project.totalBars}
               value={project.loopEnd}
               onChange={(e) => setLoopRange(project.loopStart, Number(e.target.value) || 8)}
-              className="w-7 bg-transparent text-zinc-200 text-center focus:outline-none tabular-nums"
+              className="w-7 bg-transparent text-zinc-200 text-center focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 rounded-sm tabular-nums"
             />
           </div>
         </div>

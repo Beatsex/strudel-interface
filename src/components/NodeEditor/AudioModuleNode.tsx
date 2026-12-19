@@ -232,6 +232,7 @@ const SliderRow: React.FC<SliderRowProps> = ({
         value={value}
         disabled={Boolean(mod)}
         onChange={(e) => onChange(Number(e.target.value))}
+        aria-label={label}
         className={`nodrag nowheel studio-slider w-full ${mod ? 'opacity-40' : ''}`}
       />
       {mod && modKey && <LfoEditor mod={mod} onChange={(next) => modCtx!.setMod(modKey, next)} />}
@@ -378,6 +379,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                   type="text"
                   value={p.pattern ?? ''}
                   onChange={(e) => setParam({ pattern: e.target.value }, true)}
+                  aria-label="Mini-Notation Notes"
                   placeholder="c3 eb3 g3 bb3"
                   className="nodrag nowheel w-full studio-well border border-white/10 rounded px-2 py-1 font-mono text-[11px] text-sky-200 focus:outline-none focus:border-amber-400/70"
                 />
@@ -403,6 +405,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                   type="text"
                   value={p.pattern ?? ''}
                   onChange={(e) => setParam({ pattern: e.target.value }, true)}
+                  aria-label="Drum / Sample Pattern"
                   placeholder="bd ~ sd [hh*2]"
                   className="nodrag nowheel w-full studio-well border border-white/10 rounded px-2 py-1 font-mono text-[11px] text-sky-200 focus:outline-none focus:border-amber-400/70"
                 />
@@ -491,6 +494,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                     type="text"
                     value={p.partials ?? ''}
                     onChange={(e) => setParam({ partials: e.target.value }, true)}
+                    aria-label="Partials (harmonic levels)"
                     placeholder="1 0.5 0.33 0.25"
                     className="nodrag nowheel w-full studio-well border border-white/10 rounded px-2 py-1 font-mono text-[11px] text-sky-200 focus:outline-none focus:border-amber-400/70"
                   />
@@ -669,6 +673,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 type="text"
                 value={p.chain ?? ''}
                 onChange={(e) => setParam({ chain: e.target.value }, true)}
+                aria-label="Chained Methods"
                 placeholder="every(4, rev)"
                 className="nodrag nowheel w-full studio-well border border-white/12 rounded px-2 py-1 font-mono text-[10px] text-amber-200 focus:outline-none focus:border-amber-400/70"
               />
@@ -866,6 +871,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                   type="text"
                   value={p.progression ?? ''}
                   onChange={(e) => setParam({ progression: e.target.value }, true)}
+                  aria-label="Chord Progression"
                   placeholder="<Cm9 Fm9 G7b9 Cm9>"
                   className="nodrag nowheel w-full studio-well border border-white/10 rounded px-2 py-1 font-mono text-[11px] text-sky-200 focus:outline-none focus:border-amber-400/70"
                 />
@@ -1031,6 +1037,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                   type="text"
                   value={p.structPattern ?? ''}
                   onChange={(e) => setParam({ structPattern: e.target.value }, true)}
+                  aria-label="Struct (rhythm)"
                   placeholder="x ~ x x ~ x ~ ~"
                   className="nodrag nowheel w-full studio-well border border-white/10 rounded px-2 py-1 font-mono text-[11px] text-sky-200 focus:outline-none focus:border-amber-400/70"
                 />
@@ -1041,6 +1048,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                   type="text"
                   value={p.maskPattern ?? ''}
                   onChange={(e) => setParam({ maskPattern: e.target.value }, true)}
+                  aria-label="Mask (1 = play, 0 = mute)"
                   placeholder="<1 [0 1]>"
                   className="nodrag nowheel w-full studio-well border border-white/10 rounded px-2 py-1 font-mono text-[11px] text-sky-200 focus:outline-none focus:border-amber-400/70"
                 />
