@@ -60,6 +60,7 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
       },
     })),
     ...THEMES.map((t) => ({ id: `theme.${t.id}`, group: 'View', label: `Theme: ${t.label}`, run: () => applyTheme(t.id) })),
+    { id: 'project.empty', group: 'Project', label: 'New empty project', run: () => s().newEmptyProject() },
     ...PRESET_PROJECTS.map((p) => ({
       id: `preset.${p.id}`,
       group: 'Preset',

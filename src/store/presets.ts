@@ -519,6 +519,21 @@ export const PRESET_PROJECTS: ProjectDocument[] = [
   },
 ];
 
+/** A blank project with no tracks; the id is fresh so saving never overwrites another project. */
+export function emptyProject(): ProjectDocument {
+  return {
+    id: `prj_${Date.now().toString(36)}`,
+    name: 'Untitled',
+    bpm: 120,
+    beatsPerCycle: 4,
+    totalBars: 16,
+    loopStart: 0,
+    loopEnd: 8,
+    loopEnabled: true,
+    tracks: [],
+  };
+}
+
 export function clonePreset(id: string): ProjectDocument {
   const found = PRESET_PROJECTS.find((p) => p.id === id) ?? PRESET_PROJECTS[0];
   return structuredClone(found);

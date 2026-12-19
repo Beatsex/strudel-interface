@@ -42,6 +42,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
   const toggleLoop = useProjectStore((s) => s.toggleLoop);
   const setLoopRange = useProjectStore((s) => s.setLoopRange);
   const loadPreset = useProjectStore((s) => s.loadPreset);
+  const newEmptyProject = useProjectStore((s) => s.newEmptyProject);
   const importProject = useProjectStore((s) => s.importProject);
   const toggleCodeInspector = useProjectStore((s) => s.toggleCodeInspector);
   const toggleMixer = useProjectStore((s) => s.toggleMixer);
@@ -167,13 +168,16 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           aria-label="Load Preset Project"
           value={PRESET_PROJECTS.some((p) => p.id === project.id) ? project.id : 'custom'}
           onChange={(e) => {
-            if (e.target.value !== 'custom') {
-              setImportError(null);
-              loadPreset(e.target.value);
-            }
+            if (e.target.value === 'custom') return;
+            setImportError(null);
+            if (e.target.value === 'new-empty') newEmptyProject();
+            else loadPreset(e.target.value);
           }}
           className="studio-well border border-white/12 text-xs text-zinc-200 rounded px-2 py-1 focus:outline-none focus:border-amber-400/70 cursor-pointer min-w-[120px] max-w-[190px] truncate"
         >
+          <option value="new-empty" className="bg-[var(--surface-2)] text-zinc-100">
+            New empty project
+          </option>
           {PRESET_PROJECTS.map((p) => (
             <option key={p.id} value={p.id} className="bg-[var(--surface-2)] text-zinc-100">
               Preset: {p.name}

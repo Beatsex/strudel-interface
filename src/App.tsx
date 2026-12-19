@@ -223,7 +223,11 @@ export const App: React.FC = () => {
                 </button>
               </nav>
 
-              {bottomTab === 'patch' ? (
+              {project.tracks.length === 0 ? (
+                <div className="flex-1 flex items-center justify-center p-6 text-center text-xs text-zinc-400">
+                  Add a Synth, Drums or Code track on the left to start.
+                </div>
+              ) : bottomTab === 'patch' ? (
                 <NodePatcher
                   isPlaying={isPlaying}
                   trackWarnings={selectedTrackCompiled?.warnings ?? []}
