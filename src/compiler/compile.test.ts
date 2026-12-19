@@ -4,7 +4,7 @@ import { transpiler } from '@strudel/transpiler';
 import { compileTrackGraph } from './compileGraph';
 import { compileGridToMini } from './compileGrid';
 import { buildStrudelUrl, compileProject } from './compileProject';
-import { extractClipSourcePattern, seedGridFromPattern } from './seedGrid';
+import { extractClipSourcePattern, isLosslessGrid, seedGridFromPattern } from './seedGrid';
 import { clonePreset, PRESET_PROJECTS } from '../store/presets';
 import { useProjectStore } from '../store/useProjectStore';
 import {
@@ -568,5 +568,16 @@ describe('Piano Roll chords', () => {
       .map((n) => `${n.pitch}@${n.step}+${n.length}`)
       .sort();
     expect(reseeded).toEqual(['c3@0+4', 'c4@0+2', 'e3@0+4', 'f3@8+8', 'g3@0+4']);
+  });
+});
+
+describe('isLosslessGrid', () => {
+  it('is lossless for plain 16ths and lossy for triplets and slow alternation', () => {
+    const ok = 'bd ~ bd bd, ~ sd ~ [sd sd], hh*8';
+    expect(isLosslessGrid(ok, 'drums', seedGridFromPattern(ok, 'drums'), 4)).toBe(true);
+    const tri = 'hh*8 [hh*3] hh*2 [hh*6]';
+    expect(isLosslessGrid(tri, 'drums', seedGridFromPattern(tri, 'drums'), 1)).toBe(false);
+    const slow = '<[d4,a4] [d4,b4] [e4,b4] [e4,a4]>/2';
+    expect(isLosslessGrid(slow, 'melodic', seedGridFromPattern(slow, 'melodic'), 4)).toBe(false);
   });
 });

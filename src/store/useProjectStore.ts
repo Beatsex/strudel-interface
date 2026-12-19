@@ -17,6 +17,7 @@ import {
   type Track,
   type TrackMixer,
 } from '../types/project';
+import { extractClipSourcePattern, isLosslessGrid, seedGridFromPattern } from '../compiler/seedGrid';
 import { clonePreset, emptyProject } from './presets';
 import { instantiateChain, type ChainPreset } from './userPresets';
 
@@ -208,7 +209,29 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
     set({ selectedTrackId: trackId, selectedClipId: clipId }),
 
   openClipEditor: (trackId, clipId) =>
-    set({ selectedTrackId: trackId, selectedClipId: clipId, bottomTab: 'clip' }),
+    set((state) => {
+      const open = { selectedTrackId: trackId, selectedClipId: clipId, bottomTab: 'clip' as const };
+      const track = state.project.tracks.find((t) => t.id === trackId);
+      const clip = track?.clips.find((c) => c.id === clipId);
+      if (!track || !clip || clip.mode === 'grid' || clip.mode === 'code') return open;
+      const kind = detectTrackGridKind(track);
+      const src = extractClipSourcePattern(track, clip, kind);
+      if (!src) return open;
+      const grid = seedGridFromPattern(src, kind);
+      if (!isLosslessGrid(src, kind, grid, clip.lengthBars)) return open;
+      return {
+        ...open,
+        project: {
+          ...state.project,
+          tracks: state.project.tracks.map((t) =>
+            t.id === trackId
+              ? { ...t, clips: t.clips.map((c) => (c.id === clipId ? { ...c, mode: 'grid' as const, grid } : c)) }
+              : t,
+          ),
+        },
+        structureVersion: state.structureVersion + 1,
+      };
+    }),
 
   toggleCodeInspector: () =>
     set((state) => ({ showCodeInspector: !state.showCodeInspector })),
