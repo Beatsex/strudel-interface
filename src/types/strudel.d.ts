@@ -16,6 +16,8 @@ declare module '@strudel/core' {
 
   export interface StrudelScheduler {
     now: () => number;
+    /** Query end of the last scheduler tick, in cycles. */
+    lastEnd?: number;
     cps: number;
     started: boolean;
     pattern: {

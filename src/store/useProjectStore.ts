@@ -31,7 +31,7 @@ interface ProjectStoreState {
   selectedClipId: string | null;
   showCodeInspector: boolean;
   showMixer: boolean;
-  bottomTab: 'patch' | 'clip';
+  bottomTab: 'patch' | 'clip' | 'live';
   /** Incremented ONLY on structural changes (edges, node add/remove, text/clip/grid edits) that require Strudel re-eval. */
   structureVersion: number;
 
@@ -50,7 +50,7 @@ interface ProjectStoreState {
   openClipEditor: (trackId: string, clipId: string) => void;
   toggleCodeInspector: () => void;
   toggleMixer: () => void;
-  setBottomTab: (tab: 'patch' | 'clip') => void;
+  setBottomTab: (tab: 'patch' | 'clip' | 'live') => void;
 
   // Track CRUD & Mixer (mixer changes do NOT bump structureVersion — zero-reeval via ref()!)
   addTrack: (kind?: 'synth' | 'drums' | 'code') => void;

@@ -32,6 +32,47 @@ interface ArrangementSegment {
   expression: string;
 }
 
+// The mixer strip appends .gain()/.pan() last, which overwrites any value the patch set itself
+function warnMixerOverride(track: Track, controls: string[], warnings: string[]): void {
+  const hit = controls.filter((c) => c === 'gain' || c === 'pan');
+  if (hit.length === 0) return;
+  const w = `"${track.name}" sets ${hit.map((c) => `.${c}()`).join(' and ')} in its patch or clip code. The track's mixer fader overwrites it.`;
+  if (!warnings.includes(w)) warnings.push(w);
+}
+
+/** One clip's pattern expression (without mixer chain), as it plays inside the arrangement or a live slot. */
+function compileClipExpression(
+  track: Track,
+  clip: TimelineClip,
+  mode: CompileMode,
+  warnings: string[],
+): { expression: string; hasCycle: boolean } {
+  if (clip.mode === 'code') {
+    const raw = clip.rawCode.trim();
+    if (raw) warnMixerOverride(track, controlsInCode(raw), warnings);
+    return { expression: raw ? `(${raw})` : 'silence', hasCycle: false };
+  }
+  if (clip.mode === 'grid') {
+    if (!clip.grid) return { expression: 'silence', hasCycle: false };
+    const mini = compileGridToMini(clip.grid);
+    if (!mini) return { expression: 'silence', hasCycle: false };
+    const res = compileTrackGraph(track, mode, undefined, { kind: clip.grid.kind, mini });
+    for (const w of res.warnings) {
+      if (!warnings.includes(w)) warnings.push(w);
+    }
+    return { expression: res.expression, hasCycle: res.hasCycle };
+  }
+  const override = clip.mode === 'pattern' && clip.patternOverride.trim() ? clip.patternOverride.trim() : undefined;
+  const res = override
+    ? compileTrackGraph(track, mode, undefined, { kind: detectTrackGridKind(track), mini: override })
+    : compileTrackGraph(track, mode);
+  for (const w of res.warnings) {
+    if (!warnings.includes(w)) warnings.push(w);
+  }
+  warnMixerOverride(track, res.controls, warnings);
+  return { expression: res.expression, hasCycle: res.hasCycle };
+}
+
 /**
  * Slice a track's clips onto [windowStart, windowEnd), clamping overlaps cleanly
  * and inserting `silence` gaps where no clip is active.
@@ -57,46 +98,9 @@ function buildTrackSegments(
   const segments: ArrangementSegment[] = [];
   let cursor = windowStart;
 
-  // The mixer strip appends .gain()/.pan() last, which overwrites any value the patch set itself
-  const warnMixerOverride = (controls: string[]): void => {
-    const hit = controls.filter((c) => c === 'gain' || c === 'pan');
-    if (hit.length === 0) return;
-    const w = `"${track.name}" sets ${hit.map((c) => `.${c}()`).join(' and ')} in its patch or clip code. The track's mixer fader overwrites it.`;
-    if (!warnings.includes(w)) warnings.push(w);
-  };
-
   const compileClipExpr = (clip: TimelineClip): string => {
-    if (clip.mode === 'code') {
-      const raw = clip.rawCode.trim();
-      if (raw) warnMixerOverride(controlsInCode(raw));
-      return raw ? `(${raw})` : 'silence';
-    }
-    if (clip.mode === 'grid') {
-      if (!clip.grid) return 'silence';
-      const mini = compileGridToMini(clip.grid);
-      if (!mini) return 'silence';
-      const res = compileTrackGraph(track, mode, undefined, {
-        kind: clip.grid.kind,
-        mini,
-      });
-      if (res.hasCycle) hasCycle = true;
-      for (const w of res.warnings) {
-        if (!warnings.includes(w)) warnings.push(w);
-      }
-      return res.expression;
-    }
-    const override = clip.mode === 'pattern' && clip.patternOverride.trim() ? clip.patternOverride.trim() : undefined;
-    const res = override
-      ? compileTrackGraph(track, mode, undefined, {
-          kind: detectTrackGridKind(track),
-          mini: override,
-        })
-      : compileTrackGraph(track, mode);
+    const res = compileClipExpression(track, clip, mode, warnings);
     if (res.hasCycle) hasCycle = true;
-    for (const w of res.warnings) {
-      if (!warnings.includes(w)) warnings.push(w);
-    }
-    warnMixerOverride(res.controls);
     return res.expression;
   };
 
@@ -127,6 +131,49 @@ function buildTrackSegments(
   }
 
   return { segments, hasCycle };
+}
+
+/** One track's slot in live performance mode. */
+export interface LiveSlot {
+  /** Clip looping now (null = stopped); its first bar lands on absolute cycle `from`. */
+  clipId: string | null;
+  from: number;
+  /** A launch or stop that takes over at absolute cycle `at` (a bar line). */
+  queued?: { clipId: string | null; at: number };
+}
+
+function liveTrackExpression(
+  track: Track,
+  slot: LiveSlot | undefined,
+  mode: CompileMode,
+  warnings: string[],
+): { expression: string; hasCycle: boolean } {
+  let hasCycle = false;
+  const clipAt = (clipId: string | null, from: number): string => {
+    const clip = clipId ? track.clips.find((c) => c.id === clipId) : undefined;
+    if (!clip) return 'silence';
+    const res = compileClipExpression(track, clip, mode, warnings);
+    if (res.hasCycle) hasCycle = true;
+    if (res.expression === 'silence') return 'silence';
+    return from ? `(${res.expression}).late(${fmtNum(from)})` : res.expression;
+  };
+  const current = clipAt(slot?.clipId ?? null, slot?.from ?? 0);
+  if (!slot?.queued) return { expression: current, hasCycle };
+
+  // Both sides live in one pattern, so the hand-over is sample-exact however late the eval lands
+  const at = fmtNum(slot.queued.at);
+  const next = clipAt(slot.queued.clipId, slot.queued.at);
+  const parts: string[] = [];
+  if (current !== 'silence') parts.push(`(${current}).filterWhen((t) => t < ${at})`);
+  if (next !== 'silence') parts.push(`(${next}).filterWhen((t) => t >= ${at})`);
+  const expression = parts.length === 0 ? 'silence' : parts.length === 1 ? parts[0] : `stack(${parts.join(', ')})`;
+  return { expression, hasCycle };
+}
+
+function arrangeSegments(segments: ArrangementSegment[]): string {
+  if (segments.length === 1) return segments[0].expression;
+  const entries = segments.map((s) => `  [${fmtNum(s.lengthBars)}, ${s.expression}]`).join(',\n');
+  return `arrange(\n${entries}\n)`;
 }
 
 const JS_RESERVED = new Set([
@@ -204,7 +251,7 @@ function wrapMixerChainInner(expr: string, track: Track, mode: CompileMode): str
   return `${expr}.gain(uiGain("${safeId}", ${fmtNum(track.mixer.gain)})).pan(uiPan("${safeId}", ${fmtNum(track.mixer.pan)})).orbit(${track.orbit}).analyze("${safeId}")`;
 }
 
-function compileSingleMode(project: ProjectDocument, mode: CompileMode): {
+function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: Record<string, LiveSlot>): {
   code: string;
   tracks: CompiledTrackResult[];
   warnings: string[];
@@ -240,16 +287,18 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode): {
 
   for (const track of project.tracks) {
     const trackWarnings: string[] = [];
-    const { segments, hasCycle } = buildTrackSegments(track, windowStart, windowEnd, mode, trackWarnings);
-    warnings.push(...trackWarnings);
-
     let arrangedExpr: string;
-    if (segments.length === 1) {
-      arrangedExpr = segments[0].expression;
+    let hasCycle: boolean;
+    if (live) {
+      ({ expression: arrangedExpr, hasCycle } = liveTrackExpression(track, live[track.id], mode, trackWarnings));
+      warnings.push(...trackWarnings);
     } else {
-      const entries = segments.map((s) => `  [${fmtNum(s.lengthBars)}, ${s.expression}]`).join(',\n');
-      arrangedExpr = `arrange(\n${entries}\n)`;
+      const built = buildTrackSegments(track, windowStart, windowEnd, mode, trackWarnings);
+      warnings.push(...trackWarnings);
+      hasCycle = built.hasCycle;
+      arrangedExpr = arrangeSegments(built.segments);
     }
+
 
     const withMixer = wrapMixerChain(arrangedExpr, track, mode);
 
@@ -333,6 +382,11 @@ export function compileProject(project: ProjectDocument): CompiledProjectResult 
     warnings: runtime.warnings,
     loopLength: runtime.loopLength,
   };
+}
+
+/** Runtime code for live performance mode: each track loops its launched clip instead of the arrangement. */
+export function compileLiveRuntime(project: ProjectDocument, slots: Record<string, LiveSlot>): string {
+  return compileSingleMode(project, 'runtime', slots).code;
 }
 
 /**
