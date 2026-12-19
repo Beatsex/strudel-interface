@@ -44,6 +44,7 @@ function nodeControls(node: PatchNode): string[] {
       const qFn = ft === 'hpf' ? 'hpq' : ft === 'bpf' ? 'bpq' : 'lpq';
       const out = [ft, qFn];
       if (Math.abs(p.envDepth ?? 0) > 0.05 && ft === 'lpf') out.push('lpenv');
+      if (p.ladder && ft === 'lpf') out.push('ftype');
       return out;
     }
     case 'envelope':
@@ -277,6 +278,7 @@ function applyNodeTransform(
       if ((Math.abs(envDepth) > 0.05 || node.params.mods?.envDepth) && ft === 'lpf') {
         out += `.lpenv(${paramExpr(node, 'envDepth', envDepth, mode)})`;
       }
+      if (p.ladder && ft === 'lpf') out += `.ftype('ladder')`;
       return out;
     }
 
@@ -366,6 +368,20 @@ function applyNodeTransform(
           out += `.rarely(${fn})`;
           break;
       }
+      return out;
+    }
+
+    case 'timeWindow': {
+      let out = upstream;
+      const start = Math.min(Math.max(0, p.zoomStart ?? 0), 0.99);
+      const end = Math.min(Math.max(start + 0.01, p.zoomEnd ?? 1), 1);
+      if (start > 0.001 || end < 0.999) out += `.zoom(${fmtNum(start)}, ${fmtNum(end)})`;
+      const gap = p.fastGap ?? 1;
+      if (gap > 1.001) out += `.fastGap(${fmtNum(gap)})`;
+      const cycles = p.ribbonCycles ?? 0;
+      if (cycles > 0) out += `.ribbon(${fmtNum(p.ribbonOffset ?? 0)}, ${fmtNum(cycles)})`;
+      const seg = Math.round(p.segments ?? 0);
+      if (seg > 0) out += `.segment(${seg})`;
       return out;
     }
 

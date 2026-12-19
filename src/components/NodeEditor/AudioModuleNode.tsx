@@ -809,6 +809,81 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                   onChange={(v) => setConditionalNumeric('envDepth', v, 0.05)}
                 />
               )}
+              {(p.filterType ?? 'lpf') === 'lpf' && (
+                <label className="nodrag flex items-center justify-between gap-2 text-[10px] text-zinc-400 cursor-pointer" title="Analog-style ladder filter: rounder, squelchier resonance for acid lines">
+                  Ladder model (acid)
+                  <input
+                    type="checkbox"
+                    checked={Boolean(p.ladder)}
+                    onChange={(e) => setParam({ ladder: e.target.checked }, true)}
+                    className="accent-amber-400 cursor-pointer"
+                  />
+                </label>
+              )}
+            </>
+          )}
+
+          {patchNode.type === 'timeWindow' && (
+            <>
+              <SliderRow
+                label="Zoom start"
+                hint="Play only part of each cycle, stretched to fill it (.zoom)"
+                value={p.zoomStart ?? 0}
+                min={0}
+                max={0.95}
+                step={0.05}
+                onChange={(v) => setParam({ zoomStart: Math.min(v, (p.zoomEnd ?? 1) - 0.05) }, true)}
+              />
+              <SliderRow
+                label="Zoom end"
+                hint="Play only part of each cycle, stretched to fill it (.zoom)"
+                value={p.zoomEnd ?? 1}
+                min={0.05}
+                max={1}
+                step={0.05}
+                onChange={(v) => setParam({ zoomEnd: Math.max(v, (p.zoomStart ?? 0) + 0.05) }, true)}
+              />
+              <SliderRow
+                label="Squeeze"
+                hint="Play the pattern faster and leave the rest of the cycle silent (.fastGap). 1 is off"
+                value={p.fastGap ?? 1}
+                min={1}
+                max={4}
+                step={0.25}
+                unit="x"
+                onChange={(v) => setParam({ fastGap: v }, true)}
+              />
+              <SliderRow
+                label="Loop length"
+                hint="Cut a window out of the running pattern and loop it, like a tape loop (.ribbon). 0 is off"
+                value={p.ribbonCycles ?? 0}
+                min={0}
+                max={4}
+                step={0.25}
+                unit=" cyc"
+                onChange={(v) => setParam({ ribbonCycles: v }, true)}
+              />
+              {(p.ribbonCycles ?? 0) > 0 && (
+                <SliderRow
+                  label="Loop start"
+                  hint="Which cycle the loop window starts at"
+                  value={p.ribbonOffset ?? 0}
+                  min={0}
+                  max={16}
+                  step={0.25}
+                  unit=" cyc"
+                  onChange={(v) => setParam({ ribbonOffset: v }, true)}
+                />
+              )}
+              <SliderRow
+                label="Steps"
+                hint="Sample the pattern into this many even steps per cycle, e.g. to turn an LFO into a stepped sequence (.segment). 0 is off"
+                value={p.segments ?? 0}
+                min={0}
+                max={32}
+                step={1}
+                onChange={(v) => setParam({ segments: v }, true)}
+              />
             </>
           )}
 

@@ -229,3 +229,36 @@ describe('outputs and project options', () => {
     expect(() => transpile(res.runtimeCode)).not.toThrow();
   });
 });
+
+describe('time window and ladder filter', () => {
+  const win = (params: PatchNode['params']): PatchNode => ({ id: 'w', type: 'timeWindow', label: 'W', position: { x: 100, y: 0 }, params });
+
+  it('emits nothing at defaults', () => {
+    const expr = compileTrackGraph(chain(notes('c3 e3'), win({ zoomStart: 0, zoomEnd: 1, fastGap: 1, ribbonCycles: 0, segments: 0 })), 'clean').expression;
+    expect(expr).toBe(`note("c3 e3").s('sawtooth')`);
+  });
+
+  it('zooms, squeezes, loops and segments with real Strudel results', async () => {
+    const zoom = compileTrackGraph(chain(notes('c3 d3 e3 f3'), win({ zoomStart: 0.5, zoomEnd: 1 })), 'clean').expression;
+    expect(zoom).toContain('.zoom(0.5, 1)');
+    expect((await run(zoom)).queryArc(0, 1).filter((h) => h.hasOnset()).map((h) => h.value.note)).toEqual(['e3', 'f3']);
+
+    const gap = compileTrackGraph(chain(notes('c3 e3'), win({ fastGap: 2 })), 'clean').expression;
+    expect(gap).toContain('.fastGap(2)');
+    expect((await run(gap)).queryArc(0, 1).filter((h) => h.hasOnset())).toHaveLength(2);
+
+    const rib = compileTrackGraph(chain(notes('<c3 e3 g3>'), win({ ribbonOffset: 1, ribbonCycles: 1 })), 'clean').expression;
+    expect(rib).toContain('.ribbon(1, 1)');
+    const pat = await run(rib);
+    expect([0, 1, 2].map((c) => pat.queryArc(c, c + 1)[0].value.note)).toEqual(['e3', 'e3', 'e3']);
+
+    const seg = compileTrackGraph(chain(notes('c3'), win({ segments: 4 })), 'clean').expression;
+    expect((await run(seg)).queryArc(0, 1)).toHaveLength(4);
+  });
+
+  it('adds the ladder model only to the low-pass filter', () => {
+    const filter = (filterType: 'lpf' | 'hpf'): PatchNode => ({ id: 'f', type: 'filter', label: 'F', position: { x: 100, y: 0 }, params: { filterType, cutoff: 800, ladder: true } });
+    expect(compileTrackGraph(chain(notes('c3'), filter('lpf')), 'clean').expression).toContain(".ftype('ladder')");
+    expect(compileTrackGraph(chain(notes('c3'), filter('hpf')), 'clean').expression).not.toContain('ftype');
+  });
+});

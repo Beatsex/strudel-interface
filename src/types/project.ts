@@ -19,6 +19,7 @@ export type PatchNodeType =
   | 'chordPattern'
   | 'variation'
   | 'structMask'
+  | 'timeWindow'
   | 'sampler'
   | 'color'
   | 'duck'
@@ -72,6 +73,8 @@ export interface NodeParamValues {
   degrade?: number;
   // filter
   filterType?: 'lpf' | 'hpf' | 'bpf';
+  /** Analog-style ladder model for the low-pass (`.ftype('ladder')`). */
+  ladder?: boolean;
   cutoff?: number;
   resonance?: number;
   envDepth?: number;
@@ -107,6 +110,13 @@ export interface NodeParamValues {
   condition?: 'none' | 'every' | 'sometimes' | 'often' | 'rarely';
   conditionN?: number;
   action?: 'rev' | 'fast2' | 'octave' | 'ply2' | 'jux';
+  // timeWindow
+  zoomStart?: number;
+  zoomEnd?: number;
+  fastGap?: number;
+  ribbonOffset?: number;
+  ribbonCycles?: number;
+  segments?: number;
   // structMask
   structPattern?: string;
   maskPattern?: string;
@@ -514,6 +524,15 @@ export const NODE_TEMPLATES: Record<PatchNodeType, NodeTemplate> = {
       conditionN: 4,
       action: 'rev',
     },
+  },
+  timeWindow: {
+    type: 'timeWindow',
+    category: 'transform',
+    label: 'Time Window',
+    shortDesc: 'Zoom into, loop or squeeze part of the pattern',
+    hasInput: true,
+    hasOutput: true,
+    defaultParams: { zoomStart: 0, zoomEnd: 1, fastGap: 1, ribbonOffset: 0, ribbonCycles: 0, segments: 0 },
   },
   structMask: {
     type: 'structMask',

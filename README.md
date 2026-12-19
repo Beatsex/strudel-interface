@@ -20,7 +20,7 @@ No install, no account.
 
 **Arrange.** Tracks and clips on a bar grid with a draggable loop range. Double-click a lane to add a clip, drag its right edge to resize it. A Live tab turns the same clips into a scene launcher with next-bar quantised launches.
 
-**Patch.** Each track is a small patch of modules: sources (notes, drums, chords, synth voice, sampler, raw code), pattern transforms (speed, euclid, scale, groove, variation), and effects (filter, envelope, delay, reverb, drive, sidechain duck). Any knob can be modulated by an LFO. Modules have a preview button, and the Synth Voice has starting sounds like *Wide pad*, *Sub bass* or *FM bell*.
+**Patch.** Each track is a small patch of modules: sources (notes, drums, chords, synth voice, sampler, raw code), pattern transforms (speed, euclid, scale, groove, variation, time window for zoom, loop and step), and effects (filter with an optional ladder model, envelope, delay, reverb, drive, sidechain duck). Any knob can be modulated by an LFO. Modules have a preview button, and the Synth Voice has starting sounds like *Wide pad*, *Sub bass* or *FM bell*.
 
 **Edit clips.** A drum step sequencer with probability, random choice and repeats, and a piano roll with scale highlighting and 1, 2 or 4 bar loops.
 
