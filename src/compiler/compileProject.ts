@@ -248,7 +248,7 @@ function wrapMixerChainInner(expr: string, track: Track, mode: CompileMode): str
   // Runtime mode: always attach live ref()-backed gain & pan plus orbit & analyser ID
   // so mute/solo/fader/pan changes take effect instantaneously with zero re-evaluation.
   const safeId = escapeStr(track.id);
-  return `${expr}.gain(uiGain("${safeId}", ${fmtNum(track.mixer.gain)})).pan(uiPan("${safeId}", ${fmtNum(track.mixer.pan)})).orbit(${track.orbit}).analyze("${safeId}")`;
+  return `${expr}.gain(uiGain('${safeId}', ${fmtNum(track.mixer.gain)})).pan(uiPan('${safeId}', ${fmtNum(track.mixer.pan)})).orbit(${track.orbit}).analyze('${safeId}')`;
 }
 
 function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: Record<string, LiveSlot>): {

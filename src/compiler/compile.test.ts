@@ -53,8 +53,8 @@ describe('compileTrackGraph', () => {
     expect(clean.expression).toBe(`note("c2 eb2 g2").s('sawtooth').lpf(900).lpq(4).lpenv(2)`);
 
     const runtime = compileTrackGraph(track, 'runtime');
-    expect(runtime.expression).toContain('uiParam("n:n2:cutoff", 900)');
-    expect(runtime.expression).toContain('uiParam("n:n2:resonance", 4)');
+    expect(runtime.expression).toContain("uiParam('n:n2:cutoff', 900)");
+    expect(runtime.expression).toContain("uiParam('n:n2:resonance', 4)");
   });
 
   it('applies clip patternOverride to the primary pattern source without losing FX', () => {
@@ -195,7 +195,7 @@ describe('compileProject', () => {
     expect(arpResult.expression).toContain('[2, silence]');
     expect(arpResult.expression).toContain('[1, silence]');
     expect(arpResult.expression).toContain('[1, (note("g4").s("sine"))]');
-    expect(arpResult.expression).toContain('.orbit(3).analyze("trk_arp")');
+    expect(arpResult.expression).toContain(".orbit(3).analyze('trk_arp')");
   });
 
   it('generates valid Strudel code across every starter preset that parses with @strudel/transpiler', () => {

@@ -19,6 +19,7 @@ import {
   webaudioOutput,
 } from '@strudel/webaudio';
 import { liveParams, mixerKey } from './liveParams';
+import { stripAnalyzers } from './stripAnalyzers';
 import { renderWav } from './renderWav';
 import { catalogFromSoundMap, type SampleSound } from './sampleCatalog';
 
@@ -37,6 +38,9 @@ type StatusListener = (status: {
   samplesLoaded: boolean;
   evalError: string | null;
 }) => void;
+
+/** Longest the first Play waits for the default sample manifests. */
+const SAMPLE_WAIT_MS = 3000;
 
 const DEFAULT_SAMPLE_PACKS = [
   'https://raw.githubusercontent.com/tidalcycles/uzu-drumkit/main/strudel.json',
@@ -229,8 +233,7 @@ class StrudelEngine {
       if (this.samplesLoadingPromise) await this.samplesLoadingPromise;
       this.stop();
       const engine = this.ensureRepl();
-      // Analyser taps belong to the live AudioContext and cannot connect to the offline one
-      const offlineCode = code.replace(/\.analyze\("(?:[^"\\]|\\.)*"\)/g, '');
+      const offlineCode = stripAnalyzers(code);
       const pattern = await engine.evaluate(offlineCode, false, true);
       if (!pattern) throw new Error(this.evalError ?? 'Code did not produce a pattern.');
       const cps = Math.max(30, Math.min(240, bpm)) / (60 * Math.max(1, beatsPerCycle));
@@ -270,6 +273,11 @@ class StrudelEngine {
 
   async play(code: string, bpm: number, beatsPerCycle = 4): Promise<void> {
     await this.unlockAudio();
+    // Sounds from the default packs only resolve once their manifests are in; starting earlier drops
+    // the first hits ("sound ... not found"). Cap the wait so playback still starts offline.
+    if (this.samplesLoadingPromise) {
+      await Promise.race([this.samplesLoadingPromise, new Promise((r) => setTimeout(r, SAMPLE_WAIT_MS))]);
+    }
     const engine = this.ensureRepl();
     this.currentCode = code;
     this.setBpm(bpm, beatsPerCycle);
