@@ -31,7 +31,7 @@ function compressRuns(cells: string[]): string[] {
 
 function compileDrumLaneBar(lane: DrumLane, barIndex: number, stepsPerBar: number): string | null {
   const token = laneToken(lane.sound);
-  if (!token) return null;
+  if (!token || lane.muted) return null;
 
   const startStep = barIndex * stepsPerBar;
   const activeSet = new Set(lane.steps);
@@ -168,4 +168,22 @@ export function compileGridToMini(grid: ClipGrid): string {
 
   const wrappedBars = barExprs.map((expr) => (expr ? `[${expr}]` : '~'));
   return `<${wrappedBars.join(' ')}>`;
+}
+
+/**
+ * The grid split into layers that each share one velocity, so lane volumes and note velocities
+ * reach Strudel as `.velocity()` (the mixer's trailing `.gain()` would overwrite a gain).
+ */
+export function compileGridLayers(grid: ClipGrid): Array<{ mini: string; velocity: number }> {
+  const groups = new Map<number, ClipGrid>();
+  const group = (v: number | undefined) => {
+    const key = Math.round(Math.max(0, Math.min(1, v ?? 1)) * 100) / 100;
+    if (!groups.has(key)) groups.set(key, { ...grid, drumLanes: [], notes: [] });
+    return groups.get(key)!;
+  };
+  if (grid.kind === 'drums') for (const lane of grid.drumLanes) group(lane.gain).drumLanes.push(lane);
+  else for (const note of grid.notes) group(note.velocity).notes.push(note);
+  return [...groups]
+    .map(([velocity, g]) => ({ mini: compileGridToMini(g), velocity }))
+    .filter((l) => l.mini);
 }

@@ -4,6 +4,45 @@ import { strudelEngine } from '../../engine/strudelEngine';
 import { useProjectStore } from '../../store/useProjectStore';
 import type { ClipGrid, TimelineClip, Track } from '../../types/project';
 
+/** Lane volume knob: drag up/down, arrow keys, double-click resets to full. */
+const LaneKnob: React.FC<{ value: number; label: string; onChange: (v: number) => void }> = ({ value, label, onChange }) => {
+  const drag = useRef<{ y: number; v: number } | null>(null);
+  const set = (v: number) => onChange(Math.round(Math.max(0, Math.min(1, v)) * 100) / 100);
+  const angle = -135 + value * 270;
+  return (
+    <div
+      role="slider"
+      tabIndex={0}
+      aria-label={`${label} volume`}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(value * 100)}
+      aria-valuetext={`${Math.round(value * 100)}%`}
+      title={`Volume ${Math.round(value * 100)}%. Drag up or down, double-click to reset.`}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { y: e.clientY, v: value };
+      }}
+      onPointerMove={(e) => drag.current && set(drag.current.v + (drag.current.y - e.clientY) / 120)}
+      onPointerUp={() => (drag.current = null)}
+      onDoubleClick={() => set(1)}
+      onKeyDown={(e) => {
+        const d = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 0.05 : e.key === 'ArrowDown' || e.key === 'ArrowLeft' ? -0.05 : 0;
+        if (d) {
+          e.preventDefault();
+          set(value + d);
+        }
+      }}
+      className="relative w-6 h-6 shrink-0 rounded-full bg-zinc-300 cursor-ns-resize touch-none focus-visible:outline-2 focus-visible:outline-amber-400"
+    >
+      <span
+        className="absolute left-1/2 top-[3px] w-[2px] h-[9px] -ml-px bg-zinc-950 origin-[50%_9px]"
+        style={{ transform: `rotate(${angle}deg)` }}
+      />
+    </div>
+  );
+};
+
 interface StepSequencerProps {
   track: Track;
   clip: TimelineClip;
@@ -96,6 +135,13 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
     updateClipGrid(track.id, clip.id, (prev) => ({
       ...prev,
       drumLanes: prev.drumLanes.map((l) => (l.id === laneId ? { ...l, sound } : l)),
+    }));
+  };
+
+  const patchLane = (laneId: string, patch: Partial<ClipGrid['drumLanes'][number]>) => {
+    updateClipGrid(track.id, clip.id, (prev) => ({
+      ...prev,
+      drumLanes: prev.drumLanes.map((l) => (l.id === laneId ? { ...l, ...patch } : l)),
     }));
   };
 
@@ -192,11 +238,11 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
       </div>
 
       {/* Step Grid */}
-      <div className="flex-1 overflow-auto p-3">
+      <div className="screen flex-1 overflow-auto p-3 bg-[var(--surface-well)]">
         <div className="min-w-[560px] flex flex-col gap-1.5">
           {/* Step header numbers */}
           <div className="flex items-center gap-2">
-            <div className="w-[148px] shrink-0 text-[10px] text-zinc-500 pl-1">
+            <div className="w-[200px] shrink-0 text-[10px] text-zinc-500 pl-1">
               Sound
             </div>
             <div
@@ -228,9 +274,20 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
           {grid.drumLanes.map((lane) => {
             const activeSet = new Set(lane.steps);
             return (
-              <div key={lane.id} className="flex items-center gap-2">
+              <div key={lane.id} className={`flex items-center gap-2 ${lane.muted ? 'opacity-50' : ''}`}>
                 {/* Audition button + lane sound token & delete */}
-                <div className="w-[148px] shrink-0 flex items-center gap-1">
+                <div className="w-[200px] shrink-0 flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-label={`${lane.muted ? 'Unmute' : 'Mute'} ${lane.sound}`}
+                    aria-pressed={!lane.muted}
+                    title={lane.muted ? 'Lane muted. Click to unmute.' : 'Lane on. Click to mute.'}
+                    onClick={() => patchLane(lane.id, { muted: !lane.muted })}
+                    className="w-4 h-4 shrink-0 flex items-center justify-center cursor-pointer"
+                  >
+                    <span className={`w-2.5 h-2.5 rounded-full ${lane.muted ? 'bg-zinc-600/60' : 'bg-emerald-400'}`} />
+                  </button>
+                  <LaneKnob value={lane.gain ?? 1} label={lane.sound} onChange={(gain) => patchLane(lane.id, { gain })} />
                   <button
                     type="button"
                     aria-label={`Audition ${lane.sound}`}

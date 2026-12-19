@@ -189,6 +189,10 @@ export interface DrumLane {
   steps: number[];
   /** Per-step play probability (0..1) keyed by absolute step; missing means always (mini-notation `?`). */
   chance?: Record<number, number>;
+  /** Muted lanes are left out of the pattern. */
+  muted?: boolean;
+  /** Lane volume 0..1 (default 1), played as velocity so the mixer's gain doesn't overwrite it. */
+  gain?: number;
 }
 
 export interface MelodicNote {
@@ -196,6 +200,8 @@ export interface MelodicNote {
   pitch: string;
   step: number;
   length: number;
+  /** 0..1, default 1. */
+  velocity?: number;
 }
 
 export interface ClipGrid {

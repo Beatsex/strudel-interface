@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Code2, Drum, Music, Plus, Trash2 } from 'lucide-react';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useTrackTelemetry } from '../../engine/useTrackTelemetry';
-import { gainToFader } from '../../engine/units';
+import { formatDb, gainToFader } from '../../engine/units';
 import { useProjectStore } from '../../store/useProjectStore';
 import type { TimelineClip, Track } from '../../types/project';
 import { ClipInspectorBar } from './ClipInspectorBar';
@@ -95,6 +95,48 @@ type DragState =
       origStart: number;
       origEnd: number;
     };
+
+/** Track volume as a dB field: drag up/down (0.5 dB per 4 px), arrow keys, double-click for 0 dB. */
+const TrackGainField: React.FC<{ gain: number; name: string; onChange: (gain: number) => void }> = ({ gain, name, onChange }) => {
+  const drag = useRef<{ y: number; db: number } | null>(null);
+  const db = gain > 0 ? 20 * Math.log10(gain) : -60;
+  // the mixer fader tops out at +6 dB (gain 2)
+  const setDb = (d: number) => onChange(d <= -59.5 ? 0 : Math.min(2, 10 ** (Math.round(d * 10) / 200)));
+  return (
+    <div
+      role="slider"
+      tabIndex={0}
+      aria-label={`${name} volume`}
+      aria-valuemin={-60}
+      aria-valuemax={6}
+      aria-valuenow={Math.round(db * 10) / 10}
+      aria-valuetext={formatDb(gain)}
+      title="Volume. Drag up or down, double-click for 0 dB."
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { y: e.clientY, db };
+      }}
+      onPointerMove={(e) => drag.current && setDb(Math.max(-60, drag.current.db + (drag.current.y - e.clientY) / 8))}
+      onPointerUp={() => (drag.current = null)}
+      onDoubleClick={(e) => {
+        e.stopPropagation();
+        setDb(0);
+      }}
+      onKeyDown={(e) => {
+        const d = e.key === 'ArrowUp' ? 0.5 : e.key === 'ArrowDown' ? -0.5 : 0;
+        if (d) {
+          e.preventDefault();
+          setDb(Math.max(-60, db + d));
+        }
+      }}
+      className="w-[58px] h-5 px-1 rounded studio-well text-right font-mono text-[10px] leading-5 tabular-nums text-zinc-300 cursor-ns-resize touch-none focus-visible:outline-2 focus-visible:outline-amber-400"
+    >
+      {formatDb(gain)}
+    </div>
+  );
+};
 
 export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
   isPlaying,
@@ -322,8 +364,8 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
     >
       {contextMenu.menu}
       <div className="flex-1 flex min-h-0 overflow-y-auto">
-        {/* Left Track Headers Column */}
-        <div className="w-[232px] shrink-0 studio-chassis border-r border-transparent flex flex-col select-none">
+        {/* Track headers sit right of the lanes, Ableton-style */}
+        <div className="order-last w-[268px] shrink-0 studio-chassis border-l border-transparent flex flex-col select-none">
           {/* Ruler corner */}
           <div className="h-7 px-2.5 border-b border-transparent flex items-center justify-between text-[10px] font-semibold text-zinc-400">
             <span>Arrangement</span>
@@ -426,6 +468,11 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                   >
                     S
                   </button>
+                  <TrackGainField
+                    gain={track.mixer.gain}
+                    name={track.name}
+                    onChange={(gain) => updateTrackMixer(track.id, { gain })}
+                  />
                   {project.tracks.length > 1 && (
                     <button
                       type="button"
@@ -477,7 +524,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
         </div>
 
         {/* Right Scrollable Arrangement Grid */}
-        <div className="flex-1 overflow-x-auto relative bg-[var(--surface-well)]">
+        <div className="screen flex-1 overflow-x-auto relative bg-[var(--surface-well)]">
           <div style={{ width: totalWidth }} className="relative">
             {/* Bar Ruler + Draggable Loop Bracket; click or drag on it to move the playhead */}
             <div
