@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Command, Grid3X3, Workflow } from 'lucide-react';
-import { compileProject } from './compiler/compileProject';
+import { Command, Grid3X3, Radio, Workflow } from 'lucide-react';
+import { compileLiveRuntime, compileProject } from './compiler/compileProject';
 import { ClipEditorDeck } from './components/ClipEditor/ClipEditorDeck';
 import { CommandPalette, OPEN_PALETTE_EVENT } from './components/CommandPalette';
+import { SceneLaunchGrid } from './components/Live/SceneLaunchGrid';
 import { CodeInspectorDrawer } from './components/CodeInspector/CodeInspectorDrawer';
 import { TrackMixerDock } from './components/Mixer/TrackMixerDock';
 import { NodePatcher } from './components/NodeEditor/NodePatcher';
@@ -10,6 +11,7 @@ import { ArrangementTimeline } from './components/Timeline/ArrangementTimeline';
 import { TransportBar } from './components/TransportBar';
 import { liveParams } from './engine/liveParams';
 import { strudelEngine } from './engine/strudelEngine';
+import { useLiveStore } from './store/useLiveStore';
 import { useProjectStore } from './store/useProjectStore';
 
 export const App: React.FC = () => {
@@ -25,9 +27,16 @@ export const App: React.FC = () => {
   const [samplesLoaded, setSamplesLoaded] = useState(false);
   const [evalError, setEvalError] = useState<string | null>(null);
 
+  const liveEnabled = useLiveStore((s) => s.enabled);
+  const liveSlots = useLiveStore((s) => s.slots);
+
   const compiled = useMemo(() => compileProject(project), [project]);
+  const liveCode = useMemo(
+    () => (liveEnabled ? compileLiveRuntime(project, liveSlots) : null),
+    [liveEnabled, project, liveSlots],
+  );
   const latestRuntimeCodeRef = useRef(compiled.runtimeCode);
-  latestRuntimeCodeRef.current = compiled.runtimeCode;
+  latestRuntimeCodeRef.current = liveCode ?? compiled.runtimeCode;
 
   // Keep engine tracked IDs synced for analyser polling
   useEffect(() => {
@@ -62,6 +71,18 @@ export const App: React.FC = () => {
     }, 90);
     return () => clearTimeout(timer);
   }, [structureVersion, isPlaying]);
+
+  // Clip launches swap at once (no debounce): the queued bar is only ~0.3 s away
+  useEffect(() => {
+    if (!isPlaying) return;
+    liveParams.syncFromProject(useProjectStore.getState().project);
+    void strudelEngine.hotSwap(latestRuntimeCodeRef.current);
+  }, [liveEnabled, liveSlots, isPlaying]);
+
+  // Playback restarts at cycle 0, so land pending launches and realign the clips there
+  useEffect(() => {
+    if (!isPlaying) useLiveStore.getState().settle();
+  }, [isPlaying]);
 
   const handlePlay = useCallback(async () => {
     liveParams.syncFromProject(useProjectStore.getState().project);
@@ -139,6 +160,22 @@ export const App: React.FC = () => {
               )}
             </button>
             <button
+              id="tab-live"
+              type="button"
+              onClick={() => setBottomTab('live')}
+              className={`relative flex items-center gap-1.5 px-3 text-[11px] font-semibold transition-colors cursor-pointer ${
+                bottomTab === 'live'
+                  ? 'text-zinc-100 bg-white/[0.04]'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <Radio className={`w-3.5 h-3.5 ${bottomTab === 'live' || liveEnabled ? 'text-rose-400' : ''}`} />
+              <span>Live</span>
+              {bottomTab === 'live' && (
+                <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-amber-400" />
+              )}
+            </button>
+            <button
               id="command-palette-btn"
               type="button"
               onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
@@ -155,6 +192,8 @@ export const App: React.FC = () => {
               isPlaying={isPlaying}
               trackWarnings={selectedTrackCompiled?.warnings ?? []}
             />
+          ) : bottomTab === 'live' ? (
+            <SceneLaunchGrid isPlaying={isPlaying} />
           ) : (
             <ClipEditorDeck
               isPlaying={isPlaying}

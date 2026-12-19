@@ -207,6 +207,11 @@ class StrudelEngine {
     return this.instance?.scheduler?.now?.() ?? 0;
   }
 
+  /** Cycle up to which the scheduler has already queued events; a launch must land after it. */
+  scheduledUntil(): number {
+    return this.instance?.scheduler?.lastEnd ?? 0;
+  }
+
   /**
    * Render `cycles` cycles of the given code offline and download them as a WAV file.
    * Playback is stopped first; the live AudioContext is replaced, so audio is re-initialised afterwards.
