@@ -10,6 +10,7 @@ import {
   Waves,
 } from 'lucide-react';
 import { strudelEngine } from '../engine/strudelEngine';
+import { UndoRedoButtons } from './UndoRedoButtons';
 import { PRESET_PROJECTS } from '../store/presets';
 import { useProjectStore } from '../store/useProjectStore';
 import { isValidProjectDocument } from '../types/project';
@@ -186,6 +187,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
         </select>
 
         <div className="flex items-center gap-1 shrink-0">
+          <UndoRedoButtons />
           <button
             id="export-json-btn"
             type="button"
