@@ -328,6 +328,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                   <button
                     type="button"
                     aria-label={`Open ${lane.sound} in piano roll`}
+                    data-lane-piano={lane.id}
                     title="Edit pitch and length in the piano roll"
                     onClick={() => onOpenLane(lane.id)}
                     className="studio-btn p-1.5 rounded text-zinc-300 hover:text-amber-300 cursor-pointer shrink-0"

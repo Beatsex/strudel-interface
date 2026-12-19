@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CopyPlus, FileCode2, Grid3X3, Plus } from 'lucide-react';
 import { compileGridToMini } from '../../compiler/compileGrid';
-import { extractClipSourcePattern, seedGridFromPattern } from '../../compiler/seedGrid';
+import { duplicateLaneBar, isTunedLane } from '../../compiler/laneNotes';
+import { extractClipSourcePattern, isLosslessGrid, seedGridFromPattern } from '../../compiler/seedGrid';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useProjectStore } from '../../store/useProjectStore';
 import { createDefaultGrid, detectTrackGridKind, type ClipGrid, type GridKind } from '../../types/project';
@@ -68,6 +69,35 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
       setActiveBar(Math.max(0, barCount - 1));
     }
   }, [activeBar, barCount]);
+
+  // Keep keyboard focus in the deck: the button that opened or closed the lane unmounts, which drops focus to <body>
+  const backBtnRef = useRef<HTMLButtonElement>(null);
+  const lastLaneIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    const closedLaneId = lastLaneIdRef.current;
+    lastLaneIdRef.current = openLaneId;
+    if (openLaneId) {
+      backBtnRef.current?.focus();
+    } else if (closedLaneId && (!document.activeElement || document.activeElement === document.body)) {
+      document.querySelector<HTMLElement>(`[data-lane-piano="${CSS.escape(closedLaneId)}"]`)?.focus();
+    }
+  }, [openLaneId]);
+
+  const gridMini = useMemo(() => (grid ? compileGridToMini(grid) : ''), [grid]);
+
+  const detectedKind = track ? detectTrackGridKind(track) : 'drums';
+  const sourcePatternPreview = track && clip ? extractClipSourcePattern(track, clip, detectedKind) : '';
+  const lengthBars = clip?.lengthBars ?? 1;
+  const clipMode = clip?.mode;
+  // Lossy hint only when there is a source the grid would round; chord modules etc. have none
+  const sourceIsLossy = useMemo(
+    () =>
+      clipMode !== 'grid' &&
+      clipMode !== 'code' &&
+      sourcePatternPreview !== '' &&
+      !isLosslessGrid(sourcePatternPreview, detectedKind, seedGridFromPattern(sourcePatternPreview, detectedKind), lengthBars),
+    [clipMode, sourcePatternPreview, detectedKind, lengthBars],
+  );
 
   // Only trigger a React update when the active bar or step actually changes
   useEffect(() => {
@@ -152,16 +182,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
         return {
           ...prev,
           bars: nextBars,
-          drumLanes: prev.drumLanes.map((lane) => {
-            const kept = lane.steps.filter((s) => s < dstStart || s >= dstEnd);
-            const copied = lane.steps
-              .filter((s) => s >= srcStart && s < srcEnd)
-              .map((s) => s - srcStart + dstStart);
-            return {
-              ...lane,
-              steps: [...kept, ...copied].sort((a, b) => a - b),
-            };
-          }),
+          drumLanes: prev.drumLanes.map((lane) => duplicateLaneBar(lane, safeActiveBar, targetBar, stepsPerBar)),
         };
       }
 
@@ -183,9 +204,6 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
     setActiveBar(targetBar);
   };
 
-  const detectedKind = detectTrackGridKind(track);
-  const sourcePatternPreview = extractClipSourcePattern(track, clip, detectedKind);
-
   const handleConvertToGrid = (seedFromCurrent: boolean) => {
     const nextGrid = seedFromCurrent
       ? seedGridFromPattern(sourcePatternPreview, detectedKind)
@@ -195,10 +213,15 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
 
   const handleEjectToPattern = () => {
     if (!grid) return;
-    const mini = compileGridToMini(grid);
+    if (
+      grid.kind === 'drums' &&
+      grid.drumLanes.some(isTunedLane) &&
+      !window.confirm('Ejecting to a pattern drops the pitch and length of tuned lanes. Continue?')
+    )
+      return;
     updateClip(track.id, clip.id, {
       mode: 'pattern',
-      patternOverride: mini,
+      patternOverride: gridMini,
     });
   };
 
@@ -239,7 +262,8 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
               <span className="text-zinc-500">/</span>
               <button
                 type="button"
-                aria-label="Back to step sequencer (Esc)"
+                ref={backBtnRef}
+                aria-label={`Back to step sequencer from ${openLane.sound} (Esc)`}
                 title="Back to step sequencer (Esc)"
                 onClick={() => setOpenLaneId(null)}
                 className="studio-btn px-2 py-0.5 rounded font-mono text-[11px] text-amber-300 hover:text-amber-200 cursor-pointer"
@@ -366,7 +390,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
       {/* Body */}
       {clip.mode !== 'grid' || !grid ? (
         <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
-          {clip.mode === 'code' ? (
+          {!sourceIsLossy ? (
             <div className="text-xs text-zinc-300 max-w-lg">
               <strong className="text-zinc-100">{clip.name}</strong> is currently in{' '}
               <span className="font-mono text-amber-300">{clip.mode}</span> mode. Convert it to a
@@ -391,7 +415,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
               className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 cursor-pointer"
             >
               <Grid3X3 className="w-3.5 h-3.5" />
-              {clip.mode === 'code' ? 'Convert to Grid' : 'Convert anyway'}
+              {sourceIsLossy ? 'Convert anyway' : 'Convert to Grid'}
             </button>
             <button
               type="button"
@@ -408,7 +432,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
           track={track}
           notes={grid.notes}
           onChangeNotes={(fn) => updateClipGrid(track.id, clip.id, (g) => ({ ...g, notes: fn(g.notes) }))}
-          preview={compileGridToMini(grid)}
+          preview={gridMini}
           activeBar={safeActiveBar}
           activeStep={activeStep}
         />
@@ -418,6 +442,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
           track={track}
           clipId={clip.id}
           lane={openLane}
+          stepsPerBar={grid.stepsPerBar}
           activeBar={safeActiveBar}
           activeStep={activeStep}
         />

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { hasStepCollision, isTunedLane, laneNeedsResync, laneToNotes, notesToLane, remapLaneSteps, withoutStep } from './laneNotes';
+import { duplicateLaneBar, hasStepCollision, isTunedLane, laneNeedsResync, laneToNotes, notesToLane, remapLaneSteps, scaleNotes, withoutStep } from './laneNotes';
+import { compileGridToMini } from './compileGrid';
+import { createDefaultGrid } from '../types/project';
 import type { DrumLane } from '../types/project';
 
 describe('laneNotes', () => {
@@ -58,5 +60,26 @@ describe('laneNotes', () => {
     expect(laneNeedsResync(lane, notes)).toBe(false);
     expect(hasStepCollision(notes)).toBe(true);
     expect(hasStepCollision(notes.slice(0, 1))).toBe(false);
+  });
+  it('scaleNotes maps an 8-step lane onto the 16-step roll and back', () => {
+    const lane = { id: 'l', sound: 'bd', steps: [2] };
+    expect(scaleNotes(laneToNotes(lane), 2)).toMatchObject([{ step: 4, length: 2 }]);
+    const drawn = [{ id: 'n', pitch: 'c2', step: 12, length: 2 }];
+    expect(notesToLane(lane, scaleNotes(drawn, 0.5))).toMatchObject({ steps: [6] });
+    expect(scaleNotes([{ id: 'n', pitch: 'c2', step: 13, length: 1 }], 0.5)).toMatchObject([{ step: 6, length: 1 }]);
+  });
+  it('an untuned lane stays untuned after removing a step and switching 8 -> 16', () => {
+    const lane = { id: 'l', sound: 'oh', steps: [0, 2, 4] };
+    const out = remapLaneSteps(withoutStep(lane, 4), 8, 16);
+    expect(isTunedLane(out)).toBe(false);
+    const grid = { ...createDefaultGrid('drums'), stepsPerBar: 16 as const, drumLanes: [out] };
+    expect(compileGridToMini(grid)).not.toContain('@');
+  });
+  it('duplicateLaneBar copies pitch and length and clears stale destination data', () => {
+    const lane = { id: 'l', sound: '808', steps: [0, 4, 9], pitch: { 0: 'eb2', 9: 'g1' }, length: { 4: 3 }, chance: { 9: 0.5 } };
+    expect(duplicateLaneBar(lane, 0, 1, 8)).toEqual({
+      id: 'l', sound: '808', steps: [0, 4, 8, 12],
+      pitch: { 0: 'eb2', 8: 'eb2' }, length: { 4: 3, 12: 3 }, chance: {},
+    });
   });
 });
