@@ -374,8 +374,9 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
         <PianoRoll
           key={clip.id}
           track={track}
-          clip={clip}
-          grid={grid}
+          notes={grid.notes}
+          onChangeNotes={(fn) => updateClipGrid(track.id, clip.id, (g) => ({ ...g, notes: fn(g.notes) }))}
+          preview={compileGridToMini(grid)}
           activeBar={safeActiveBar}
           activeStep={activeStep}
         />

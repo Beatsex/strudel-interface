@@ -1,4 +1,7 @@
-import type { DrumLane } from '../types/project';
+import type { DrumLane, MelodicNote } from '../types/project';
+import { noteMidi } from './clipPreview';
+
+const BASE_PITCH = 'c2';
 
 type StepMap<T> = Record<number, T> | undefined;
 
@@ -44,5 +47,38 @@ export function remapLaneSteps(lane: DrumLane, from: 8 | 16, to: 8 | 16): DrumLa
   out.steps = [...seen].sort((a, b) => a - b);
   if (lane.pitch) out.pitch = pitch;
   if (lane.length) out.length = length;
+  return out;
+}
+
+/** One note per hit so the piano roll can edit a lane. */
+export function laneToNotes(lane: DrumLane): MelodicNote[] {
+  return lane.steps.map((step) => ({
+    id: `${lane.id}:${step}`,
+    pitch: lane.pitch?.[step] ?? BASE_PITCH,
+    step,
+    length: lane.length?.[step] ?? 1,
+  }));
+}
+
+/** Inverse of laneToNotes: one hit per step (higher pitch wins); default pitch/length are not stored. */
+export function notesToLane(lane: DrumLane, notes: MelodicNote[]): DrumLane {
+  const byStep = new Map<number, MelodicNote>();
+  for (const n of notes) {
+    const cur = byStep.get(n.step);
+    if (!cur || (noteMidi(n.pitch) ?? 0) > (noteMidi(cur.pitch) ?? 0)) byStep.set(n.step, n);
+  }
+  const steps = [...byStep.keys()].sort((a, b) => a - b);
+  const pitch: Record<number, string> = {};
+  const length: Record<number, number> = {};
+  for (const s of steps) {
+    const n = byStep.get(s)!;
+    if (noteMidi(n.pitch) !== noteMidi(BASE_PITCH)) pitch[s] = n.pitch;
+    if (n.length !== 1) length[s] = n.length;
+  }
+  const { pitch: _p, length: _l, chance, ...rest } = lane;
+  const out: DrumLane = { ...rest, steps };
+  if (Object.keys(pitch).length) out.pitch = pitch;
+  if (Object.keys(length).length) out.length = length;
+  if (chance) out.chance = Object.fromEntries(Object.entries(chance).filter(([k]) => byStep.has(Number(k))));
   return out;
 }
