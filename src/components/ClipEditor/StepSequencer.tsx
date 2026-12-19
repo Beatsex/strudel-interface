@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Plus, Trash2, Volume2 } from 'lucide-react';
+import { Piano, Plus, Trash2, Volume2 } from 'lucide-react';
+import { remapLaneSteps, withoutStep } from '../../compiler/laneNotes';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useProjectStore } from '../../store/useProjectStore';
 import type { ClipGrid, TimelineClip, Track } from '../../types/project';
+import { useContextMenu } from '../ContextMenu';
 
 /** Lane volume knob: drag up/down, arrow keys, double-click resets to full. */
 const LaneKnob: React.FC<{ value: number; label: string; onChange: (v: number) => void }> = ({ value, label, onChange }) => {
@@ -61,6 +63,7 @@ interface StepSequencerProps {
   grid: ClipGrid;
   activeBar: number;
   activeStep: number | null;
+  onOpenLane: (laneId: string) => void;
 }
 
 export const StepSequencer: React.FC<StepSequencerProps> = ({
@@ -69,7 +72,9 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
   grid,
   activeBar,
   activeStep,
+  onOpenLane,
 }) => {
+  const contextMenu = useContextMenu();
   const updateClipGrid = useProjectStore((s) => s.updateClipGrid);
   const paintModeRef = useRef<'add' | 'remove' | null>(null);
 
@@ -105,11 +110,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
         if (mode === 'add' && !has) {
           return { ...lane, steps: [...lane.steps, absStep].sort((a, b) => a - b) };
         }
-        if (mode === 'remove' && has) {
-          const chance = lane.chance ? { ...lane.chance } : undefined;
-          if (chance) delete chance[absStep];
-          return { ...lane, steps: lane.steps.filter((s) => s !== absStep), chance };
-        }
+        if (mode === 'remove' && has) return withoutStep(lane, absStep);
         return lane;
       }),
     }));
@@ -179,15 +180,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
     updateClipGrid(track.id, clip.id, (prev) => ({
       ...prev,
       stepsPerBar: nextSteps,
-      drumLanes: prev.drumLanes.map((lane) => {
-        const mapped = lane.steps.map((absStep) => {
-          const b = Math.floor(absStep / stepsPerBar);
-          const local = absStep % stepsPerBar;
-          const nextLocal = nextSteps === 8 ? Math.floor(local / 2) : local * 2;
-          return b * nextSteps + nextLocal;
-        });
-        return { ...lane, steps: Array.from(new Set(mapped)).sort((a, b) => a - b), chance: undefined };
-      }),
+      drumLanes: prev.drumLanes.map((lane) => remapLaneSteps(lane, stepsPerBar, nextSteps)),
     }));
   };
 
@@ -195,10 +188,9 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
     const barEnd = barOffset + stepsPerBar;
     updateClipGrid(track.id, clip.id, (prev) => ({
       ...prev,
-      drumLanes: prev.drumLanes.map((l) => ({
-        ...l,
-        steps: l.steps.filter((s) => s < barOffset || s >= barEnd),
-      })),
+      drumLanes: prev.drumLanes.map((l) =>
+        l.steps.filter((s) => s >= barOffset && s < barEnd).reduce(withoutStep, l),
+      ),
     }));
   };
 
@@ -286,7 +278,22 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
           {grid.drumLanes.map((lane) => {
             const activeSet = new Set(lane.steps);
             return (
-              <div key={lane.id} className={`flex items-center gap-2 ${lane.muted ? 'opacity-50' : ''}`}>
+              <div
+                key={lane.id}
+                className={`flex items-center gap-2 ${lane.muted ? 'opacity-50' : ''}`}
+                onContextMenu={(e) =>
+                  contextMenu.open(e, [
+                    { label: 'Open in piano roll', run: () => onOpenLane(lane.id) },
+                    { label: lane.muted ? 'Unmute' : 'Mute', run: () => patchLane(lane.id, { muted: !lane.muted }) },
+                    {
+                      label: 'Remove lane',
+                      danger: true,
+                      disabled: grid.drumLanes.length <= 1,
+                      run: () => handleRemoveLane(lane.id),
+                    },
+                  ])
+                }
+              >
                 {/* Audition button + lane sound token & delete */}
                 <div className="w-[200px] shrink-0 flex items-center gap-1.5">
                   <button
@@ -318,6 +325,15 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                     title="Use | for a random choice per hit, e.g. hh|oh"
                     className="w-full studio-well border border-white/10 rounded px-2 py-1.5 font-mono text-[11px] text-zinc-100 focus:outline-none focus:border-amber-400/70"
                   />
+                  <button
+                    type="button"
+                    aria-label={`Open ${lane.sound} in piano roll`}
+                    title="Edit pitch and length in the piano roll"
+                    onClick={() => onOpenLane(lane.id)}
+                    className="studio-btn p-1.5 rounded text-zinc-300 hover:text-amber-300 cursor-pointer shrink-0"
+                  >
+                    <Piano className="w-3 h-3" />
+                  </button>
                   {grid.drumLanes.length > 1 && (
                     <button
                       type="button"
@@ -354,6 +370,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                         }}
                         onContextMenu={(e) => {
                           e.preventDefault();
+                          e.stopPropagation();
                           if (isActive) cycleChance(lane.id, stepIdx);
                         }}
                         onPointerEnter={() => handleCellPointerEnter(lane.id, stepIdx)}
@@ -386,6 +403,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
           })}
         </div>
       </div>
+      {contextMenu.menu}
     </div>
   );
 };

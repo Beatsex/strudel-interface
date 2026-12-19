@@ -5,6 +5,7 @@ import { extractClipSourcePattern, seedGridFromPattern } from '../../compiler/se
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useProjectStore } from '../../store/useProjectStore';
 import { createDefaultGrid, detectTrackGridKind, type ClipGrid, type GridKind } from '../../types/project';
+import { LanePianoRoll } from './LanePianoRoll';
 import { PianoRoll } from './PianoRoll';
 import { StepSequencer } from './StepSequencer';
 
@@ -36,6 +37,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
   const updateClipGrid = useProjectStore((s) => s.updateClipGrid);
 
   const [activeBar, setActiveBar] = useState(0);
+  const [openLaneId, setOpenLaneId] = useState<string | null>(null);
   const [playPos, setPlayPos] = useState<{ bar: number | null; step: number | null }>({
     bar: null,
     step: null,
@@ -54,7 +56,12 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
   // Reset or clamp activeBar when switching clips or reducing grid bar count
   useEffect(() => {
     setActiveBar(0);
+    setOpenLaneId(null);
   }, [clip?.id]);
+
+  useEffect(() => {
+    if (openLaneId && !grid?.drumLanes.some((l) => l.id === openLaneId)) setOpenLaneId(null);
+  }, [openLaneId, grid]);
 
   useEffect(() => {
     if (activeBar >= barCount) {
@@ -112,11 +119,15 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
     );
   }
 
+  const openLane =
+    clip.mode === 'grid' && grid?.kind === 'drums' ? grid.drumLanes.find((l) => l.id === openLaneId) : undefined;
+
   const playingGridBar = playPos.bar;
   const activeStep = playPos.step;
 
   const handleSetGridKind = (nextKind: GridKind) => {
     updateClipGrid(track.id, clip.id, (prev) => ({ ...prev, kind: nextKind }));
+    setOpenLaneId(null);
   };
 
   const handleSetGridBars = (nextBars: 1 | 2 | 4) => {
@@ -192,7 +203,14 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-[var(--surface-well)]">
+    <div
+      className="flex-1 flex flex-col min-h-0 bg-[var(--surface-well)]"
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || !openLane || e.defaultPrevented) return;
+        if (e.target instanceof HTMLElement && e.target.closest('input, select, textarea')) return;
+        setOpenLaneId(null);
+      }}
+    >
       {/* Clip selector + multi-bar controls inside Clip Editor */}
       <div className="shrink-0 px-3 py-1.5 studio-chassis border-b border-transparent flex flex-wrap items-center justify-between gap-2 text-xs select-none">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -216,6 +234,20 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
               </option>
             ))}
           </select>
+          {openLane && (
+            <>
+              <span className="text-zinc-500">/</span>
+              <button
+                type="button"
+                aria-label="Back to step sequencer (Esc)"
+                title="Back to step sequencer (Esc)"
+                onClick={() => setOpenLaneId(null)}
+                className="studio-btn px-2 py-0.5 rounded font-mono text-[11px] text-amber-300 hover:text-amber-200 cursor-pointer"
+              >
+                {openLane.sound}
+              </button>
+            </>
+          )}
 
           {/* Multi-bar Grid length & page switcher */}
           {clip.mode === 'grid' && grid && (
@@ -380,6 +412,15 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
           activeBar={safeActiveBar}
           activeStep={activeStep}
         />
+      ) : openLane ? (
+        <LanePianoRoll
+          key={`${clip.id}:${openLane.id}`}
+          track={track}
+          clipId={clip.id}
+          lane={openLane}
+          activeBar={safeActiveBar}
+          activeStep={activeStep}
+        />
       ) : (
         <StepSequencer
           track={track}
@@ -387,6 +428,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
           grid={grid}
           activeBar={safeActiveBar}
           activeStep={activeStep}
+          onOpenLane={setOpenLaneId}
         />
       )}
     </div>
