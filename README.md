@@ -11,7 +11,7 @@ No install, no account.
 ## Quick start
 
 1. Open [PatchCycle](https://beatsex.github.io/strudel-interface/) in a current Chrome, Edge, Firefox or Safari.
-2. Press **Play** (or `Space`) to hear the *Midnight Electro* demo.
+2. Press **Play** (or `Space`) to hear the *Midnight Electro* demo, or pick one of the other [18 presets](#presets) in the project menu.
 3. Click a track on the left. Its patch opens below: change the notes, pick a voice, press ▶ on a module to hear it on its own.
 4. Double-click a clip to edit it in the step sequencer or piano roll.
 5. Want a blank slate? Pick **New empty project** in the project menu, then add a Synth, Drums or Code track.
@@ -33,6 +33,33 @@ No install, no account.
 ![Sample browser searching for 909 sounds](docs/screenshots/samples.png)
 
 **Read and keep the code.** The Strudel panel shows the code for the whole project as you work. Copy it, open it on strudel.cc, export WAV audio, save projects in the browser, or share a song as a link.
+
+## Presets
+
+18 demo projects to play, take apart and build on. Each is a full arrangement of three or four tracks with its own patches, so the project menu is also a quick tour of the modules.
+
+| Preset | BPM | What it shows |
+| --- | --- | --- |
+| Midnight Electro | 124 | Acid bass, pluck arp, pad, pattern and code clips |
+| Polyrhythm Techno | 132 | FM percussion over a 4/4 kick, raw modular code |
+| Ambient Chords | 88 | Voiced chords and a generative bell |
+| Lo-Fi Study Beat | 82 | Swung drums, tape crush, Rhodes ii-V-I, upright bass |
+| Deep House Night | 122 | 909 groove, chord stabs and bass ducked by the kick |
+| Liquid Drum & Bass | 174 | Two-step break, LFO-swept Reese bass, strings |
+| Trap 808 | 140 | 808 kit, hat rolls, saturated sub, music box hook |
+| Synthwave Drive | 100 | LinnDrum, octave bass, supersaw arp |
+| Dub Techno Haze | 118 | Filtered chord stabs into long echoes |
+| Ambient Drone | 70 | Pad, choir and scattered celesta, no drums |
+| Big Beat Breaks | 130 | Distorted break, fuzz bass, vowel lead |
+| Minimal Techno | 128 | Euclidean rims, FM bleeps, sidechained bass |
+| UK Garage 2-Step | 132 | Skippy kick, organ stabs, garage swing |
+| Afro Polyrhythms | 120 | Euclid 7/12 toms, 5/8 cowbell, kalimba |
+| Neo Soul Session | 88 | Laid-back kit, Rhodes voicings, walking bass, sax |
+| Chiptune Quest | 150 | Bitcrushed drums, square lead, triangle bass |
+| Roots Dub | 75 | One drop, guitar skank with tape echo, dub bass |
+| Industrial EBM | 125 | TR-707 metal, sequencer bass, brass stabs |
+
+Loading a preset replaces the open project; save your own work in **Projects** first. Every preset track is also listed under *Factory chains* in the patcher's **Presets** menu, so you can drop it into another project.
 
 ## Themes
 
