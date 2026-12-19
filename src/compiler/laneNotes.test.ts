@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isTunedLane, laneNeedsResync, laneToNotes, notesToLane, remapLaneSteps, withoutStep } from './laneNotes';
+import { hasStepCollision, isTunedLane, laneNeedsResync, laneToNotes, notesToLane, remapLaneSteps, withoutStep } from './laneNotes';
 import type { DrumLane } from '../types/project';
 
 describe('laneNotes', () => {
@@ -49,12 +49,14 @@ describe('laneNotes', () => {
     ];
     for (const lane of odd) expect(laneNeedsResync(lane, laneToNotes(lane))).toBe(false);
   });
-  it('laneNeedsResync fires when two notes share a step', () => {
+  it('a same-step collision is not a resync, but hasStepCollision sees it', () => {
     const lane = { id: 'l', sound: 'sd', steps: [4], pitch: { 4: 'g2' } };
     const notes = [
       { id: 'a', pitch: 'g2', step: 4, length: 1 },
       { id: 'b', pitch: 'c2', step: 4, length: 1 },
     ];
-    expect(laneNeedsResync(lane, notes)).toBe(true);
+    expect(laneNeedsResync(lane, notes)).toBe(false);
+    expect(hasStepCollision(notes)).toBe(true);
+    expect(hasStepCollision(notes.slice(0, 1))).toBe(false);
   });
 });
