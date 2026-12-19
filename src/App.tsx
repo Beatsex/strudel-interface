@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Grid3X3, Workflow } from 'lucide-react';
+import { Command, Grid3X3, Workflow } from 'lucide-react';
 import { compileProject } from './compiler/compileProject';
 import { ClipEditorDeck } from './components/ClipEditor/ClipEditorDeck';
+import { CommandPalette, OPEN_PALETTE_EVENT } from './components/CommandPalette';
 import { CodeInspectorDrawer } from './components/CodeInspector/CodeInspectorDrawer';
 import { TrackMixerDock } from './components/Mixer/TrackMixerDock';
 import { NodePatcher } from './components/NodeEditor/NodePatcher';
@@ -75,28 +76,6 @@ export const App: React.FC = () => {
     strudelEngine.stop();
   }, []);
 
-  // Spacebar Play/Stop shortcut when not typing in inputs
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code !== 'Space') return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-      e.preventDefault();
-      if (isPlaying) handleStop();
-      else void handlePlay();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isPlaying, handlePlay, handleStop]);
-
   const selectedTrackCompiled = compiled.tracks.find((t) => t.trackId === selectedTrackId);
 
   return (
@@ -110,6 +89,8 @@ export const App: React.FC = () => {
         onPlay={() => void handlePlay()}
         onStop={handleStop}
       />
+
+      <CommandPalette isPlaying={isPlaying} onPlay={handlePlay} onStop={handleStop} />
 
       {/* Upper DAW Arrangement Timeline */}
       <ArrangementTimeline
@@ -156,6 +137,16 @@ export const App: React.FC = () => {
               {bottomTab === 'clip' && (
                 <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-amber-400" />
               )}
+            </button>
+            <button
+              id="command-palette-btn"
+              type="button"
+              onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
+              title="Commands and shortcuts (Ctrl/Cmd+K)"
+              className="ml-auto flex items-center gap-1.5 px-2 text-[11px] text-zinc-500 hover:text-zinc-200 cursor-pointer"
+            >
+              <Command className="w-3.5 h-3.5" />
+              <span>Commands</span>
             </button>
           </nav>
 
