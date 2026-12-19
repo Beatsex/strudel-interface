@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useProjectStore } from '../../store/useProjectStore';
 import { compileGridToMini } from '../../compiler/compileGrid';
+import { noteMidi } from '../../compiler/clipPreview';
 import type { ClipGrid, MelodicNote, TimelineClip, Track } from '../../types/project';
 
 interface PianoRollProps {
@@ -85,7 +86,12 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     track.nodes.find((n) => n.type === 'notePattern')?.params.synth ??
     'sawtooth';
 
-  const [baseOctave, setBaseOctave] = useState(2);
+  // Open on the octave of the lowest note so an existing riff is in view
+  const [baseOctave, setBaseOctave] = useState(() => {
+    const midis = grid.notes.map((n) => noteMidi(n.pitch)).filter((m): m is number => m !== null);
+    if (midis.length === 0) return 2;
+    return Math.max(MIN_BASE_OCTAVE, Math.min(MAX_BASE_OCTAVE, Math.floor(Math.min(...midis) / 12) - 1));
+  });
   const [scaleRoot, setScaleRoot] = useState<string>(scaleNode?.params.root ?? 'off');
   const [scaleMode, setScaleMode] = useState<string>(scaleNode?.params.scaleMode ?? 'minor');
 
@@ -230,6 +236,43 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
           : [n],
       ),
     }));
+  };
+
+  // Keyboard editing of a focused note: arrows move, Shift+arrows change length, Alt+Up/Down velocity, Delete removes
+  const onNoteKey = (e: React.KeyboardEvent, note: MelodicNote) => {
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      handleDeleteNote(note.id);
+      return;
+    }
+    const dx = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    const dy = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0;
+    if (!dx && !dy) return;
+    e.preventDefault();
+    const local = note.step - barOffset;
+    let patch: Partial<MelodicNote> | null = null;
+    if (e.altKey && dy) {
+      patch = { velocity: Math.round(Math.max(0.05, Math.min(1, (note.velocity ?? 1) + dy * 0.1)) * 100) / 100 };
+    } else if (e.shiftKey && dx) {
+      patch = { length: Math.max(1, Math.min(STEPS - local, note.length + dx)) };
+    } else if (dx) {
+      patch = { step: barOffset + Math.max(0, Math.min(STEPS - note.length, local + dx)) };
+    } else {
+      const midi = noteMidi(note.pitch);
+      if (midi === null) return;
+      const next = midi + dy;
+      const pitch = `${NOTE_NAMES[((next % 12) + 12) % 12]}${Math.floor(next / 12) - 1}`;
+      patch = { pitch };
+      auditionPitch(pitch);
+    }
+    updateClipGrid(track.id, clip.id, (prev) => ({
+      ...prev,
+      notes: prev.notes.map((n) => (n.id === note.id ? { ...n, ...patch } : n)),
+    }));
+    // a pitch change remounts the note in another row: keep keyboard focus on it
+    requestAnimationFrame(() =>
+      rowsRef.current?.querySelector<HTMLElement>(`[data-note-id="${note.id}"]`)?.focus(),
+    );
   };
 
   const setVelocityAt = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -542,6 +585,11 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                             e.preventDefault();
                             handleDeleteNote(note.id);
                           }}
+                          tabIndex={0}
+                          data-note-id={note.id}
+                          role="button"
+                          aria-label={`${row.label} at step ${localStep + 1}, ${note.length} steps, velocity ${Math.round((note.velocity ?? 1) * 100)}%. Arrows move, Shift plus arrows change length, Alt plus up or down changes velocity, Delete removes.`}
+                          onKeyDown={(e) => onNoteKey(e, note)}
                           style={{
                             opacity: 0.45 + 0.55 * (note.velocity ?? 1),
                             left: `calc(${leftPct}% + 1px)`,
@@ -550,7 +598,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                             boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.32)',
                           }}
                           title={`${row.label}, step ${localStep + 1}, ${note.length} steps, velocity ${Math.round((note.velocity ?? 1) * 100)}%. Drag to move, right-click to delete, drag the right edge to resize.`}
-                          className={`absolute top-0.5 bottom-0.5 rounded-[3px] border flex items-center justify-between px-1.5 text-[10px] font-mono font-bold text-zinc-950 touch-none z-10 overflow-hidden ${tool === 'slice' ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'} ${
+                          className={`absolute top-0.5 bottom-0.5 rounded-[3px] border flex items-center justify-between px-1.5 text-[10px] font-mono font-bold text-zinc-950 touch-none z-10 overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-400 ${tool === 'slice' ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'} ${
                             isSounding ? 'border-white' : 'border-black/30'
                           }`}
                         >

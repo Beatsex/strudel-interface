@@ -62,9 +62,9 @@ const TrackMiniMeter: React.FC<{ trackId: string; color: string }> = ({ trackId,
   return (
     <div className="mt-1 h-1 w-full studio-well rounded-full overflow-hidden">
       <div
-        className="h-full rounded-full transition-all duration-75"
+        className="h-full w-full rounded-full origin-left transition-transform duration-75"
         style={{
-          width: `${Math.round(gainToFader(level) * 100)}%`,
+          transform: `scaleX(${Math.round(gainToFader(level) * 100) / 100})`,
           backgroundColor: level >= 1 ? '#f87171' : color,
         }}
       />
