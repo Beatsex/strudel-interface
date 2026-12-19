@@ -199,7 +199,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
           selectClip(track.id, clip.id);
           contextMenu.open(e, [
             { label: 'Edit clip', run: () => openClipEditor(track.id, clip.id) },
-            { label: 'Duplicate', shortcut: 'Ctrl+D', run: () => duplicateClip(track.id, clip.id) },
+            { label: 'Duplicate', shortcut: 'Ctrl+B', run: () => duplicateClip(track.id, clip.id) },
             { label: 'Play from here', run: () => strudelEngine.seek(clip.startBar - effectiveStart) },
             { label: 'Delete', shortcut: 'Del', danger: true, run: () => deleteClip(track.id, clip.id) },
           ]);
