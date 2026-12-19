@@ -334,12 +334,18 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
       {/* Body */}
       {clip.mode !== 'grid' || !grid ? (
         <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
-          <div className="text-xs text-zinc-300 max-w-lg">
-            <strong className="text-zinc-100">{clip.name}</strong> is currently in{' '}
-            <span className="font-mono text-amber-300">{clip.mode}</span> mode. Convert it to a
-            visual <strong className="text-zinc-100">Grid</strong> to edit in the{' '}
-            {detectedKind === 'drums' ? 'Step Sequencer' : 'Piano Roll'}.
-          </div>
+          {clip.mode === 'code' ? (
+            <div className="text-xs text-zinc-300 max-w-lg">
+              <strong className="text-zinc-100">{clip.name}</strong> is currently in{' '}
+              <span className="font-mono text-amber-300">{clip.mode}</span> mode. Convert it to a
+              visual <strong className="text-zinc-100">Grid</strong> to edit in the{' '}
+              {detectedKind === 'drums' ? 'Step Sequencer' : 'Piano Roll'}.
+            </div>
+          ) : (
+            <div className="text-xs text-zinc-300 max-w-lg">
+              This clip has rhythms the 16-step grid can&apos;t show exactly. Converting rounds them.
+            </div>
+          )}
           {sourcePatternPreview && (
             <div className="max-w-lg px-3 py-1.5 rounded studio-well border border-transparent font-mono text-[11px] text-amber-200/90 break-all">
               &quot;{sourcePatternPreview}&quot;
@@ -353,7 +359,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
               className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 cursor-pointer"
             >
               <Grid3X3 className="w-3.5 h-3.5" />
-              Convert to Grid
+              {clip.mode === 'code' ? 'Convert to Grid' : 'Convert anyway'}
             </button>
             <button
               type="button"
