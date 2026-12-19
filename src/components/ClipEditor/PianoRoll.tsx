@@ -102,7 +102,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
         const name = NOTE_NAMES[pc];
         rows.push({
           pitch: `${name}${oct}`,
-          label: `${name.toUpperCase()}${oct}`,
+          label: `${name[0].toUpperCase()}${name.slice(1)}${oct}`,
           pc,
           isBlack: BLACK_KEY_INDEXES.has(pc),
         });
