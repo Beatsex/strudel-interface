@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Plus, Trash2, Volume2 } from 'lucide-react';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useProjectStore } from '../../store/useProjectStore';
@@ -7,6 +7,7 @@ import type { ClipGrid, TimelineClip, Track } from '../../types/project';
 /** Lane volume knob: drag up/down, arrow keys, double-click resets to full. */
 const LaneKnob: React.FC<{ value: number; label: string; onChange: (v: number) => void }> = ({ value, label, onChange }) => {
   const drag = useRef<{ y: number; v: number } | null>(null);
+  const [showValue, setShowValue] = useState(false);
   const set = (v: number) => onChange(Math.round(Math.max(0, Math.min(1, v)) * 100) / 100);
   const angle = -135 + value * 270;
   return (
@@ -22,9 +23,15 @@ const LaneKnob: React.FC<{ value: number; label: string; onChange: (v: number) =
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         drag.current = { y: e.clientY, v: value };
+        setShowValue(true);
       }}
       onPointerMove={(e) => drag.current && set(drag.current.v + (drag.current.y - e.clientY) / 120)}
-      onPointerUp={() => (drag.current = null)}
+      onPointerUp={() => {
+        drag.current = null;
+        setShowValue(false);
+      }}
+      onFocus={(e) => e.currentTarget.matches(':focus-visible') && setShowValue(true)}
+      onBlur={() => setShowValue(false)}
       onDoubleClick={() => set(1)}
       onKeyDown={(e) => {
         const d = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 0.05 : e.key === 'ArrowDown' || e.key === 'ArrowLeft' ? -0.05 : 0;
@@ -39,6 +46,11 @@ const LaneKnob: React.FC<{ value: number; label: string; onChange: (v: number) =
         className="absolute left-1/2 top-[3px] w-[2px] h-[9px] -ml-px bg-zinc-950 origin-[50%_9px]"
         style={{ transform: `rotate(${angle}deg)` }}
       />
+      {showValue && (
+        <span className="absolute left-1/2 -top-6 -translate-x-1/2 px-1 rounded bg-[var(--surface-3)] font-mono text-[10px] text-zinc-100 tabular-nums whitespace-nowrap pointer-events-none z-10">
+          {Math.round(value * 100)}%
+        </span>
+      )}
     </div>
   );
 };
@@ -283,7 +295,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                     aria-pressed={!lane.muted}
                     title={lane.muted ? 'Lane muted. Click to unmute.' : 'Lane on. Click to mute.'}
                     onClick={() => patchLane(lane.id, { muted: !lane.muted })}
-                    className="w-4 h-4 shrink-0 flex items-center justify-center cursor-pointer"
+                    className="w-6 h-6 shrink-0 flex items-center justify-center cursor-pointer"
                   >
                     <span className={`w-2.5 h-2.5 rounded-full ${lane.muted ? 'bg-zinc-600/60' : 'bg-emerald-400'}`} />
                   </button>
@@ -311,7 +323,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                       type="button"
                       onClick={() => handleRemoveLane(lane.id)}
                       title="Remove lane"
-                      className="p-1 rounded text-zinc-500 hover:text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+                      className="p-1.5 rounded text-zinc-500 hover:text-rose-400 hover:bg-rose-500/15 cursor-pointer"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
