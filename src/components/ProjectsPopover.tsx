@@ -11,6 +11,16 @@ import {
   type SavedProject,
 } from '../store/persistence';
 
+/** Save the open project under `name` (default: its own name). Throws when browser storage is full. */
+export function saveCurrentProject(name = useProjectStore.getState().project.name): SavedProject[] {
+  const { project } = useProjectStore.getState();
+  // A saved copy of a preset becomes its own project, so the preset picker stops showing the preset.
+  const id = PRESET_PROJECTS.some((p) => p.id === project.id) ? `prj_${Date.now().toString(36)}` : project.id;
+  const list = saveProject(name, { ...project, id });
+  useProjectStore.setState((st) => ({ project: { ...st.project, id, name } }));
+  return list;
+}
+
 export const ProjectsPopover: React.FC = () => {
   const project = useProjectStore((s) => s.project);
   const importProject = useProjectStore((s) => s.importProject);
@@ -34,10 +44,7 @@ export const ProjectsPopover: React.FC = () => {
     const name = nameInput.trim();
     if (!name) return;
     try {
-      // A saved copy of a preset becomes its own project, so the preset picker stops showing the preset.
-      const id = PRESET_PROJECTS.some((p) => p.id === project.id) ? `prj_${Date.now().toString(36)}` : project.id;
-      setSaved(saveProject(name, { ...project, id }));
-      useProjectStore.setState((s) => ({ project: { ...s.project, id, name } }));
+      setSaved(saveCurrentProject(name));
       setStatus({ text: `Saved "${name}" in this browser` });
     } catch {
       setStatus({ text: 'Browser storage is full. Delete a saved project and try again.', error: true });

@@ -4,6 +4,7 @@ import { Search } from 'lucide-react';
 import { type Command, filterCommands, formatShortcut, isTypingTarget, matchesShortcut } from '../commands';
 import { PRESET_PROJECTS } from '../store/presets';
 import { strudelEngine } from '../engine/strudelEngine';
+import { saveCurrentProject } from './ProjectsPopover';
 import { THEMES, applyTheme } from '../theme';
 import { setTooltips, tooltipsEnabled } from '../tooltips';
 import { useProjectStore } from '../store/useProjectStore';
@@ -49,12 +50,30 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
       id: 'clip.duplicate',
       group: 'Clip',
       label: 'Duplicate selected clip',
-      shortcut: 'D',
+      shortcut: 'Mod+B',
+      keys: ['D'],
       run: () => {
         const { selectedTrackId, selectedClipId, duplicateClip } = s();
         if (selectedClipId) duplicateClip(selectedTrackId, selectedClipId);
       },
     },
+    {
+      id: 'clip.delete',
+      group: 'Clip',
+      label: 'Delete selected clip',
+      shortcut: 'Delete',
+      evenIfHandled: true,
+      run: () => {
+        // A selected module or cable takes Del; only otherwise does it delete the clip
+        if (document.querySelector('.react-flow__node.selected, .react-flow__edge.selected')) return;
+        const { selectedTrackId, selectedClipId, deleteClip } = s();
+        if (selectedClipId) deleteClip(selectedTrackId, selectedClipId);
+      },
+    },
+    { id: 'project.save', group: 'Project', label: 'Save project in this browser', shortcut: 'Mod+S', run: () => saveCurrentProject() },
+    { id: 'view.fl.patch', group: 'View', label: 'Show patcher', shortcut: 'F5', run: () => s().setBottomTab('patch') },
+    { id: 'view.fl.steps', group: 'View', label: 'Show step sequencer / piano roll', shortcut: 'F6', keys: ['F7'], run: () => s().setBottomTab('clip') },
+    { id: 'view.fl.mixer', group: 'View', label: 'Toggle mixer', shortcut: 'F9', run: () => s().toggleMixer() },
     ...(Object.keys(NODE_TEMPLATES) as PatchNodeType[]).map((type) => ({
       id: `module.add.${type}`,
       group: 'Module',
@@ -95,9 +114,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isPlaying, onPla
         return;
       }
       // defaultPrevented: a focused control (splitter, canvas) already used the key
-      if (open || e.repeat || e.defaultPrevented || isTypingTarget(e.target)) return;
-      const cmd = commands.find((c) => c.shortcut && matchesShortcut(e, c.shortcut));
-      if (!cmd) return;
+      if (open || e.repeat || isTypingTarget(e.target)) return;
+      const cmd = commands.find((c) =>
+        [c.shortcut, ...(c.keys ?? [])].some((k) => k && matchesShortcut(e, k)),
+      );
+      if (!cmd || (e.defaultPrevented && !cmd.evenIfHandled)) return;
       e.preventDefault();
       cmd.run();
     };

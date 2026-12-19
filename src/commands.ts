@@ -4,6 +4,10 @@ export interface Command {
   group: string;
   /** e.g. "Space", "M", "[", "Mod+K" (Mod = Cmd on Mac, Ctrl elsewhere). */
   shortcut?: string;
+  /** More keys that run it, not shown (e.g. the older single-key form next to an FL-style combo). */
+  keys?: string[];
+  /** Run even if another handler already called preventDefault (the patch canvas does for Delete). */
+  evenIfHandled?: boolean;
   run: () => void;
 }
 
