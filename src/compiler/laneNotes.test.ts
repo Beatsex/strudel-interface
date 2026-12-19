@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isTunedLane, laneNeedsResync, laneToNotes, notesToLane, remapLaneSteps, withoutStep } from './laneNotes';
+import type { DrumLane } from '../types/project';
 
 describe('laneNotes', () => {
   it('withoutStep drops the step and its pitch, length and chance', () => {
@@ -38,5 +39,22 @@ describe('laneNotes', () => {
     expect(laneNeedsResync({ ...lane, pitch: {} }, local)).toBe(false);
     expect(laneNeedsResync({ ...lane, steps: [4, 8] }, local)).toBe(true);
     expect(laneNeedsResync({ ...lane, pitch: { 4: 'eb2' } }, local)).toBe(true);
+  });
+  it('laneNeedsResync settles for odd stored lanes', () => {
+    const odd: DrumLane[] = [
+      { id: 'l', sound: 'sd', steps: [4], chance: { 4: 0.5, 9: 0.25 } }, // orphan chance
+      { id: 'l', sound: 'sd', steps: [4], pitch: { 4: 'c2' }, length: { 4: 1 } }, // stored defaults
+      { id: 'l', sound: 'sd', steps: [4], pitch: { 7: 'eb2' }, length: { 7: 3 } }, // orphan pitch/length
+      { id: 'l', sound: 'sd', steps: [8, 4, 4], pitch: { 8: 'g1' } }, // unsorted, duplicate
+    ];
+    for (const lane of odd) expect(laneNeedsResync(lane, laneToNotes(lane))).toBe(false);
+  });
+  it('laneNeedsResync fires when two notes share a step', () => {
+    const lane = { id: 'l', sound: 'sd', steps: [4], pitch: { 4: 'g2' } };
+    const notes = [
+      { id: 'a', pitch: 'g2', step: 4, length: 1 },
+      { id: 'b', pitch: 'c2', step: 4, length: 1 },
+    ];
+    expect(laneNeedsResync(lane, notes)).toBe(true);
   });
 });
