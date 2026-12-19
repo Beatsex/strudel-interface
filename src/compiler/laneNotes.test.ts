@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isTunedLane, remapLaneSteps, withoutStep } from './laneNotes';
+import { isTunedLane, laneToNotes, notesToLane, remapLaneSteps, withoutStep } from './laneNotes';
 
 describe('laneNotes', () => {
   it('withoutStep drops the step and its pitch, length and chance', () => {
@@ -18,5 +18,17 @@ describe('laneNotes', () => {
   it('isTunedLane needs a pitch or length entry', () => {
     expect(isTunedLane({ id: 'l', sound: 'bd', steps: [0], pitch: {} })).toBe(false);
     expect(isTunedLane({ id: 'l', sound: 'bd', steps: [0], length: { 0: 2 } })).toBe(true);
+  });
+  it('round-trips a lane through notes', () => {
+    const lane = { id: 'l', sound: '808', steps: [0, 8], pitch: { 8: 'eb2' }, length: { 8: 4 } };
+    expect(notesToLane(lane, laneToNotes(lane))).toEqual(lane);
+  });
+  it('keeps one hit per step, the higher pitch wins', () => {
+    const lane = { id: 'l', sound: '808', steps: [] };
+    const out = notesToLane(lane, [
+      { id: 'a', pitch: 'c2', step: 4, length: 1 },
+      { id: 'b', pitch: 'g2', step: 4, length: 2 },
+    ]);
+    expect(out).toMatchObject({ steps: [4], pitch: { 4: 'g2' }, length: { 4: 2 } });
   });
 });
