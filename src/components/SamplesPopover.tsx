@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useMenu } from './useMenu';
 import { Copy, FileAudio, Link2, Plus, Search, Trash2, Upload, Volume2, X } from 'lucide-react';
 import { filterSounds, type SampleSound } from '../engine/sampleCatalog';
 import { strudelEngine } from '../engine/strudelEngine';
@@ -133,7 +134,7 @@ export const SamplesPopover: React.FC = () => {
   const addCustomSample = useProjectStore((s) => s.addCustomSample);
   const removeCustomSample = useProjectStore((s) => s.removeCustomSample);
 
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useMenu();
   const [urlInput, setUrlInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

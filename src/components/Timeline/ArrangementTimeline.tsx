@@ -6,6 +6,7 @@ import { gainToFader } from '../../engine/units';
 import { useProjectStore } from '../../store/useProjectStore';
 import type { TimelineClip, Track } from '../../types/project';
 import { ClipInspectorBar } from './ClipInspectorBar';
+import { useContextMenu } from '../ContextMenu';
 
 const BAR_WIDTH = 72;
 const ROW_HEIGHT = 48;
@@ -81,6 +82,9 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
   const renameTrack = useProjectStore((s) => s.renameTrack);
   const updateTrackMixer = useProjectStore((s) => s.updateTrackMixer);
   const addClip = useProjectStore((s) => s.addClip);
+  const deleteClip = useProjectStore((s) => s.deleteClip);
+  const duplicateClip = useProjectStore((s) => s.duplicateClip);
+  const contextMenu = useContextMenu();
   const updateClip = useProjectStore((s) => s.updateClip);
   const setLoopRange = useProjectStore((s) => s.setLoopRange);
 
@@ -191,6 +195,15 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
           e.stopPropagation();
           openClipEditor(track.id, clip.id);
         }}
+        onContextMenu={(e) => {
+          selectClip(track.id, clip.id);
+          contextMenu.open(e, [
+            { label: 'Edit clip', run: () => openClipEditor(track.id, clip.id) },
+            { label: 'Duplicate', shortcut: 'Ctrl+D', run: () => duplicateClip(track.id, clip.id) },
+            { label: 'Play from here', run: () => strudelEngine.seek(clip.startBar - effectiveStart) },
+            { label: 'Delete', shortcut: 'Del', danger: true, run: () => deleteClip(track.id, clip.id) },
+          ]);
+        }}
         onPointerMove={handlePointerMove}
         onPointerUp={endPointerDrag}
         style={{
@@ -276,6 +289,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
       aria-label="Arrangement Timeline"
       className="flex-1 flex flex-col min-h-0 bg-[var(--surface-0)]"
     >
+      {contextMenu.menu}
       <div className="flex-1 flex min-h-0 overflow-y-auto">
         {/* Left Track Headers Column */}
         <div className="w-[232px] shrink-0 studio-chassis border-r border-transparent flex flex-col select-none">
@@ -294,6 +308,15 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
               <div
                 key={track.id}
                 onClick={() => selectTrack(track.id)}
+                onContextMenu={(e) => {
+                  selectTrack(track.id);
+                  contextMenu.open(e, [
+                    { label: 'Rename', run: () => setEditingTrackId(track.id) },
+                    { label: track.mixer.muted ? 'Unmute' : 'Mute', run: () => updateTrackMixer(track.id, { muted: !track.mixer.muted }) },
+                    { label: track.mixer.solo ? 'Unsolo' : 'Solo', run: () => updateTrackMixer(track.id, { solo: !track.mixer.solo }) },
+                    { label: 'Delete track', danger: true, run: () => deleteTrack(track.id) },
+                  ]);
+                }}
                 style={{ height: ROW_HEIGHT }}
                 className={`relative px-2.5 border-b border-transparent flex items-center gap-2 cursor-pointer transition-colors ${
                   isSelected ? 'bg-white/[0.065]' : 'hover:bg-white/[0.03]'
@@ -522,6 +545,13 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                     key={track.id}
                     onClick={() => selectTrack(track.id)}
                     onDoubleClick={(e) => handleLaneDoubleClick(track, e)}
+                    onContextMenu={(e) => {
+                      const bar = Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left) / BAR_WIDTH);
+                      contextMenu.open(e, [
+                        { label: `Add clip at bar ${bar + 1}`, run: () => addClip(track.id, bar, 2) },
+                        { label: `Play from bar ${bar + 1}`, run: () => strudelEngine.seek(bar - effectiveStart) },
+                      ]);
+                    }}
                     style={{ height: ROW_HEIGHT }}
                     title="Double-click an empty bar to add a clip"
                     className={`relative border-b border-transparent flex ${
