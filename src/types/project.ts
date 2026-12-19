@@ -215,7 +215,7 @@ export interface TimelineClip {
 }
 
 export interface TrackMixer {
-  gain: number; // 0 .. 1.5
+  gain: number; // linear amplitude; the fader reaches 0 .. 2 (+6 dB)
   pan: number; // 0 .. 1 (0.5 = center)
   muted: boolean;
   solo: boolean;

@@ -14,7 +14,22 @@ const SampleBrowser: React.FC = () => {
   const [sounds, setSounds] = useState<SampleSound[]>(() => strudelEngine.listSampleSounds());
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [copied, setCopied] = useState('');
+
+  const loadPacks = async () => {
+    setLoading(true);
+    setLoadError('');
+    try {
+      if (!(await strudelEngine.loadSamplePacks())) {
+        setLoadError('Could not reach the GitHub sample packs. Check your connection and try again.');
+      }
+    } catch (err) {
+      setLoadError(`Audio could not start: ${err instanceof Error ? err.message : 'unknown error'}`);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     // A pack registers each sound separately; coalesce the burst into one update per frame.
@@ -43,19 +58,16 @@ const SampleBrowser: React.FC = () => {
   if (sounds.length === 0) {
     return (
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] text-zinc-400">
-          {loading ? 'Loading the GitHub sample packs…' : 'The GitHub sample packs load when audio starts.'}
+        <span role="status" className={`text-[11px] ${loadError ? 'text-rose-300' : 'text-zinc-400'}`}>
+          {loading ? 'Loading the GitHub sample packs…' : loadError || 'The GitHub sample packs load when audio starts.'}
         </span>
         <button
           type="button"
           disabled={loading}
-          onClick={() => {
-            setLoading(true);
-            void strudelEngine.unlockAudio();
-          }}
+          onClick={() => void loadPacks()}
           className="studio-btn px-2.5 py-1.5 rounded text-[11px] font-medium text-zinc-100 disabled:opacity-45 cursor-pointer shrink-0"
         >
-          Load packs
+          {loadError ? 'Try again' : 'Load packs'}
         </button>
       </div>
     );

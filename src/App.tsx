@@ -3,7 +3,7 @@ import { Command, Grid3X3, Radio, Workflow } from 'lucide-react';
 import { compileLiveRuntime, compileProject } from './compiler/compileProject';
 import { ClipEditorDeck } from './components/ClipEditor/ClipEditorDeck';
 import { CommandPalette, OPEN_PALETTE_EVENT } from './components/CommandPalette';
-import { PANEL_DEFAULTS, Splitter, usePanelSizes, useViewport } from './components/Splitter';
+import { PANEL_DEFAULTS, Splitter, clamp, usePanelSizes, useViewport } from './components/Splitter';
 import { SceneLaunchGrid } from './components/Live/SceneLaunchGrid';
 import { CodeInspectorDrawer } from './components/CodeInspector/CodeInspectorDrawer';
 import { TrackMixerDock } from './components/Mixer/TrackMixerDock';
@@ -102,14 +102,13 @@ export const App: React.FC = () => {
 
   const [sizes, setSize] = usePanelSizes();
   const viewport = useViewport();
-  // Limits keep every panel usable: the deck below the timeline and the editing area left of the docks never collapse.
-  const limits = {
-    timeline: { min: 140, max: viewport.h - 48 - 260 },
-    code: { min: 260, max: Math.min(720, viewport.w - 560 - (showMixer ? 200 : 0)) },
-    mixer: { min: 200, max: Math.min(560, viewport.w - 560 - (showCodeInspector ? sizes.code : 0)) },
-  };
-  const fit = (name: keyof typeof limits) =>
-    Math.min(Math.max(sizes[name], limits[name].min), Math.max(limits[name].min, limits[name].max));
+  // Limits keep every panel usable: the deck below the arrangement and the editing area left of the docks never collapse.
+  const arrangementLimits = { min: 140, max: viewport.h - 48 - 260 };
+  const codeLimits = { min: 260, max: Math.min(720, viewport.w - 560 - (showMixer ? 200 : 0)) };
+  const codeWidth = clamp(sizes.code, codeLimits.min, codeLimits.max);
+  const mixerLimits = { min: 200, max: Math.min(560, viewport.w - 560 - (showCodeInspector ? codeWidth : 0)) };
+  const limits = { arrangement: arrangementLimits, code: codeLimits, mixer: mixerLimits };
+  const fit = (name: keyof typeof limits) => clamp(sizes[name], limits[name].min, limits[name].max);
 
   return (
     <div className="w-screen h-screen flex flex-col bg-[var(--surface-0)] text-[var(--text-primary)] overflow-hidden">
@@ -125,10 +124,10 @@ export const App: React.FC = () => {
 
       <CommandPalette isPlaying={isPlaying} onPlay={handlePlay} onStop={handleStop} />
 
-      {/* Song-level panels (timeline, code) frame the selected track's deck; every divider is draggable. */}
+      {/* Project-wide panels (arrangement, code) frame the selected track's deck; every divider is draggable. */}
       <div className="flex-1 flex min-h-0 overflow-hidden">
         <div className="flex-1 flex flex-col min-w-0 min-h-0">
-          <div className="shrink-0 flex flex-col min-h-0" style={{ height: fit('timeline') }}>
+          <div className="shrink-0 flex flex-col min-h-0" style={{ height: fit('arrangement') }}>
             <ArrangementTimeline
               isPlaying={isPlaying}
               loopLength={compiled.loopLength}
@@ -136,12 +135,12 @@ export const App: React.FC = () => {
           </div>
           <Splitter
             orientation="horizontal"
-            label="Timeline height"
-            value={fit('timeline')}
-            min={limits.timeline.min}
-            max={limits.timeline.max}
-            defaultValue={PANEL_DEFAULTS.timeline}
-            onChange={(v) => setSize('timeline', v)}
+            label="Arrangement height"
+            value={fit('arrangement')}
+            min={limits.arrangement.min}
+            max={limits.arrangement.max}
+            defaultValue={PANEL_DEFAULTS.arrangement}
+            onChange={(v) => setSize('arrangement', v)}
           />
 
           <main className="flex-1 flex min-h-0 overflow-hidden">

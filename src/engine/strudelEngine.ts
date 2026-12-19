@@ -188,6 +188,8 @@ class StrudelEngine {
       ]);
       // Only advertise KIT when at least one sample manifest actually loaded
       this.samplesLoaded = results.some((r) => r.status === 'fulfilled');
+      // Nothing loaded (offline?): forget this attempt so the next unlock or "Try again" fetches again.
+      if (!this.samplesLoaded) this.samplesLoadingPromise = null;
       this.emitStatus();
     } catch {
       // Built-in synths and ZZFX still work offline even if sample CDNs are unreachable
@@ -340,6 +342,13 @@ class StrudelEngine {
       now,
       0.28,
     );
+  }
+
+  /** Start audio (needs a user gesture) and wait for the default packs. Resolves true if at least one pack loaded. */
+  async loadSamplePacks(): Promise<boolean> {
+    await this.unlockAudio();
+    await this.samplesLoadingPromise;
+    return this.samplesLoaded;
   }
 
   /** Every loaded sample sound (GitHub packs, added packs, uploads), sorted by name. */

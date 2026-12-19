@@ -1,9 +1,9 @@
 @import "tailwindcss";
 @import "@xyflow/react/dist/style.css";
 
-/* zinc-500 was 3.6:1 on our panels (WCAG AA needs 4.5:1); lifted just enough to pass while staying dimmer than zinc-400 */
+/* zinc-500 was 3.6:1 on our panels (WCAG AA needs 4.5:1); lifted to pass on every surface up to surface-3 (hover/selected) while staying dimmer than zinc-400 */
 @theme {
-  --color-zinc-500: oklch(0.63 0.016 285.938);
+  --color-zinc-500: oklch(0.67 0.016 285.938);
 }
 
 @layer base {

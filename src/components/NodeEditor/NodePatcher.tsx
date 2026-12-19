@@ -12,7 +12,7 @@ import {
   type Node,
   type NodeChange,
 } from '@xyflow/react';
-import { chainViewport } from './chainViewport';
+import { patchViewport } from './patchViewport';
 import { AlertTriangle, ChevronDown, Plus } from 'lucide-react';
 import { useProjectStore } from '../../store/useProjectStore';
 import { NODE_TEMPLATES, type PatchNodeType } from '../../types/project';
@@ -79,12 +79,12 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
       const nodes = getNodes();
       if (!pane || nodes.length === 0) return;
       const bounds = getNodesBounds(nodes);
-      // Nodes are measured after their first paint; wait for real sizes before placing the view.
+      // Modules are measured after their first paint; wait for real sizes before placing the view.
       if (bounds.width === 0 && triesLeft > 0) {
         timer = setTimeout(() => apply(triesLeft - 1), 50);
         return;
       }
-      void setViewport(chainViewport(bounds, pane.clientWidth, pane.clientHeight), { duration: 180 });
+      void setViewport(patchViewport(bounds, pane.clientWidth, pane.clientHeight), { duration: 180 });
     };
     timer = setTimeout(() => apply(10), 35);
     return () => clearTimeout(timer);

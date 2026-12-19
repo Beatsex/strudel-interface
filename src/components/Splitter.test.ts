@@ -9,7 +9,7 @@ describe('parsePanelSizes', () => {
   });
 
   it('keeps valid sizes and rejects invalid ones per panel', () => {
-    const sizes = parsePanelSizes(JSON.stringify({ timeline: 410.6, mixer: -5, code: 'wide', extra: 9 }));
-    expect(sizes).toEqual({ timeline: 411, mixer: PANEL_DEFAULTS.mixer, code: PANEL_DEFAULTS.code });
+    const sizes = parsePanelSizes(JSON.stringify({ arrangement: 410.6, mixer: -5, code: 'wide', extra: 9 }));
+    expect(sizes).toEqual({ arrangement: 411, mixer: PANEL_DEFAULTS.mixer, code: PANEL_DEFAULTS.code });
   });
 });
