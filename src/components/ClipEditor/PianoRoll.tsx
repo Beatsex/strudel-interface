@@ -248,7 +248,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
         <div className="flex flex-wrap items-center gap-3">
           {/* Octave range control */}
           <div className="flex items-center gap-1">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+            <span className="text-[10px] font-semibold text-zinc-400">
               Range
             </span>
             <div className="flex items-center studio-well border border-white/10 rounded px-1 py-0.5 gap-1">
@@ -278,7 +278,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
 
           {/* Scale Highlight selector */}
           <div className="flex items-center gap-1.5">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+            <span className="text-[10px] font-semibold text-zinc-400">
               Scale
             </span>
             <select
@@ -336,7 +336,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
         <div className="min-w-[580px] flex flex-col">
           {/* Sticky step numbers header */}
           <div className="sticky top-0 z-20 flex bg-[var(--surface-1)] border-b border-white/10">
-            <div className="w-14 shrink-0 border-r border-white/10 px-2 py-1 text-[9px] font-mono uppercase text-zinc-500">
+            <div className="w-14 shrink-0 border-r border-white/10 px-2 py-1 text-[10px] text-zinc-500">
               Key
             </div>
             <div

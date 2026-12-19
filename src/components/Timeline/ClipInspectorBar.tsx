@@ -21,7 +21,7 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
           className="w-2.5 h-2.5 rounded-sm shrink-0"
           style={{ backgroundColor: track.color }}
         />
-        <span className="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">
+        <span className="text-[10px] text-zinc-400 font-semibold">
           Clip
         </span>
         <input

@@ -154,12 +154,9 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           </div>
           {/* Brand text stays for screen readers but frees header width below xl. */}
           <div className="leading-tight sr-only xl:not-sr-only">
-            <h1 className="text-xs font-semibold tracking-wider text-zinc-100 uppercase">
+            <h1 className="text-xs font-semibold text-zinc-100">
               PatchCycle
             </h1>
-            <div className="text-[10px] text-zinc-400">
-              Powered by Strudel
-            </div>
           </div>
         </div>
 
@@ -237,20 +234,20 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             type="button"
             onClick={isPlaying ? onStop : onPlay}
             title={isPlaying ? 'Stop (Space)' : 'Play (Space)'}
-            className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs font-semibold tracking-wide transition-colors cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs font-semibold transition-colors cursor-pointer ${
               isPlaying
                 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/35'
                 : 'bg-amber-500 hover:bg-amber-400 text-zinc-950 border border-amber-300/40'
             }`}
           >
             {isPlaying ? <Square className="w-3 h-3 fill-current" /> : <Play className="w-3 h-3 fill-current" />}
-            <span>{isPlaying ? 'STOP' : 'PLAY'}</span>
+            <span>{isPlaying ? 'Stop' : 'Play'}</span>
           </button>
         </div>
 
         {/* BPM */}
         <div className="flex items-center gap-1.5 studio-well border border-white/10 rounded-md px-2 py-1">
-          <label htmlFor="bpm-input" className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider">
+          <label htmlFor="bpm-input" className="text-[10px] font-semibold text-zinc-400">
             BPM
           </label>
           <input
@@ -329,7 +326,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             }`}
             title={evalError ?? (samplesLoaded ? 'AudioWorklets & Drum Samples Loaded' : 'Built-in Synths Ready')}
           >
-            {evalError ? 'ERR' : samplesLoaded ? 'KIT' : 'SYNTH'}
+            {evalError ? 'Error' : samplesLoaded ? 'Samples loaded' : 'Synths only'}
           </span>
         </div>
 

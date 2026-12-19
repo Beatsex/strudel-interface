@@ -66,7 +66,7 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
                 : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
-            Clean Strudel
+            Code
           </button>
           <button
             type="button"
@@ -77,7 +77,7 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
                 : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
-            Runtime (ref)
+            Runtime
           </button>
           <button
             type="button"

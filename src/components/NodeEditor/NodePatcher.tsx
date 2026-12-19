@@ -166,7 +166,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
             {track.name} Patch
           </span>
           <span className="text-[10px] font-mono text-zinc-500 tabular-nums shrink-0">
-            {track.nodes.length} mod
+            {track.nodes.length} modules
           </span>
 
           {!hasClipInLoop && (
@@ -232,7 +232,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
               <div className="absolute right-0 top-8 z-50 w-[330px] rounded-lg studio-module border border-white/15 p-2.5 grid grid-cols-2 gap-2.5 text-xs">
                 {PALETTE_GROUPS.map((group) => (
                   <div key={group.title} className="flex flex-col gap-1">
-                    <div className="flex items-center gap-1.5 px-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                    <div className="flex items-center gap-1.5 px-1 text-[10px] font-semibold text-zinc-400">
                       <span
                         className="w-1.5 h-1.5 rounded-full"
                         style={{ backgroundColor: group.dotColor }}

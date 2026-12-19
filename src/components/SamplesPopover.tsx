@@ -102,7 +102,7 @@ export const SamplesPopover: React.FC = () => {
           <form onSubmit={(e) => void handleAddUrl(e)} className="flex flex-col gap-1.5">
             <label
               htmlFor="sample-pack-url-input"
-              className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400"
+              className="text-[10px] font-semibold text-zinc-400"
             >
               Sample Pack URL (exports to strudel.cc)
             </label>

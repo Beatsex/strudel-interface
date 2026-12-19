@@ -327,13 +327,13 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                     : `${accent}aa`,
               }}
             />
-            <span className="text-[11px] font-semibold tracking-wide text-zinc-100 truncate">
+            <span className="text-[11px] font-semibold text-zinc-100 truncate">
               {patchNode.label}
             </span>
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
-            <span className="text-[9px] font-mono uppercase text-zinc-500">
+            <span className="text-[10px] text-zinc-400">
               {tpl.category}
             </span>
             {patchNode.type !== 'trackOut' && (
@@ -531,7 +531,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                     key={m}
                     type="button"
                     onClick={() => setParam({ speedMode: m }, true)}
-                    className={`nodrag py-0.5 rounded text-[10px] font-semibold uppercase cursor-pointer ${
+                    className={`nodrag py-0.5 rounded text-[10px] font-mono cursor-pointer ${
                       (p.speedMode ?? 'fast') === m
                         ? 'bg-amber-500/20 text-amber-200'
                         : 'text-zinc-400 hover:text-zinc-200'
@@ -688,7 +688,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                     key={ft}
                     type="button"
                     onClick={() => setParam({ filterType: ft }, true)}
-                    className={`nodrag py-0.5 rounded text-[10px] font-mono uppercase cursor-pointer ${
+                    className={`nodrag py-0.5 rounded text-[10px] font-mono cursor-pointer ${
                       (p.filterType ?? 'lpf') === ft
                         ? 'bg-emerald-500/20 text-emerald-200'
                         : 'text-zinc-400 hover:text-zinc-200'

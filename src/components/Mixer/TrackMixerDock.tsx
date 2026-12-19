@@ -34,11 +34,8 @@ export const TrackMixerDock: React.FC = () => {
       className="w-[270px] xl:w-[308px] shrink-0 studio-chassis border-l border-white/10 flex flex-col select-none"
     >
       <div className="h-9 px-3 border-b border-white/10 flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
-          Console Mixer
-        </span>
-        <span className="text-[10px] font-mono text-emerald-400/90">
-          LIVE REF
+        <span className="text-[11px] font-semibold text-zinc-300">
+          Mixer
         </span>
       </div>
 
@@ -73,7 +70,7 @@ export const TrackMixerDock: React.FC = () => {
                   {track.name}
                 </div>
                 <span className="text-[9px] font-mono text-zinc-500 tabular-nums">
-                  ORB {track.orbit}
+                  Orbit {track.orbit}
                 </span>
               </div>
 

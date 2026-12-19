@@ -207,7 +207,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
             {clip.name}
           </span>
           <span
-            className={`text-[9px] font-mono px-1 rounded uppercase shrink-0 ${
+            className={`text-[10px] px-1 rounded shrink-0 ${
               clip.mode === 'code'
                 ? 'bg-amber-500/20 text-amber-200'
                 : clip.mode === 'grid'
@@ -218,12 +218,12 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
             }`}
           >
             {clip.mode === 'code'
-              ? 'CODE'
+              ? 'Code'
               : clip.mode === 'grid'
-                ? 'GRID'
+                ? 'Grid'
                 : clip.mode === 'pattern'
-                  ? 'PAT'
-                  : 'PATCH'}
+                  ? 'Pattern'
+                  : 'Patch'}
           </span>
         </div>
 
@@ -269,9 +269,9 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
         {/* Left Track Headers Column */}
         <div className="w-[232px] shrink-0 studio-chassis border-r border-white/10 flex flex-col select-none">
           {/* Ruler corner */}
-          <div className="h-7 px-2.5 border-b border-white/10 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+          <div className="h-7 px-2.5 border-b border-white/10 flex items-center justify-between text-[10px] font-semibold text-zinc-400">
             <span>Arrangement</span>
-            <span className="font-mono text-zinc-500 tabular-nums">{project.tracks.length} TRK</span>
+            <span className="font-mono text-zinc-500 tabular-nums">{project.tracks.length} {project.tracks.length === 1 ? 'track' : 'tracks'}</span>
           </div>
 
           {/* Track headers */}
@@ -337,7 +337,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                       e.stopPropagation();
                       updateTrackMixer(track.id, { muted: !track.mixer.muted });
                     }}
-                    title="Mute track (zero-latency)"
+                    title="Mute track"
                     className={`w-5 h-5 rounded text-[10px] font-bold transition-colors cursor-pointer ${
                       track.mixer.muted
                         ? 'bg-amber-500 text-zinc-950 border border-amber-300/60'
@@ -352,7 +352,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                       e.stopPropagation();
                       updateTrackMixer(track.id, { solo: !track.mixer.solo });
                     }}
-                    title="Solo track (zero-latency)"
+                    title="Solo track"
                     className={`w-5 h-5 rounded text-[10px] font-bold transition-colors cursor-pointer ${
                       track.mixer.solo
                         ? 'bg-sky-400 text-zinc-950 border border-sky-200/60'
@@ -528,7 +528,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
               <div className="h-[34px] px-3 flex items-center gap-2 text-[10px] text-zinc-500">
                 <Plus className="w-3 h-3" />
                 <span>
-                  Double-click a lane to create a Clip · Double-click a Clip for Grid Editor · Drag right edge to resize
+                  Double-click a lane to add a clip · Double-click a clip to edit it · Drag a clip's right edge to resize it
                 </span>
               </div>
 

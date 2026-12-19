@@ -222,7 +222,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
             <>
               <div className="h-4 w-px bg-white/10" />
               <div className="flex items-center gap-1">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                <span className="text-[10px] font-semibold text-zinc-500">
                   Bars
                 </span>
                 <div className="flex items-center studio-well border border-white/10 rounded p-0.5">
@@ -325,7 +325,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
             </div>
           </div>
         ) : (
-          <span className="text-[10px] font-mono text-zinc-500 uppercase">
+          <span className="text-[10px] text-zinc-500">
             Mode: {clip.mode}
           </span>
         )}
