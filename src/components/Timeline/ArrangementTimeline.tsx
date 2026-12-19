@@ -263,9 +263,9 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
   return (
     <section
       aria-label="Arrangement Timeline"
-      className="flex flex-col bg-[var(--surface-0)] border-b border-white/10 shrink-0"
+      className="flex-1 flex flex-col min-h-0 bg-[var(--surface-0)]"
     >
-      <div className="flex min-h-0 max-h-[250px] overflow-y-auto">
+      <div className="flex-1 flex min-h-0 overflow-y-auto">
         {/* Left Track Headers Column */}
         <div className="w-[232px] shrink-0 studio-chassis border-r border-white/10 flex flex-col select-none">
           {/* Ruler corner */}

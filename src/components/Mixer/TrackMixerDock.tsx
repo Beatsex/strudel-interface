@@ -31,7 +31,7 @@ export const TrackMixerDock: React.FC = () => {
   return (
     <aside
       aria-label="Track Mixer"
-      className="w-[270px] xl:w-[308px] shrink-0 studio-chassis border-l border-white/10 flex flex-col select-none"
+      className="flex-1 min-w-0 studio-chassis flex flex-col select-none"
     >
       <div className="h-9 px-3 border-b border-white/10 flex items-center justify-between">
         <span className="text-[11px] font-semibold text-zinc-300">

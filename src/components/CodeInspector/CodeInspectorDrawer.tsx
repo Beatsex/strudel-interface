@@ -52,7 +52,7 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
   return (
     <aside
       aria-label="Compiled Strudel Code Inspector"
-      className="w-[320px] xl:w-[370px] shrink-0 bg-[var(--surface-well)] border-l border-white/10 flex flex-col min-h-0"
+      className="flex-1 min-w-0 bg-[var(--surface-well)] flex flex-col min-h-0"
     >
       {/* Header */}
       <div className="h-9 px-3 studio-chassis border-b border-white/10 flex items-center justify-between gap-2 select-none">
