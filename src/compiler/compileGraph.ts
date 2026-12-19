@@ -496,7 +496,7 @@ export interface GraphSourceReplacement {
   kind: 'drums' | 'melodic';
   mini: string;
   /** Velocity layers from compileGridLayers; when given they replace `mini` as the source. */
-  layers?: Array<{ mini: string; velocity: number }>;
+  layers?: Array<{ mini: string; velocity: number; note?: string; clip?: boolean }>;
 }
 
 /**
@@ -533,8 +533,8 @@ export function compileTrackGraph(
     if (!sourceReplacement || !sourceReplacement.mini.trim()) return 'silence';
     const fn = sourceReplacement.kind === 'drums' ? 's' : 'note';
     const layers = sourceReplacement.layers;
-    const layerExpr = (l: { mini: string; velocity: number }) =>
-      `${fn}("${escapeStr(l.mini.trim())}")${l.velocity < 0.995 ? `.velocity(${fmtNum(l.velocity)})` : ''}`;
+    const layerExpr = (l: { mini: string; velocity: number; note?: string; clip?: boolean }) =>
+      `${fn}("${escapeStr(l.mini.trim())}")${l.note ? `.note("${escapeStr(l.note)}")` : ''}${l.clip ? '.clip(1)' : ''}${l.velocity < 0.995 ? `.velocity(${fmtNum(l.velocity)})` : ''}`;
     const base =
       layers && layers.length > 0
         ? layers.length === 1

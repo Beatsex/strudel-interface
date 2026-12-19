@@ -189,6 +189,10 @@ export interface DrumLane {
   steps: number[];
   /** Per-step play probability (0..1) keyed by absolute step; missing means always (mini-notation `?`). */
   chance?: Record<number, number>;
+  /** Per-step pitch keyed by absolute step; missing means the sample's root `c2`. */
+  pitch?: Record<number, string>;
+  /** Per-step length in steps keyed by absolute step; stored only when ≠ 1. */
+  length?: Record<number, number>;
   /** Muted lanes are left out of the pattern. */
   muted?: boolean;
   /** Lane volume 0..1 (default 1), played as velocity so the mixer's gain doesn't overwrite it. */

@@ -344,3 +344,46 @@ describe('grid lane volume, mute and note velocity', () => {
     expect(compileGridLayers(grid).map((l) => l.velocity)).toEqual([1, 0.3]);
   });
 });
+
+describe('tuned drum lanes', () => {
+  it('leaves untuned lanes byte-identical', async () => {
+    const { compileGridLayers, compileGridToMini } = await import('./compileGrid');
+    const { createDefaultGrid } = await import('../types/project');
+    const grid = createDefaultGrid('drums');
+    grid.drumLanes = [{ id: 'a', sound: 'bd', steps: [0, 8] }];
+    expect(compileGridToMini(grid)).toBe('bd ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~ ~ ~');
+    const layers = compileGridLayers(grid);
+    expect(layers).toHaveLength(1);
+    expect('note' in layers[0]).toBe(false);
+  });
+
+  it('compiles a tuned lane as s(...).note(...) of the same shape', async () => {
+    const { compileGridLayers } = await import('./compileGrid');
+    const { createDefaultGrid } = await import('../types/project');
+    const grid = createDefaultGrid('drums');
+    grid.drumLanes = [
+      { id: 'a', sound: 'bd', steps: [0] },
+      { id: 'b', sound: '808', steps: [0, 1, 2, 8], pitch: { 8: 'eb2' }, length: { 8: 4 } },
+    ];
+    const layers = compileGridLayers(grid);
+    expect(layers[1]).toEqual({
+      mini: '808 808 808 ~ ~ ~ ~ ~ 808@4 ~ ~ ~ ~',
+      note: 'c2 c2 c2 ~ ~ ~ ~ ~ eb2@4 ~ ~ ~ ~',
+      velocity: 1,
+      clip: true,
+    });
+    const track = {
+      id: 't',
+      name: 'Drums',
+      nodes: [
+        { id: 'd', type: 'drumPattern' as const, label: 'Drums', position: { x: 0, y: 0 }, params: { pattern: 'bd' } },
+        { id: 'out', type: 'trackOut' as const, label: 'Out', position: { x: 0, y: 0 }, params: {} },
+      ],
+      edges: [{ id: 'e', source: 'd', target: 'out' }],
+    };
+    const res = compileTrackGraph(track, 'clean', undefined, { kind: 'drums', mini: 'x', layers });
+    expect(res.expression).toContain('s("808 808 808');
+    expect(res.expression).toContain('.note("c2 c2 c2');
+    expect(res.expression).toContain('.clip(1)');
+  });
+});
