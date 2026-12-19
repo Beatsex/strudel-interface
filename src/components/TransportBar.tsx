@@ -13,6 +13,7 @@ import { strudelEngine } from '../engine/strudelEngine';
 import { PRESET_PROJECTS } from '../store/presets';
 import { useProjectStore } from '../store/useProjectStore';
 import { isValidProjectDocument } from '../types/project';
+import { MidiLearnButton } from './MidiLearnButton';
 import { SamplesPopover } from './SamplesPopover';
 
 interface TransportBarProps {
@@ -329,6 +330,8 @@ export const TransportBar: React.FC<TransportBarProps> = ({
         </div>
 
         <SamplesPopover />
+
+        <MidiLearnButton />
 
         <button
           id="mixer-toggle-btn"
