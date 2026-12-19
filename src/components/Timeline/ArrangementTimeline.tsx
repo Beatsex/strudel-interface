@@ -7,8 +7,37 @@ import { useProjectStore } from '../../store/useProjectStore';
 import type { TimelineClip, Track } from '../../types/project';
 import { ClipInspectorBar } from './ClipInspectorBar';
 import { useContextMenu } from '../ContextMenu';
+import { clipPreview } from '../../compiler/clipPreview';
 
 const BAR_WIDTH = 72;
+
+/** Mini view of the notes or hits a clip plays, under its name like a DAW clip; `children` show when there are none. */
+const ClipPreview: React.FC<{ track: Track; clip: TimelineClip; children: React.ReactNode }> = ({ track, clip, children }) => {
+  const events = React.useMemo(
+    () => clipPreview(track, clip),
+    // Recompute only when what the clip plays changes, not when it moves
+    [track.nodes, clip.mode, clip.patternOverride, clip.rawCode, clip.grid, clip.lengthBars],
+  );
+  if (events.length === 0) return <>{children}</>;
+  const w = clip.lengthBars * BAR_WIDTH;
+  return (
+    <div aria-hidden className="absolute inset-x-0 top-[20px] bottom-[3px] pointer-events-none">
+    <svg className="w-full h-full block" viewBox={`0 0 ${w} 100`} preserveAspectRatio="none">
+      {events.map((e, i) => (
+        <rect
+          key={i}
+          x={e.begin * BAR_WIDTH}
+          width={Math.max(2, (e.end - e.begin) * BAR_WIDTH - 1)}
+          y={(1 - e.row) * 80}
+          height={20}
+          rx={1}
+          fill={track.color}
+        />
+      ))}
+    </svg>
+    </div>
+  );
+};
 const ROW_HEIGHT = 48;
 
 interface ArrangementTimelineProps {
@@ -251,7 +280,8 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
           </span>
         </div>
 
-        {/* Bottom mini preview */}
+        {/* Bottom: drawn notes, or a text summary when there is nothing to draw */}
+        <ClipPreview track={track} clip={clip}>
         <div className="text-[10px] font-mono text-zinc-400 truncate">
           {clip.mode === 'code'
             ? clip.rawCode || 'raw strudel...'
@@ -261,6 +291,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                 ? `"${clip.patternOverride}"`
                 : `${clip.lengthBars} bar${clip.lengthBars > 1 ? 's' : ''}`}
         </div>
+        </ClipPreview>
 
         {/* Right resize handle */}
         <div
