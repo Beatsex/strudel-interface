@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isTunedLane, laneToNotes, notesToLane, remapLaneSteps, withoutStep } from './laneNotes';
+import { isTunedLane, laneNeedsResync, laneToNotes, notesToLane, remapLaneSteps, withoutStep } from './laneNotes';
 
 describe('laneNotes', () => {
   it('withoutStep drops the step and its pitch, length and chance', () => {
@@ -30,5 +30,13 @@ describe('laneNotes', () => {
       { id: 'b', pitch: 'g2', step: 4, length: 2 },
     ]);
     expect(out).toMatchObject({ steps: [4], pitch: { 4: 'g2' }, length: { 4: 2 } });
+  });
+  it('laneNeedsResync only fires on external lane changes', () => {
+    const lane = { id: 'l', sound: 'sd', steps: [4], chance: { 4: 0.5 } };
+    // Local ids differ from laneToNotes ids, and empty maps equal missing ones
+    const local = [{ id: 'nt_x', pitch: 'c2', step: 4, length: 1 }];
+    expect(laneNeedsResync({ ...lane, pitch: {} }, local)).toBe(false);
+    expect(laneNeedsResync({ ...lane, steps: [4, 8] }, local)).toBe(true);
+    expect(laneNeedsResync({ ...lane, pitch: { 4: 'eb2' } }, local)).toBe(true);
   });
 });

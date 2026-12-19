@@ -117,6 +117,12 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [marquee, setMarquee] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
 
+  // Low notes (drum lanes sit on c2) render at the bottom of the rows: bring the lowest into view on open
+  useEffect(() => {
+    const els = rowsRef.current?.querySelectorAll<HTMLElement>('[data-note-id]');
+    els?.[els.length - 1]?.scrollIntoView?.({ block: 'center' });
+  }, []);
+
   useEffect(() => {
     const stop = () => (paintingRef.current = false);
     window.addEventListener('pointerup', stop);

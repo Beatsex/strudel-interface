@@ -82,3 +82,10 @@ export function notesToLane(lane: DrumLane, notes: MelodicNote[]): DrumLane {
   if (chance) out.chance = Object.fromEntries(Object.entries(chance).filter(([k]) => byStep.has(Number(k))));
   return out;
 }
+
+/** True when the stored lane no longer matches the piano roll's local notes (undo, step-sequencer edits). */
+export function laneNeedsResync(lane: DrumLane, notes: MelodicNote[]): boolean {
+  const fromNotes = notesToLane(lane, notes);
+  const key = (l: DrumLane) => JSON.stringify([l.steps, l.pitch ?? {}, l.length ?? {}, l.chance ?? {}]);
+  return key(fromNotes) !== key(lane);
+}
