@@ -1,4 +1,5 @@
 import type { ProjectDocument } from '../types/project';
+import { LIBRARY_PRESETS } from './presetLibrary';
 
 export const PRESET_PROJECTS: ProjectDocument[] = [
   {
@@ -517,6 +518,7 @@ export const PRESET_PROJECTS: ProjectDocument[] = [
       },
     ],
   },
+  ...LIBRARY_PRESETS,
 ];
 
 /** A blank project with no tracks; the id is fresh so saving never overwrites another project. */

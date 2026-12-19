@@ -273,11 +273,7 @@ class StrudelEngine {
 
   async play(code: string, bpm: number, beatsPerCycle = 4): Promise<void> {
     await this.unlockAudio();
-    // Sounds from the default packs only resolve once their manifests are in; starting earlier drops
-    // the first hits ("sound ... not found"). Cap the wait so playback still starts offline.
-    if (this.samplesLoadingPromise) {
-      await Promise.race([this.samplesLoadingPromise, new Promise((r) => setTimeout(r, SAMPLE_WAIT_MS))]);
-    }
+    await this.waitForSamplePacks();
     const engine = this.ensureRepl();
     this.currentCode = code;
     this.setBpm(bpm, beatsPerCycle);
@@ -329,30 +325,45 @@ class StrudelEngine {
     const token = params.token.trim();
     if (!token) return;
     await this.unlockAudio();
-    const ctx = getAudioContext();
-    const now = ctx.currentTime + 0.01;
+    await this.waitForSamplePacks();
     const orbit = params.orbit ?? 1;
 
+    let value: Record<string, unknown>;
+    let duration: number;
     if (params.kind === 'drums') {
-      const value: Record<string, unknown> = { s: token, gain: 0.8, orbit };
+      value = { s: token, gain: 0.8, orbit };
       if (params.bank?.trim()) value.bank = params.bank.trim();
-      superdough(value, now, 0.35);
-      return;
-    }
-
-    const synth = params.synth?.trim();
-    superdough(
-      {
+      duration = 0.35;
+    } else {
+      const synth = params.synth?.trim();
+      value = {
         note: token,
         s: synth && synth !== 'none' ? synth : 'sawtooth',
         gain: 0.65,
         release: 0.15,
         orbit,
         ...params.extra,
-      },
-      now,
-      0.28,
-    );
+      };
+      duration = 0.28;
+    }
+
+    // A sample or soundfont is fetched on its first play, and superdough drops a sound that arrives
+    // after its start time: the first click used to stay silent. A silent play loads it first.
+    try {
+      await superdough({ ...value, gain: 0 }, getAudioContext().currentTime + 0.01, duration);
+    } catch {
+      // Unknown sound: the audible play below reports it
+    }
+    await superdough(value, getAudioContext().currentTime + 0.01, duration);
+  }
+
+  /**
+   * Sounds from the default packs only resolve once their manifests are in; playing earlier drops
+   * them ("sound ... not found"). Capped so playback still starts offline.
+   */
+  private async waitForSamplePacks(): Promise<void> {
+    if (!this.samplesLoadingPromise) return;
+    await Promise.race([this.samplesLoadingPromise, new Promise((r) => setTimeout(r, SAMPLE_WAIT_MS))]);
   }
 
   /** Start audio (needs a user gesture) and wait for the default packs. Resolves true if at least one pack loaded. */
