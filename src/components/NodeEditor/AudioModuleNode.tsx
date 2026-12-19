@@ -1410,6 +1410,29 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
             </>
           )}
 
+          {patchNode.type === 'ott' && (
+            <>
+              <SliderRow
+                label="Depth"
+                hint="How hard it squashes: quiet parts come up, loud parts go down. 0 is off"
+                value={p.ottDepth ?? 0.5}
+                min={0}
+                max={1}
+                step={0.05}
+                onChange={(v) => setParam({ ottDepth: v }, true)}
+              />
+              <SliderRow
+                label="Time"
+                hint="Attack and release: low is tight and punchy, high is smooth and pumping"
+                value={p.ottTime ?? 0.5}
+                min={0}
+                max={1}
+                step={0.05}
+                onChange={(v) => setParam({ ottTime: v }, true)}
+              />
+            </>
+          )}
+
           {patchNode.type === 'duck' && (
             <>
               <SliderRow
