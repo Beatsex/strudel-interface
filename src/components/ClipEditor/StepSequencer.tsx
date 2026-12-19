@@ -293,8 +293,8 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                           backgroundColor: isActive
                             ? track.color
                             : beatAlt
-                              ? 'hsl(220, 8%, 15.5%)'
-                              : 'hsl(220, 9%, 11.5%)',
+                              ? 'var(--step-off-alt, hsl(220, 8%, 15.5%))'
+                              : 'var(--step-off, hsl(220, 9%, 11.5%))',
                           boxShadow: isActive
                             ? 'inset 0 1px 0 rgba(255,255,255,0.3), inset 0 -1px 2px rgba(0,0,0,0.35)'
                             : 'inset 0 1px 2px rgba(0,0,0,0.45)',

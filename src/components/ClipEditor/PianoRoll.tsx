@@ -391,8 +391,8 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                     title={`Click to audition ${row.label}`}
                     className={`w-14 shrink-0 border-r border-transparent px-2 flex items-center justify-between font-mono text-[10px] cursor-pointer transition-colors hover:bg-amber-500/20 hover:text-white ${
                       row.isBlack
-                        ? 'bg-[#0e1015] text-zinc-500'
-                        : 'bg-[#1c2028] text-zinc-200'
+                        ? 'bg-[var(--pr-key-black,#0e1015)] text-zinc-500'
+                        : 'bg-[var(--pr-key-white,#1c2028)] text-zinc-200'
                     } ${!inScale ? 'opacity-45' : ''}`}
                   >
                     <span>{row.label}</span>
@@ -416,14 +416,14 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                         const bgClass = isPlayhead
                           ? 'bg-amber-500/14'
                           : !inScale
-                            ? 'bg-[#0b0d11]'
+                            ? 'bg-[var(--pr-out,#0b0d11)]'
                             : row.isBlack
                               ? beatAlt
-                                ? 'bg-[#12151c]'
-                                : 'bg-[#0f1218]'
+                                ? 'bg-[var(--pr-black-alt,#12151c)]'
+                                : 'bg-[var(--pr-black,#0f1218)]'
                               : beatAlt
-                                ? 'bg-[#181c25]'
-                                : 'bg-[#151820]';
+                                ? 'bg-[var(--pr-white-alt,#181c25)]'
+                                : 'bg-[var(--pr-white,#151820)]';
 
                         return (
                           <button

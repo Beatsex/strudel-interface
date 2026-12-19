@@ -5,6 +5,7 @@ export const THEMES = [
   { id: 'graphite', label: 'Graphite' },
   { id: 'studio', label: 'Studio Grey' },
   { id: 'steel', label: 'Night Steel' },
+  { id: 'vellum', label: 'Vellum (light)' },
 ] as const;
 export type ThemeId = (typeof THEMES)[number]['id'];
 
