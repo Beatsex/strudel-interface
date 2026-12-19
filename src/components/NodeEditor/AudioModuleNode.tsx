@@ -1,11 +1,12 @@
 import React from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import { Play, Power, X } from 'lucide-react';
+import { AlertTriangle, Play, Power, X } from 'lucide-react';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useTrackTelemetry } from '../../engine/useTrackTelemetry';
 import { formatSeconds, gainToFader } from '../../engine/units';
 import { useProjectStore } from '../../store/useProjectStore';
 import { SYNTH_SOUNDS, firstToken, voiceLabel } from './instruments';
+import { useTooltips } from '../../tooltips';
 import {
   LFO_SHAPES,
   NODE_TEMPLATES,
@@ -22,6 +23,8 @@ export interface AudioNodeData extends Record<string, unknown> {
   trackColor: string;
   trackOrbit: number;
   patchNode: PatchNode;
+  /** Effect controls this module overwrites from an earlier module. */
+  overwrites?: string[];
 }
 
 const CATEGORY_ACCENTS: Record<NodeCategory, string> = {
@@ -208,11 +211,12 @@ const SliderRow: React.FC<SliderRowProps> = ({
   onChange,
 }) => {
   const modCtx = React.useContext(ModContext);
+  const showTips = useTooltips();
   const mod = modKey ? modCtx?.mods[modKey] : undefined;
   const canMod = Boolean(modKey && modCtx);
 
   return (
-    <div className="flex flex-col gap-0.5" title={hint}>
+    <div className="flex flex-col gap-0.5" title={showTips ? hint : undefined}>
       <div className="flex items-center justify-between text-[10px]">
         <span className="text-zinc-400">{label}</span>
         <span className="flex items-center gap-1">
@@ -270,7 +274,9 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
     trackColor,
     trackOrbit,
     patchNode,
+    overwrites,
   } = data as AudioNodeData;
+  const showTips = useTooltips();
 
   const { level: trackLevel, activity: trackActivity } = useTrackTelemetry(trackId);
 
@@ -318,7 +324,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
     <ModContext.Provider value={modContext}>
       <div
         className={`w-[228px] rounded-lg studio-module border text-zinc-200 transition-opacity ${
-          selected ? 'border-white/45' : 'border-transparent'
+          selected ? 'border-white/45' : overwrites?.length ? 'border-amber-400/60' : 'border-transparent'
         } ${patchNode.bypassed ? 'opacity-50' : ''}`}
       >
         {/* Crisp 2px top hardware category bar */}
@@ -391,6 +397,16 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
             )}
           </div>
         </div>
+
+        {overwrites && overwrites.length > 0 && (
+          <div role="note" className="mx-2.5 mt-2 px-2 py-1.5 rounded bg-amber-500/10 text-[10px] leading-snug text-amber-200 flex gap-1.5">
+            <AlertTriangle className="w-3 h-3 shrink-0 mt-px" aria-hidden />
+            <span>
+              Replaces {overwrites.map((c) => `.${c}()`).join(', ')} from an earlier module. Strudel runs each effect
+              once per note in a fixed order, so the same effect twice does not stack.
+            </span>
+          </div>
+        )}
 
         {/* Module Body */}
         <div className="p-2.5 flex flex-col gap-2 text-xs">
@@ -810,7 +826,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 />
               )}
               {(p.filterType ?? 'lpf') === 'lpf' && (
-                <label className="nodrag flex items-center justify-between gap-2 text-[10px] text-zinc-400 cursor-pointer" title="Analog-style ladder filter: rounder, squelchier resonance for acid lines">
+                <label className="nodrag flex items-center justify-between gap-2 text-[10px] text-zinc-400 cursor-pointer" title={showTips ? 'Analog-style ladder filter: rounder, squelchier resonance for acid lines' : undefined}>
                   Ladder model (acid)
                   <input
                     type="checkbox"

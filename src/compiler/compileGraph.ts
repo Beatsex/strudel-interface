@@ -9,6 +9,8 @@ export interface GraphCompileResult {
   hasCycle: boolean;
   /** Superdough controls (e.g. `lpf`, `room`, `gain`) already set by the patch on the way to Track Out. */
   controls: string[];
+  /** Module id → controls it overwrites from an earlier module on the same path. */
+  overwrites: Record<string, string[]>;
 }
 
 /**
@@ -460,6 +462,7 @@ export function compileTrackGraph(
   sourceReplacement?: GraphSourceReplacement,
 ): GraphCompileResult {
   const warnings: string[] = [];
+  const overwrites: Record<string, string[]> = {};
   const nodeMap = new Map<string, PatchNode>(track.nodes.map((n) => [n.id, n]));
   const incomingMap = new Map<string, PatchEdge[]>();
 
@@ -473,7 +476,7 @@ export function compileTrackGraph(
   const outNode = track.nodes.find((n) => n.type === 'trackOut');
   if (!outNode) {
     warnings.push(`Track "${track.name}" has no Track Out node.`);
-    return { expression: 'silence', warnings, hasCycle: false, controls: [] };
+    return { expression: 'silence', warnings, hasCycle: false, controls: [], overwrites };
   }
 
   // Inherit primary source voice/bank when a Grid Clip replaces the source layer
@@ -573,6 +576,7 @@ export function compileTrackGraph(
     const own = nodeControls(node);
     const overwritten = own.filter((c) => upstreamControls.has(c));
     if (overwritten.length > 0) {
+      overwrites[nodeId] = overwritten;
       warnings.push(
         `"${node.label}" on "${track.name}" overwrites ${overwritten.map((c) => `.${c}()`).join(', ')} from an earlier module. ` +
           'Strudel applies each effect once per event in a fixed order, so chaining the same effect twice does not stack.',
@@ -589,12 +593,12 @@ export function compileTrackGraph(
   const expression = visit(outNode.id);
 
   if (hasCycle) {
-    return { expression: 'silence', warnings, hasCycle: true, controls: [] };
+    return { expression: 'silence', warnings, hasCycle: true, controls: [], overwrites };
   }
 
   if (expression === 'silence' && track.nodes.length > 1 && !sourceReplacement) {
     warnings.push(`Track "${track.name}" has nothing wired into Track Out.`);
   }
 
-  return { expression, warnings, hasCycle: false, controls: [...(controlsMemo.get(outNode.id) ?? [])] };
+  return { expression, warnings, hasCycle: false, controls: [...(controlsMemo.get(outNode.id) ?? [])], overwrites };
 }

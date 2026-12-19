@@ -122,6 +122,7 @@ describe('compileTrackGraph', () => {
     expect(res.warnings[0]).toContain('"Filter 2"');
     expect(res.warnings[0]).toContain('.lpf()');
     expect(res.warnings[0]).not.toContain('.distort()');
+    expect(res.overwrites).toEqual({ f2: ['lpf', 'lpq'] });
   });
 
   it('does not warn for the same effect on parallel branches, or for a high-pass after a low-pass', () => {

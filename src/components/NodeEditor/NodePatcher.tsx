@@ -13,6 +13,7 @@ import {
   type NodeChange,
 } from '@xyflow/react';
 import { patchViewport } from './patchViewport';
+import { compileTrackGraph } from '../../compiler/compileGraph';
 import { AlertTriangle, ChevronDown, Plus } from 'lucide-react';
 import { useProjectStore } from '../../store/useProjectStore';
 import { NODE_TEMPLATES, type PatchNodeType } from '../../types/project';
@@ -90,6 +91,9 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
     return () => clearTimeout(timer);
   }, [track?.id, track?.nodes.length, project.id, getNodes, getNodesBounds, setViewport]);
 
+  // Which modules silently replace an earlier module's effect, so each can be marked on the canvas
+  const overwrites = useMemo(() => (track ? compileTrackGraph(track, 'clean').overwrites : {}), [track]);
+
   const rfNodes: Node<AudioNodeData>[] = useMemo(() => {
     if (!track) return [];
     return track.nodes.map((n) => ({
@@ -103,9 +107,10 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
         trackColor: track.color,
         trackOrbit: track.orbit,
         patchNode: n,
+        overwrites: overwrites[n.id],
       },
     }));
-  }, [track, selectedNodeId]);
+  }, [track, selectedNodeId, overwrites]);
 
   const rfEdges: Edge[] = useMemo(() => {
     if (!track) return [];
@@ -196,10 +201,11 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
           {trackWarnings.length > 0 && (
             <span
               title={trackWarnings.join('\n')}
-              className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] bg-rose-500/15 text-rose-300 border border-rose-500/30 truncate"
+              className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] bg-rose-500/15 text-rose-300 border border-rose-500/30 shrink-0 cursor-help"
             >
               <AlertTriangle className="w-3 h-3 shrink-0" />
-              <span className="truncate">{trackWarnings[0]}</span>
+              <span>{trackWarnings.length === 1 ? '1 warning' : `${trackWarnings.length} warnings`}</span>
+              <span className="sr-only">: {trackWarnings.join(' ')}</span>
             </span>
           )}
         </div>
