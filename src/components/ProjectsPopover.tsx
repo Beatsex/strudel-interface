@@ -1,0 +1,171 @@
+import React, { useState } from 'react';
+import { FolderOpen, Link2, Save, Trash2, X } from 'lucide-react';
+import { PRESET_PROJECTS } from '../store/presets';
+import { useProjectStore } from '../store/useProjectStore';
+import {
+  buildShareUrl,
+  deleteSavedProject,
+  listSavedProjects,
+  saveProject,
+  type SavedProject,
+} from '../store/persistence';
+
+export const ProjectsPopover: React.FC = () => {
+  const project = useProjectStore((s) => s.project);
+  const importProject = useProjectStore((s) => s.importProject);
+
+  const [open, setOpen] = useState(false);
+  const [saved, setSaved] = useState<SavedProject[]>(() => listSavedProjects());
+  const [nameInput, setNameInput] = useState(project.name);
+  const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null);
+
+  const toggle = () => {
+    if (!open) {
+      setSaved(listSavedProjects());
+      setNameInput(project.name);
+      setStatus(null);
+    }
+    setOpen((o) => !o);
+  };
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = nameInput.trim();
+    if (!name) return;
+    try {
+      // A saved copy of a preset becomes its own project, so the preset picker stops showing the preset.
+      const id = PRESET_PROJECTS.some((p) => p.id === project.id) ? `prj_${Date.now().toString(36)}` : project.id;
+      setSaved(saveProject(name, { ...project, id }));
+      useProjectStore.setState((s) => ({ project: { ...s.project, id, name } }));
+      setStatus({ text: `Saved "${name}" in this browser` });
+    } catch {
+      setStatus({ text: 'Browser storage is full. Delete a saved project and try again.', error: true });
+    }
+  };
+
+  const handleShare = async () => {
+    try {
+      const url = await buildShareUrl(project);
+      await navigator.clipboard.writeText(url);
+      setStatus({ text: `Share link copied (${Math.round(url.length / 1024)} KB)` });
+    } catch {
+      setStatus({ text: 'Could not copy the share link', error: true });
+    }
+  };
+
+  const hasLocalFiles = (project.customSamples ?? []).some((s) => s.kind === 'file');
+
+  return (
+    <div className="relative">
+      <button
+        id="projects-toggle-btn"
+        type="button"
+        onClick={toggle}
+        title="Save projects in this browser and copy a share link"
+        className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
+          open ? 'bg-white/10 text-amber-300 border-white/20' : 'studio-btn text-zinc-300 hover:text-white'
+        }`}
+      >
+        <FolderOpen className="w-3.5 h-3.5" />
+        <span className="hidden sm:inline">Projects</span>
+      </button>
+
+      {open && (
+        <div className="absolute right-0 top-10 z-50 w-[320px] rounded-lg studio-module border border-white/15 p-3.5 flex flex-col gap-3 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-zinc-100">Projects</span>
+            <button
+              type="button"
+              aria-label="Close projects"
+              onClick={() => setOpen(false)}
+              className="p-0.5 rounded text-zinc-400 hover:text-white cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <form onSubmit={handleSave} className="flex items-center gap-1.5">
+            <input
+              id="project-name-input"
+              type="text"
+              aria-label="Project name"
+              value={nameInput}
+              onChange={(e) => setNameInput(e.target.value)}
+              placeholder="Project name"
+              className="flex-1 studio-well border border-white/12 rounded px-2 py-1 text-[11px] text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-amber-400/70"
+            />
+            <button
+              type="submit"
+              disabled={!nameInput.trim()}
+              className="flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 disabled:opacity-40 cursor-pointer"
+            >
+              <Save className="w-3 h-3" />
+              Save
+            </button>
+          </form>
+
+          <button
+            id="copy-share-link-btn"
+            type="button"
+            onClick={() => void handleShare()}
+            className="studio-btn flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded text-[11px] font-medium text-zinc-100 cursor-pointer"
+          >
+            <Link2 className="w-3 h-3 text-amber-400" />
+            Copy share link
+          </button>
+          {hasLocalFiles && (
+            <div className="text-[10px] text-zinc-400">
+              Local audio files stay in this tab and are left out of saves and links.
+            </div>
+          )}
+
+          {status && (
+            <div
+              role="status"
+              className={`px-2 py-1.5 rounded border text-[11px] ${
+                status.error
+                  ? 'bg-rose-500/15 border-rose-500/35 text-rose-200'
+                  : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
+              }`}
+            >
+              {status.text}
+            </div>
+          )}
+
+          <div className="max-h-52 overflow-y-auto flex flex-col gap-1 pt-2 border-t border-white/8">
+            {saved.length === 0 && <div className="text-[11px] text-zinc-500">No saved projects yet.</div>}
+            {saved.map((entry) => (
+              <div
+                key={entry.name}
+                className="flex items-center justify-between gap-2 px-2 py-1.5 rounded studio-well border border-white/8"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    importProject(entry.doc);
+                    setOpen(false);
+                  }}
+                  title={`Open "${entry.name}"`}
+                  className="min-w-0 text-left cursor-pointer"
+                >
+                  <div className="text-[11px] text-zinc-100 truncate hover:text-amber-300">{entry.name}</div>
+                  <div className="text-[9px] text-zinc-500">{new Date(entry.savedAt).toLocaleString()}</div>
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Delete ${entry.name}`}
+                  onClick={() => {
+                    if (confirm(`Delete "${entry.name}" from this browser?`)) setSaved(deleteSavedProject(entry.name));
+                  }}
+                  className="p-1 rounded text-zinc-500 hover:text-rose-400 cursor-pointer shrink-0"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
