@@ -11,6 +11,7 @@ import { CodeInspectorDrawer } from './components/CodeInspector/CodeInspectorDra
 import { TrackMixerDock } from './components/Mixer/TrackMixerDock';
 import { NodePatcher } from './components/NodeEditor/NodePatcher';
 import { ArrangementTimeline } from './components/Timeline/ArrangementTimeline';
+import { HintBar } from './components/HintBar';
 import { TransportBar } from './components/TransportBar';
 import { liveParams } from './engine/liveParams';
 import { strudelEngine } from './engine/strudelEngine';
@@ -305,6 +306,8 @@ export const App: React.FC = () => {
           </>
         )}
       </div>
+
+      <HintBar />
     </div>
   );
 };

@@ -46,3 +46,28 @@ describe('filterCommands', () => {
     expect(filterCommands(cmds, 'mixer reverb')).toEqual([]);
   });
 });
+
+describe('Alt shortcuts', () => {
+  const digit = (n: string, mods: Partial<KeyboardEvent> = {}) => ({
+    key: n,
+    code: `Digit${n}`,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: true,
+    shiftKey: false,
+    ...mods,
+  });
+  it('matches Alt+digit by physical key, even when Option types a symbol', () => {
+    expect(matchesShortcut(digit('1'), 'Alt+1')).toBe(true);
+    expect(matchesShortcut({ ...digit('1'), key: '¡' }, 'Alt+1')).toBe(true);
+    expect(matchesShortcut(digit('2'), 'Alt+1')).toBe(false);
+  });
+  it('needs Alt, and ignores AltGr and Cmd', () => {
+    expect(matchesShortcut(digit('1', { altKey: false }), 'Alt+1')).toBe(false);
+    expect(matchesShortcut(digit('1', { ctrlKey: true }), 'Alt+1')).toBe(false);
+    expect(matchesShortcut(digit('1', { metaKey: true }), 'Alt+1')).toBe(false);
+  });
+  it('keeps plain "1" from firing on Alt+1', () => {
+    expect(matchesShortcut(digit('1'), '1')).toBe(false);
+  });
+});
