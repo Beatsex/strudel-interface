@@ -52,6 +52,21 @@ export interface NodeParamValues {
   spread?: number;
   /** Additive harmonic amplitudes, space separated, e.g. "1 0.5 0.33 0.25". */
   partials?: string;
+  /** Vibrato rate in Hz and depth in semitones (`.vib`, `.vibmod`). */
+  vib?: number;
+  vibmod?: number;
+  /** Pitch envelope: start offset in semitones and glide time in seconds (`.penv`, `.pdecay`). */
+  penv?: number;
+  pdecay?: number;
+  /** FM envelope: how fast the FM amount falls and where it settles (`.fmdecay`, `.fmsustain`). */
+  fmdecay?: number;
+  fmsustain?: number;
+  /** White noise mixed into the oscillator, 0..1 (`.noise`). */
+  noise?: number;
+  /** Pulse waveform: width 0..1, PWM rate in Hz and depth (`.pw`, `.pwrate`, `.pwsweep`). */
+  pw?: number;
+  pwrate?: number;
+  pwsweep?: number;
   // rawCode / rawChain
   code?: string;
   chain?: string;

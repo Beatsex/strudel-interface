@@ -29,6 +29,10 @@ export function firstToken(pattern: string): string {
   return '';
 }
 
+// Each starting sound clears the extra modulation so it doesn't inherit the last sound's
+const CLEAN: Partial<NodeParamValues> = { vibmod: 0, penv: 0, noise: 0, fmdecay: 0, pwsweep: 0 };
+const sound = (label: string, params: Partial<NodeParamValues>) => ({ label, params: { ...CLEAN, ...params } });
+
 /** One-click starting points for the Synth Voice module. */
 export const SYNTH_SOUNDS: { label: string; params: Partial<NodeParamValues> }[] = [
   { label: 'Wide pad', params: { waveform: 'supersaw', detune: 0.25, unison: 7, spread: 0.9, fm: 0, partials: '' } },
@@ -38,4 +42,8 @@ export const SYNTH_SOUNDS: { label: string; params: Partial<NodeParamValues> }[]
   { label: 'Soft pluck', params: { waveform: 'triangle', detune: 0, fm: 1.5, fmh: 2, partials: '' } },
   { label: 'FM bell', params: { waveform: 'sine', detune: 0, fm: 6, fmh: 3.5, partials: '' } },
   { label: 'Organ', params: { waveform: 'user', detune: 0, fm: 0, partials: '1 0.6 0 0.4 0 0.25 0 0.2' } },
-];
+  { label: 'Zap bass', params: { waveform: 'square', detune: 0, fm: 0, partials: '', penv: 24, pdecay: 0.06 } },
+  { label: 'Breathy lead', params: { waveform: 'triangle', detune: 0, fm: 0, partials: '', noise: 0.25, vib: 5.5, vibmod: 0.25 } },
+  { label: 'PWM strings', params: { waveform: 'pulse', detune: 0, fm: 0, partials: '', pw: 0.5, pwrate: 0.4, pwsweep: 0.3 } },
+  { label: 'Pluck bell', params: { waveform: 'sine', detune: 0, fm: 5, fmh: 2, fmdecay: 0.3, fmsustain: 0.1, partials: '' } },
+].map((s) => sound(s.label, s.params));

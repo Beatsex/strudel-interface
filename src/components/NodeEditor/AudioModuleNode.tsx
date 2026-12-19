@@ -597,6 +597,29 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                   />
                 </div>
               )}
+              {(p.waveform ?? 'supersaw') === 'pulse' && (
+                <>
+                  <SliderRow modKey="pw" label="Pulse width" hint="0.5 is a square wave; smaller or larger sounds thinner and nasal" value={p.pw ?? 0.5} min={0.05} max={0.95} step={0.01} onChange={(v) => setParam({ pw: v }, false)} />
+                  <SliderRow modKey="pwsweep" label="PWM depth" hint="How far the pulse width moves on its own; 0 is off" value={p.pwsweep ?? 0} min={0} max={0.45} step={0.01} onChange={(v) => setConditionalNumeric('pwsweep', v)} />
+                  {(p.pwsweep ?? 0) > 0.001 && (
+                    <SliderRow modKey="pwrate" label="PWM rate" unit=" Hz" hint="How fast the pulse width moves" value={p.pwrate ?? 1} min={0.05} max={10} step={0.05} onChange={(v) => setParam({ pwrate: v }, false)} />
+                  )}
+                </>
+              )}
+              <details className="nodrag group">
+                <summary className="text-[10px] text-zinc-400 hover:text-zinc-200 cursor-pointer select-none py-0.5">
+                  Vibrato, pitch, noise, FM envelope
+                </summary>
+                <div className="flex flex-col gap-2 pt-1.5">
+                  <SliderRow modKey="vibmod" label="Vibrato depth" unit=" st" hint="How far the pitch wobbles, in semitones; 0 is off" value={p.vibmod ?? 0} min={0} max={2} step={0.05} onChange={(v) => setConditionalNumeric('vibmod', v)} />
+                  <SliderRow modKey="vib" label="Vibrato rate" unit=" Hz" hint="How fast the pitch wobbles" value={p.vib ?? 5} min={0.5} max={12} step={0.1} onChange={(v) => setParam({ vib: v }, false)} />
+                  <SliderRow modKey="penv" label="Pitch drop" unit=" st" hint="Each note starts this many semitones off and glides to pitch: positive for kicks and zaps, negative to slide up; 0 is off" value={p.penv ?? 0} min={-24} max={24} step={1} onChange={(v) => setConditionalNumeric('penv', v, 0.01)} />
+                  <SliderRow modKey="pdecay" label="Pitch glide" unit="s" hint="How long the glide to pitch takes" value={p.pdecay ?? 0.1} min={0.01} max={1} step={0.01} onChange={(v) => setParam({ pdecay: v }, false)} />
+                  <SliderRow modKey="noise" label="Noise" hint="Mixes white noise into the oscillator for breath or grit; 0 is off" value={p.noise ?? 0} min={0} max={1} step={0.02} onChange={(v) => setConditionalNumeric('noise', v)} />
+                  <SliderRow modKey="fmdecay" label="FM decay" unit="s" hint="FM brightness fades over this time, for plucks and bells; 0 keeps it steady. Needs FM amount above 0" value={p.fmdecay ?? 0} min={0} max={2} step={0.01} onChange={(v) => setConditionalNumeric('fmdecay', v)} />
+                  <SliderRow modKey="fmsustain" label="FM sustain" hint="Where FM brightness settles after the decay, 0..1" value={p.fmsustain ?? 0} min={0} max={1} step={0.02} onChange={(v) => setParam({ fmsustain: v }, false)} />
+                </div>
+              </details>
             </>
           )}
 

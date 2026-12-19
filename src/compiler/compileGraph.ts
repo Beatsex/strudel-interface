@@ -202,6 +202,25 @@ function applyNodeTransform(
       if (partials.length > 0 && wave !== 'supersaw' && !wave.startsWith('gm_') && !wave.startsWith('wt_')) {
         out += `.partials([${partials.map(fmtNum).join(', ')}])`;
       }
+      if (fm > 0.001 && (p.fmdecay ?? 0) > 0.001) {
+        out += `.fmdecay(${paramExpr(node, 'fmdecay', p.fmdecay!, mode)}).fmsustain(${paramExpr(node, 'fmsustain', p.fmsustain ?? 0, mode)})`;
+      }
+      if (isActive(node, 'vibmod', p.vibmod ?? 0, 0.001)) {
+        out += `.vib(${paramExpr(node, 'vib', p.vib ?? 5, mode)}).vibmod(${paramExpr(node, 'vibmod', p.vibmod ?? 0, mode)})`;
+      }
+      const penv = p.penv ?? 0;
+      if (Math.abs(penv) > 0.01 || node.params.mods?.penv) {
+        out += `.penv(${paramExpr(node, 'penv', penv, mode)}).pdecay(${paramExpr(node, 'pdecay', p.pdecay ?? 0.1, mode)})`;
+      }
+      if (isActive(node, 'noise', p.noise ?? 0, 0.001)) {
+        out += `.noise(${paramExpr(node, 'noise', p.noise ?? 0, mode)})`;
+      }
+      if (wave === 'pulse') {
+        out += `.pw(${paramExpr(node, 'pw', p.pw ?? 0.5, mode)})`;
+        if (isActive(node, 'pwsweep', p.pwsweep ?? 0, 0.001)) {
+          out += `.pwrate(${paramExpr(node, 'pwrate', p.pwrate ?? 1, mode)}).pwsweep(${paramExpr(node, 'pwsweep', p.pwsweep ?? 0, mode)})`;
+        }
+      }
       return out;
     }
 

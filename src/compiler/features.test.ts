@@ -262,3 +262,21 @@ describe('time window and ladder filter', () => {
     expect(compileTrackGraph(chain(notes('c3'), filter('hpf')), 'clean').expression).not.toContain('ftype');
   });
 });
+
+describe('synth voice modulation', () => {
+  const voice = (params: PatchNode['params']): PatchNode => ({ id: 'v', type: 'synthVoice', label: 'V', position: { x: 100, y: 0 }, params });
+
+  it('adds vibrato, pitch envelope, noise, FM envelope and pulse width, all read by Strudel', async () => {
+    const expr = compileTrackGraph(
+      chain(notes('c3'), voice({ waveform: 'pulse', fm: 2, fmdecay: 0.3, fmsustain: 0.1, vib: 6, vibmod: 0.5, penv: 12, pdecay: 0.05, noise: 0.2, pw: 0.3, pwrate: 0.5, pwsweep: 0.2 })),
+      'clean',
+    ).expression;
+    const v = (await run(expr)).queryArc(0, 1)[0].value;
+    expect(v).toMatchObject({ s: 'pulse', fmdecay: 0.3, fmsustain: 0.1, vib: 6, vibmod: 0.5, penv: 12, pdecay: 0.05, noise: 0.2, pw: 0.3, pwrate: 0.5, pwsweep: 0.2 });
+  });
+
+  it('leaves them out at zero, and pulse width off other waveforms', () => {
+    const expr = compileTrackGraph(chain(notes('c3'), voice({ waveform: 'sawtooth', vibmod: 0, penv: 0, noise: 0, fmdecay: 0.3, fm: 0, pw: 0.3 })), 'clean').expression;
+    expect(expr).not.toMatch(/vib|penv|noise|fmdecay|\.pw\(/);
+  });
+});
