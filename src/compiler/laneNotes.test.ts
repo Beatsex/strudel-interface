@@ -82,4 +82,9 @@ describe('laneNotes', () => {
       pitch: { 0: 'eb2', 8: 'eb2' }, length: { 4: 3, 12: 3 }, chance: {},
     });
   });
+  it('duplicateLaneBar leaves the input lane untouched', () => {
+    const lane = { id: 'l', sound: 'bd', steps: [0], pitch: { 0: 'eb2' } };
+    duplicateLaneBar(lane, 0, 1, 16);
+    expect(lane).toEqual({ id: 'l', sound: 'bd', steps: [0], pitch: { 0: 'eb2' } });
+  });
 });

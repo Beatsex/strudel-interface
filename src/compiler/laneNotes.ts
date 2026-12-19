@@ -29,7 +29,7 @@ export function duplicateLaneBar(lane: DrumLane, fromBar: number, toBar: number,
   const src = fromBar * stepsPerBar;
   const dst = toBar * stepsPerBar;
   const inBar = (s: number, start: number) => s >= start && s < start + stepsPerBar;
-  const out = lane.steps.filter((s) => inBar(s, dst)).reduce(withoutStep, lane);
+  const out = lane.steps.filter((s) => inBar(s, dst)).reduce(withoutStep, { ...lane });
   const steps = [...out.steps];
   for (const s of lane.steps) {
     if (!inBar(s, src)) continue;
