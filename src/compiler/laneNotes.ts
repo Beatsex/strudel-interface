@@ -15,18 +15,44 @@ export function isTunedLane(lane: DrumLane): boolean {
   return Object.keys(lane.pitch ?? {}).length > 0 || Object.keys(lane.length ?? {}).length > 0;
 }
 
-/** Remove a step together with its chance, pitch and length so a re-set step starts fresh. */
+/** Remove a step together with its chance, pitch and length so a re-set step starts fresh. Absent maps stay absent. */
 export function withoutStep(lane: DrumLane, step: number): DrumLane {
-  return {
-    ...lane,
-    steps: lane.steps.filter((s) => s !== step),
-    chance: without(lane.chance, step),
-    pitch: without(lane.pitch, step),
-    length: without(lane.length, step),
-  };
+  const out: DrumLane = { ...lane, steps: lane.steps.filter((s) => s !== step) };
+  if (lane.chance) out.chance = without(lane.chance, step);
+  if (lane.pitch) out.pitch = without(lane.pitch, step);
+  if (lane.length) out.length = without(lane.length, step);
+  return out;
 }
 
-/** Switch grid resolution: hits keep their pitch, lengths scale; chance is dropped as before. */
+/** Copy one bar onto another: the destination's hits and their pitch/length/chance are replaced, not merged. */
+export function duplicateLaneBar(lane: DrumLane, fromBar: number, toBar: number, stepsPerBar: number): DrumLane {
+  const src = fromBar * stepsPerBar;
+  const dst = toBar * stepsPerBar;
+  const inBar = (s: number, start: number) => s >= start && s < start + stepsPerBar;
+  const out = lane.steps.filter((s) => inBar(s, dst)).reduce(withoutStep, lane);
+  const steps = [...out.steps];
+  for (const s of lane.steps) {
+    if (!inBar(s, src)) continue;
+    const t = s - src + dst;
+    steps.push(t);
+    if (lane.pitch?.[s] !== undefined) out.pitch = { ...out.pitch, [t]: lane.pitch[s] };
+    if (lane.length?.[s] !== undefined) out.length = { ...out.length, [t]: lane.length[s] };
+    if (lane.chance?.[s] !== undefined) out.chance = { ...out.chance, [t]: lane.chance[s] };
+  }
+  out.steps = steps.sort((a, b) => a - b);
+  return out;
+}
+
+/** Rescale note positions and lengths, e.g. ×2 to show an 8-step lane in the 16-step roll, ×0.5 back. */
+export function scaleNotes(notes: MelodicNote[], factor: number): MelodicNote[] {
+  return notes.map((n) => ({
+    ...n,
+    step: Math.floor(n.step * factor),
+    length: Math.max(1, Math.round(n.length * factor)),
+  }));
+}
+
+/** Switch grid resolution: hits keep their pitch, explicit lengths scale; chance is dropped as before. */
 export function remapLaneSteps(lane: DrumLane, from: 8 | 16, to: 8 | 16): DrumLane {
   if (from === to) return lane;
   const perBar = (s: number) => Math.floor(s / from) * to + Math.floor(((s % from) * to) / from);
@@ -41,8 +67,12 @@ export function remapLaneSteps(lane: DrumLane, from: 8 | 16, to: 8 | 16): DrumLa
     delete pitch[t];
     delete length[t];
     if (lane.pitch?.[s] !== undefined) pitch[t] = lane.pitch[s];
-    const len = Math.max(1, Math.round(((lane.length?.[s] ?? 1) * to) / from));
-    if (len !== 1) length[t] = len;
+    // Only explicit lengths scale: a default hit must not turn into a stored length (and a tuned lane)
+    const stored = lane.length?.[s];
+    if (stored !== undefined) {
+      const len = Math.max(1, Math.round((stored * to) / from));
+      if (len !== 1) length[t] = len;
+    }
   }
   out.steps = [...seen].sort((a, b) => a - b);
   if (lane.pitch) out.pitch = pitch;
