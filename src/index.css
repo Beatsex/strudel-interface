@@ -57,6 +57,105 @@ html[data-theme='steel'] {
   --color-amber-600: hsl(22, 90%, 46%);
 }
 
+/* Vellum: light rose panels, black hairlines, square corners. Ink fills mark the active state, raspberry is the accent text. */
+html[data-theme='vellum'] {
+  color-scheme: light;
+  --surface-0: #f5f4ef;
+  --surface-1: #f8d4db;
+  --surface-2: #fbe4e8;
+  --surface-3: #f4c4cf;
+  --surface-well: #f3f1ed;
+  --canvas: #f6e6ea;
+  --canvas-dots: #e2b3c0;
+  --border-subtle: rgba(31, 30, 29, 0.12);
+  --border-default: rgba(31, 30, 29, 0.28);
+  --border-strong: rgba(31, 30, 29, 0.6);
+  --text-primary: #1f1e1d;
+  --text-secondary: #3d3b39;
+  --text-muted: #55524f;
+  --accent-amber: #1f1e1d;
+  --accent-amber-soft: rgba(31, 30, 29, 0.1);
+  /* the app is drawn light-on-dark, so white/black overlays and the zinc text scale flip */
+  --color-white: #1f1e1d;
+  --color-black: #ffffff;
+  --color-zinc-100: #1f1e1d;
+  --color-zinc-200: #2b2a28;
+  --color-zinc-300: #3d3b39;
+  --color-zinc-400: #46443f;
+  --color-zinc-500: #55524f;
+  --color-zinc-600: #77746f;
+  --color-zinc-950: #f5f4ef;
+  --color-amber-100: #7a1239;
+  --color-amber-200: #7a1239;
+  --color-amber-300: #8f1d47;
+  --color-amber-400: #1f1e1d;
+  --color-amber-500: #1f1e1d;
+  --color-amber-600: #1f1e1d;
+  --color-amber-950: #f8d4db;
+  --radius-xs: 0;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-3xl: 0;
+  /* light accent text shades would vanish on rose: use deep inks of the same hues */
+  --color-emerald-100: #0d5c3c;
+  --color-emerald-200: #0d5c3c;
+  --color-emerald-300: #0f6b45;
+  --color-emerald-400: #127a4f;
+  --color-sky-200: #15507a;
+  --color-sky-300: #185c8a;
+  --color-sky-400: #1b6a9e;
+  --color-rose-200: #9b1335;
+  --color-rose-300: #a3163a;
+  --color-rose-400: #b01a40;
+  --pr-key-black: #e9c2cb;
+  --pr-key-white: #fbe4e8;
+  --pr-out: #efe9e6;
+  --pr-black: #f3d0d8;
+  --pr-black-alt: #efc6cf;
+  --pr-white: #f9e6ea;
+  --pr-white-alt: #f5dbe1;
+  --step-off: #fbe4e8;
+  --step-off-alt: #f2c9d2;
+  --led-off: #d9a9b5;
+}
+
+html[data-theme='vellum'] ::selection {
+  background: #f2b8c6;
+  color: #1f1e1d;
+}
+
+html[data-theme='vellum'] ::-webkit-scrollbar-thumb {
+  background: #d9a9b5;
+}
+
+/* the patch screen glows pale in the middle and rose at the edges */
+html[data-theme='vellum'] .react-flow {
+  --xy-background-color: transparent;
+  --xy-edge-stroke-default: #1f1e1d;
+  --xy-edge-stroke-selected-default: #ca025a;
+  --xy-connectionline-stroke-default: #ca025a;
+  --xy-controls-button-background-color: #fbe4e8;
+  --xy-controls-button-background-color-hover: #f4c4cf;
+  --xy-controls-button-color: #1f1e1d;
+  background: radial-gradient(ellipse at center, #f6f4f0 0%, #f4eeee 35%, #efbccb 100%);
+}
+
+html[data-theme='vellum'] .react-flow__node {
+  border-radius: 0;
+}
+
+html[data-theme='vellum'] .react-flow__handle {
+  border-color: #f5f4ef;
+  box-shadow: 0 0 0 1px #1f1e1d;
+}
+
+html[data-theme='vellum'] .studio-module {
+  box-shadow: 0 0 0 1px rgba(31, 30, 29, 0.6);
+}
+
 @layer base {
   :root {
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;

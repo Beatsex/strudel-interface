@@ -51,7 +51,7 @@ const TrackActivityDot: React.FC<{ trackId: string; color: string }> = ({ trackI
     <span
       className="w-2 h-2 rounded-full shrink-0 transition-colors"
       style={{
-        backgroundColor: activity > 0.1 ? color : 'hsl(220, 8%, 22%)',
+        backgroundColor: activity > 0.1 ? color : 'var(--led-off, hsl(220, 8%, 22%))',
       }}
     />
   );
