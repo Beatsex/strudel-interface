@@ -1,0 +1,197 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Search } from 'lucide-react';
+import { type Command, filterCommands, formatShortcut, isTypingTarget, matchesShortcut } from '../commands';
+import { PRESET_PROJECTS } from '../store/presets';
+import { useProjectStore } from '../store/useProjectStore';
+import { NODE_TEMPLATES, type PatchNodeType } from '../types/project';
+
+interface CommandPaletteProps {
+  isPlaying: boolean;
+  onPlay: () => void | Promise<void>;
+  onStop: () => void;
+}
+
+const PALETTE_SHORTCUT = 'Mod+K';
+/** Dispatch on window to open the palette from a button. */
+export const OPEN_PALETTE_EVENT = 'patchcycle:open-command-palette';
+
+function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Command[] {
+  // Read state at run time so the list does not need to rebuild on every store change.
+  const s = () => useProjectStore.getState();
+  const stepTrack = (delta: number) => {
+    const { project, selectedTrackId, selectTrack } = s();
+    const i = project.tracks.findIndex((t) => t.id === selectedTrackId);
+    const next = project.tracks[i + delta];
+    if (next) selectTrack(next.id);
+  };
+
+  return [
+    { id: 'transport.toggle', group: 'Transport', label: isPlaying ? 'Stop' : 'Play', shortcut: 'Space', run: () => (isPlaying ? onStop() : void onPlay()) },
+    { id: 'transport.loop', group: 'Transport', label: 'Toggle loop range', shortcut: 'L', run: () => s().toggleLoop() },
+    { id: 'view.patch', group: 'View', label: 'Show patcher', shortcut: '1', run: () => s().setBottomTab('patch') },
+    { id: 'view.clip', group: 'View', label: 'Show clip editor', shortcut: '2', run: () => s().setBottomTab('clip') },
+    { id: 'view.mixer', group: 'View', label: 'Toggle mixer', shortcut: 'M', run: () => s().toggleMixer() },
+    { id: 'view.code', group: 'View', label: 'Toggle Strudel code panel', shortcut: 'C', run: () => s().toggleCodeInspector() },
+    { id: 'track.prev', group: 'Track', label: 'Select previous track', shortcut: '[', run: () => stepTrack(-1) },
+    { id: 'track.next', group: 'Track', label: 'Select next track', shortcut: ']', run: () => stepTrack(1) },
+    { id: 'track.add.synth', group: 'Track', label: 'Add synth track', run: () => s().addTrack('synth') },
+    { id: 'track.add.drums', group: 'Track', label: 'Add drum track', run: () => s().addTrack('drums') },
+    { id: 'track.add.code', group: 'Track', label: 'Add code track', run: () => s().addTrack('code') },
+    { id: 'track.delete', group: 'Track', label: 'Delete selected track', run: () => s().deleteTrack(s().selectedTrackId) },
+    {
+      id: 'clip.duplicate',
+      group: 'Clip',
+      label: 'Duplicate selected clip',
+      shortcut: 'D',
+      run: () => {
+        const { selectedTrackId, selectedClipId, duplicateClip } = s();
+        if (selectedClipId) duplicateClip(selectedTrackId, selectedClipId);
+      },
+    },
+    ...(Object.keys(NODE_TEMPLATES) as PatchNodeType[]).map((type) => ({
+      id: `module.add.${type}`,
+      group: 'Module',
+      label: `Add ${NODE_TEMPLATES[type].label}`,
+      run: () => {
+        const { selectedTrackId, addNode, setBottomTab } = s();
+        addNode(selectedTrackId, type);
+        setBottomTab('patch');
+      },
+    })),
+    ...PRESET_PROJECTS.map((p) => ({
+      id: `preset.${p.id}`,
+      group: 'Preset',
+      label: `Load ${p.name}`,
+      run: () => s().loadPreset(p.id),
+    })),
+  ];
+}
+
+/** Global keyboard shortcuts plus a searchable command list (Ctrl/Cmd+K). */
+export const CommandPalette: React.FC<CommandPaletteProps> = ({ isPlaying, onPlay, onStop }) => {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState(0);
+  const listRef = useRef<HTMLUListElement | null>(null);
+
+  const commands = useMemo(() => buildCommands({ isPlaying, onPlay, onStop }), [isPlaying, onPlay, onStop]);
+  const results = useMemo(() => filterCommands(commands, query), [commands, query]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (matchesShortcut(e, PALETTE_SHORTCUT)) {
+        e.preventDefault();
+        setOpen((o) => !o);
+        return;
+      }
+      if (open || e.repeat || isTypingTarget(e.target)) return;
+      const cmd = commands.find((c) => c.shortcut && matchesShortcut(e, c.shortcut));
+      if (!cmd) return;
+      e.preventDefault();
+      cmd.run();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [commands, open]);
+
+  useEffect(() => {
+    const openPalette = () => setOpen(true);
+    window.addEventListener(OPEN_PALETTE_EVENT, openPalette);
+    return () => window.removeEventListener(OPEN_PALETTE_EVENT, openPalette);
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      setQuery('');
+      setActive(0);
+    }
+  }, [open]);
+
+  useEffect(() => {
+    listRef.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [active]);
+
+  if (!open) return null;
+
+  const runAt = (i: number) => {
+    const cmd = results[i];
+    if (!cmd) return;
+    setOpen(false);
+    cmd.run();
+  };
+
+  const onInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActive((a) => Math.min(a + 1, results.length - 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActive((a) => Math.max(a - 1, 0));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      runAt(active);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setOpen(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] bg-black/50"
+      onMouseDown={() => setOpen(false)}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command palette"
+        onMouseDown={(e) => e.stopPropagation()}
+        className="w-[min(560px,92vw)] rounded-lg studio-chassis border border-white/15 shadow-2xl overflow-hidden"
+      >
+        <div className="flex items-center gap-2 px-3 border-b border-white/10">
+          <Search className="w-4 h-4 text-zinc-500 shrink-0" />
+          <input
+            autoFocus
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="command-palette-list"
+            aria-activedescendant={results[active] ? `cmd-${results[active].id}` : undefined}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActive(0);
+            }}
+            onKeyDown={onInputKeyDown}
+            placeholder="Type a command…"
+            className="flex-1 bg-transparent py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
+          />
+        </div>
+        <ul id="command-palette-list" role="listbox" ref={listRef} className="max-h-[50vh] overflow-y-auto py-1">
+          {results.length === 0 && <li className="px-3 py-2 text-xs text-zinc-500">No matching commands</li>}
+          {results.map((cmd, i) => (
+            <li
+              key={cmd.id}
+              id={`cmd-${cmd.id}`}
+              data-index={i}
+              role="option"
+              aria-selected={i === active}
+              onMouseMove={() => setActive(i)}
+              onClick={() => runAt(i)}
+              className={`flex items-center gap-3 px-3 py-1.5 text-xs cursor-pointer ${
+                i === active ? 'bg-amber-500/15 text-zinc-100' : 'text-zinc-300'
+              }`}
+            >
+              <span className="w-16 shrink-0 text-[10px] uppercase tracking-wider text-zinc-500">{cmd.group}</span>
+              <span className="flex-1 truncate">{cmd.label}</span>
+              {cmd.shortcut && (
+                <kbd className="studio-well border border-white/10 rounded px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
+                  {formatShortcut(cmd.shortcut)}
+                </kbd>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+};
