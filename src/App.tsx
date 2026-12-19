@@ -4,19 +4,21 @@ import { compileLiveRuntime, compileProject } from './compiler/compileProject';
 import { ClipEditorDeck } from './components/ClipEditor/ClipEditorDeck';
 import { CommandPalette, OPEN_PALETTE_EVENT } from './components/CommandPalette';
 import { THEMES, applyTheme, parseTheme, useTheme } from './theme';
-import { setTooltips, useTooltips } from './tooltips';
+import { hintProps, setTooltips, useTooltips } from './tooltips';
 import { PANEL_DEFAULTS, Splitter, clamp, usePanelSizes, useViewport } from './components/Splitter';
 import { SceneLaunchGrid } from './components/Live/SceneLaunchGrid';
 import { CodeInspectorDrawer } from './components/CodeInspector/CodeInspectorDrawer';
 import { TrackMixerDock } from './components/Mixer/TrackMixerDock';
 import { NodePatcher } from './components/NodeEditor/NodePatcher';
 import { ArrangementTimeline } from './components/Timeline/ArrangementTimeline';
+import { MiniMetersDock } from './components/Mixer/MiniMetersDock';
 import { HintBar } from './components/HintBar';
 import { TransportBar } from './components/TransportBar';
 import { liveParams } from './engine/liveParams';
 import { strudelEngine } from './engine/strudelEngine';
 import { useLiveStore } from './store/useLiveStore';
 import { useProjectStore } from './store/useProjectStore';
+import { useViewStore } from './store/useViewStore';
 
 export const App: React.FC = () => {
   const project = useProjectStore((s) => s.project);
@@ -110,6 +112,7 @@ export const App: React.FC = () => {
   const [sizes, setSize] = usePanelSizes();
   const theme = useTheme();
   const showTips = useTooltips();
+  const showMiniMeters = useViewStore((s) => s.showMiniMeters);
   const viewport = useViewport();
   // Limits keep every panel usable: the deck below the arrangement and the editing area left of the docks never collapse.
   const arrangementLimits = { min: 140, max: viewport.h - 48 - 260 };
@@ -130,6 +133,8 @@ export const App: React.FC = () => {
         onPlay={() => void handlePlay()}
         onStop={handleStop}
       />
+
+      {showMiniMeters && <MiniMetersDock />}
 
       <CommandPalette isPlaying={isPlaying} onPlay={handlePlay} onStop={handleStop} />
 
@@ -217,6 +222,17 @@ export const App: React.FC = () => {
                   }`}
                 >
                   Hover tips {showTips ? 'on' : 'off'}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={showMiniMeters}
+                  onClick={() => useViewStore.getState().toggleMiniMeters()}
+                  {...hintProps('MiniMeters: waveform, spectrum and stereo field of the master output', { shortcut: 'Alt+M' })}
+                  className={`self-center px-2 py-0.5 rounded text-[11px] cursor-pointer focus-visible:outline focus-visible:outline-amber-400 ${
+                    showMiniMeters ? 'text-zinc-300' : 'text-zinc-500 hover:text-zinc-200'
+                  }`}
+                >
+                  Meters {showMiniMeters ? 'on' : 'off'}
                 </button>
                 <select
                   aria-label="Theme"

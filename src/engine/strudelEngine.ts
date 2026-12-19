@@ -9,6 +9,7 @@ import {
   aliasBank,
   getAnalyzerData,
   getAudioContext,
+  getSuperdoughAudioController,
   initAudio,
   registerSynthSounds,
   registerZZFXSounds,
@@ -19,7 +20,7 @@ import {
   webaudioOutput,
 } from '@strudel/webaudio';
 import { liveParams, mixerKey } from './liveParams';
-import { stripAnalyzers } from './stripAnalyzers';
+import { createMasterTap, stripAnalyzers, type MasterTap } from './stripAnalyzers';
 import { renderWav } from './renderWav';
 import { catalogFromSoundMap, type SampleSound } from './sampleCatalog';
 
@@ -207,6 +208,24 @@ class StrudelEngine {
   setMultiChannelOrbits(enabled: boolean): void {
     this.multiChannelOrbits = enabled;
     setMultiChannelOrbits(enabled);
+  }
+
+  private masterTap: MasterTap | null = null;
+
+  /**
+   * Left/right analysers on the master output, or null before audio starts.
+   * Superdough builds a fresh output node whenever it resets its global effects (every eval),
+   * so the tap is re-attached whenever that node changed.
+   */
+  getMasterTap(): MasterTap | null {
+    if (!this.audioReady) return null;
+    const node = getSuperdoughAudioController()?.output?.destinationGain;
+    if (!node) return null;
+    if (this.masterTap?.source !== node) {
+      this.masterTap?.dispose();
+      this.masterTap = createMasterTap(getAudioContext(), node);
+    }
+    return this.masterTap;
   }
 
   /** The pattern currently loaded in the scheduler, for visualizers. */

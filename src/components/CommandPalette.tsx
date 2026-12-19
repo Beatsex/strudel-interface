@@ -8,6 +8,7 @@ import { saveCurrentProject } from './ProjectsPopover';
 import { THEMES, applyTheme } from '../theme';
 import { setTooltips, tooltipsEnabled } from '../tooltips';
 import { useProjectStore } from '../store/useProjectStore';
+import { useViewStore } from '../store/useViewStore';
 import { NODE_TEMPLATES, type PatchNodeType } from '../types/project';
 
 interface CommandPaletteProps {
@@ -76,6 +77,7 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
     { id: 'focus.live', group: 'Focus', label: 'Focus live launcher', shortcut: 'Alt+3', run: () => s().setBottomTab('live') },
     { id: 'focus.mixer', group: 'Focus', label: 'Toggle mixer', shortcut: 'Alt+4', run: () => s().toggleMixer() },
     { id: 'focus.code', group: 'Focus', label: 'Toggle Strudel code panel', shortcut: 'Alt+5', run: () => s().toggleCodeInspector() },
+    { id: 'view.meters', group: 'View', label: 'Toggle MiniMeters', shortcut: 'Alt+M', run: () => useViewStore.getState().toggleMiniMeters() },
     { id: 'view.fl.patch', group: 'View', label: 'Show patcher', shortcut: 'F5', run: () => s().setBottomTab('patch') },
     { id: 'view.fl.steps', group: 'View', label: 'Show step sequencer / piano roll', shortcut: 'F6', keys: ['F7'], run: () => s().setBottomTab('clip') },
     { id: 'view.fl.mixer', group: 'View', label: 'Toggle mixer', shortcut: 'F9', run: () => s().toggleMixer() },
