@@ -1,9 +1,11 @@
 import React from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import { Power, X } from 'lucide-react';
+import { Play, Power, X } from 'lucide-react';
+import { strudelEngine } from '../../engine/strudelEngine';
 import { useTrackTelemetry } from '../../engine/useTrackTelemetry';
 import { formatSeconds, gainToFader } from '../../engine/units';
 import { useProjectStore } from '../../store/useProjectStore';
+import { SYNTH_SOUNDS, firstToken, voiceLabel } from './instruments';
 import {
   LFO_SHAPES,
   NODE_TEMPLATES,
@@ -76,25 +78,38 @@ const VoiceOptions: React.FC<{ withNone?: boolean }> = ({ withNone = true }) => 
     <optgroup label="Synths" className="bg-[var(--surface-2)]">
       {SYNTH_OPTIONS.filter((w) => withNone || w !== 'none').map((w) => (
         <option key={w} value={w} className="bg-[var(--surface-2)]">
-          {w}
+          {voiceLabel(w)}
         </option>
       ))}
     </optgroup>
     <optgroup label="Soundfonts (GM)" className="bg-[var(--surface-2)]">
       {SOUNDFONT_OPTIONS.map((w) => (
         <option key={w} value={w} className="bg-[var(--surface-2)]">
-          {w}
+          {voiceLabel(w)}
         </option>
       ))}
     </optgroup>
     <optgroup label="Wavetables" className="bg-[var(--surface-2)]">
       {WAVETABLE_OPTIONS.map((w) => (
         <option key={w} value={w} className="bg-[var(--surface-2)]">
-          {w}
+          {voiceLabel(w)}
         </option>
       ))}
     </optgroup>
   </>
+);
+
+/** Plays one note or hit of the module's current sound, so you can hear it without starting the transport. */
+const PreviewButton: React.FC<{ onPreview: () => void }> = ({ onPreview }) => (
+  <button
+    type="button"
+    onClick={onPreview}
+    aria-label="Preview sound"
+    title="Preview sound"
+    className="nodrag shrink-0 p-1 rounded text-zinc-400 hover:text-amber-200 hover:bg-[var(--surface-3)] cursor-pointer focus-visible:outline focus-visible:outline-amber-400"
+  >
+    <Play className="w-3 h-3" />
+  </button>
 );
 
 const VOWELS = ['', 'a', 'e', 'i', 'o', 'u', '<a e i o>'];
@@ -176,6 +191,8 @@ interface SliderRowProps {
   unit?: string;
   /** Param name; when set, the knob can be modulated by an LFO. */
   modKey?: string;
+  /** Plain-language explanation shown on hover. */
+  hint?: string;
   onChange: (next: number) => void;
 }
 
@@ -187,6 +204,7 @@ const SliderRow: React.FC<SliderRowProps> = ({
   step,
   unit = '',
   modKey,
+  hint,
   onChange,
 }) => {
   const modCtx = React.useContext(ModContext);
@@ -194,7 +212,7 @@ const SliderRow: React.FC<SliderRowProps> = ({
   const canMod = Boolean(modKey && modCtx);
 
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="flex flex-col gap-0.5" title={hint}>
       <div className="flex items-center justify-between text-[10px]">
         <span className="text-zinc-400">{label}</span>
         <span className="flex items-center gap-1">
@@ -390,14 +408,25 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 />
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] text-zinc-400">Voice</span>
+                <span className="text-[10px] text-zinc-400 shrink-0">Voice</span>
                 <select
-                  value={p.synth ?? 'sawtooth'}
+                  aria-label="Voice"
+                                    value={p.synth ?? 'sawtooth'}
                   onChange={(e) => setParam({ synth: e.target.value }, true)}
-                  className="nodrag nowheel studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70"
+                  className="nodrag nowheel min-w-0 flex-1 studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70"
                 >
                   <VoiceOptions />
                 </select>
+                <PreviewButton
+                  onPreview={() =>
+                    void strudelEngine.audition({
+                      kind: 'melodic',
+                      token: firstToken(p.pattern ?? '') || 'c3',
+                      synth: p.synth,
+                      orbit: trackOrbit,
+                    })
+                  }
+                />
               </div>
             </>
           )}
@@ -416,11 +445,12 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 />
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] text-zinc-400">Bank</span>
+                <span className="text-[10px] text-zinc-400 shrink-0">Bank</span>
                 <select
-                  value={p.bank ?? ''}
+                  aria-label="Drum bank"
+                                    value={p.bank ?? ''}
                   onChange={(e) => setParam({ bank: e.target.value }, true)}
-                  className="nodrag nowheel studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] text-zinc-200 focus:outline-none focus:border-amber-400/70"
+                  className="nodrag nowheel min-w-0 flex-1 studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] text-zinc-200 focus:outline-none focus:border-amber-400/70"
                 >
                   {BANK_OPTIONS.map((b) => (
                     <option key={b.value} value={b.value} className="bg-[var(--surface-2)]">
@@ -428,6 +458,16 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                     </option>
                   ))}
                 </select>
+                <PreviewButton
+                  onPreview={() =>
+                    void strudelEngine.audition({
+                      kind: 'drums',
+                      token: firstToken(p.pattern ?? '') || 'bd',
+                      bank: p.bank,
+                      orbit: trackOrbit,
+                    })
+                  }
+                />
               </div>
             </>
           )}
@@ -435,18 +475,50 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
           {patchNode.type === 'synthVoice' && (
             <>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] text-zinc-400">Waveform</span>
+                <span className="text-[10px] text-zinc-400">Sound</span>
                 <select
-                  value={p.waveform ?? 'supersaw'}
+                  aria-label="Start from a sound"
+                                    value=""
+                  onChange={(e) => {
+                    const sound = SYNTH_SOUNDS.find((s) => s.label === e.target.value);
+                    if (sound) setParam(sound.params, true);
+                  }}
+                  className="nodrag nowheel min-w-0 flex-1 studio-well border border-transparent rounded px-1.5 py-0.5 text-[11px] text-zinc-200 focus:outline-none focus:border-amber-400/70"
+                >
+                  <option value="" className="bg-[var(--surface-2)]">Start from…</option>
+                  {SYNTH_SOUNDS.map((s) => (
+                    <option key={s.label} value={s.label} className="bg-[var(--surface-2)]">
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] text-zinc-400 shrink-0">Waveform</span>
+                <select
+                  aria-label="Waveform"
+                                    value={p.waveform ?? 'supersaw'}
                   onChange={(e) => setParam({ waveform: e.target.value }, true)}
-                  className="nodrag nowheel studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70"
+                  className="nodrag nowheel min-w-0 flex-1 studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70"
                 >
                   <VoiceOptions withNone={false} />
                 </select>
+                <PreviewButton
+                  onPreview={() =>
+                    void strudelEngine.audition({
+                      kind: 'melodic',
+                      token: 'c3',
+                      synth: p.waveform ?? 'supersaw',
+                      extra: { detune: p.detune, fmi: p.fm, fmh: p.fmh, unison: p.unison, spread: p.spread },
+                      orbit: trackOrbit,
+                    })
+                  }
+                />
               </div>
               <SliderRow
                 modKey="detune"
                 label="Detune"
+                hint="Spreads the voices apart in pitch for a thicker, wider sound"
                 value={p.detune ?? 0}
                 min={0}
                 max={1}
@@ -455,7 +527,8 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               />
               <SliderRow
                 modKey="fm"
-                label="FM Index"
+                label="FM amount"
+                hint="Frequency modulation: adds metallic, bell-like overtones. 0 is off"
                 value={p.fm ?? 0}
                 min={0}
                 max={12}
@@ -465,6 +538,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 modKey="fmh"
                 label="FM Ratio"
+                hint="Modulator pitch relative to the note. Whole numbers sound musical, odd values sound clangy"
                 value={p.fmh ?? 2}
                 min={0.5}
                 max={8}
@@ -475,6 +549,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 <>
                   <SliderRow
                     label="Unison Voices"
+                    hint="How many stacked oscillators play each note"
                     value={p.unison ?? 5}
                     min={1}
                     max={16}
@@ -484,6 +559,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                   <SliderRow
                 modKey="spread"
                     label="Stereo Spread"
+                    hint="How far the unison voices are panned left and right"
                     value={p.spread ?? 0.6}
                     min={0}
                     max={1}
@@ -936,14 +1012,25 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 />
               )}
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] text-zinc-400">Voice</span>
+                <span className="text-[10px] text-zinc-400 shrink-0">Voice</span>
                 <select
-                  value={p.synth ?? 'supersaw'}
+                  aria-label="Voice"
+                                    value={p.synth ?? 'supersaw'}
                   onChange={(e) => setParam({ synth: e.target.value }, true)}
-                  className="nodrag nowheel studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70"
+                  className="nodrag nowheel min-w-0 flex-1 studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70"
                 >
                   <VoiceOptions />
                 </select>
+                <PreviewButton
+                  onPreview={() =>
+                    void strudelEngine.audition({
+                      kind: 'melodic',
+                      token: p.anchor?.trim() || 'c4',
+                      synth: p.synth ?? 'supersaw',
+                      orbit: trackOrbit,
+                    })
+                  }
+                />
               </div>
             </>
           )}

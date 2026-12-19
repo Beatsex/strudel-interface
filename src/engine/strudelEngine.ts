@@ -315,6 +315,8 @@ class StrudelEngine {
     synth?: string;
     bank?: string;
     orbit?: number;
+    /** Extra superdough params (e.g. fmi, detune) so the preview sounds like the module. */
+    extra?: Record<string, unknown>;
   }): Promise<void> {
     const token = params.token.trim();
     if (!token) return;
@@ -338,6 +340,7 @@ class StrudelEngine {
         gain: 0.65,
         release: 0.15,
         orbit,
+        ...params.extra,
       },
       now,
       0.28,

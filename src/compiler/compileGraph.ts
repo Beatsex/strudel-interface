@@ -191,6 +191,7 @@ function applyNodeTransform(
       }
       const partials = (p.partials ?? '')
         .split(/[\s,]+/)
+        .filter(Boolean)
         .map(Number)
         .filter((n) => Number.isFinite(n));
       if (partials.length > 0 && wave !== 'supersaw' && !wave.startsWith('gm_') && !wave.startsWith('wt_')) {

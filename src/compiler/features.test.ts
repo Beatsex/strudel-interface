@@ -122,6 +122,8 @@ describe('sound sources', () => {
     expect(add.expression).toContain('.partials([1, 0.5, 0.25])');
     const gm = compileTrackGraph(chain(notes('c3'), voice({ waveform: 'gm_piano', partials: '1 0.5' })), 'clean');
     expect(gm.expression).not.toContain('partials');
+    const empty = compileTrackGraph(chain(notes('c3'), voice({ waveform: 'sine', partials: '' })), 'clean');
+    expect(empty.expression).not.toContain('partials');
   });
 });
 
