@@ -63,6 +63,9 @@ class StrudelEngine {
   private currentCode = '';
   private currentCps = 0.5;
   private playOriginCycle = 0;
+  /** Where playback starts, in cycles from the arrangement window's start; moved by seeking. */
+  private cueCycle = 0;
+  private loopLength = 1;
   private multiChannelOrbits = false;
   private exporting = false;
 
@@ -271,6 +274,42 @@ class StrudelEngine {
     }
   }
 
+  /** Length of the compiled arrangement window in cycles; playback wraps at this length. */
+  setLoopLength(cycles: number): void {
+    this.loopLength = Math.max(1, cycles);
+    this.cueCycle = Math.min(this.cueCycle, this.loopLength - 0.001);
+  }
+
+  /** Playback position in cycles from the window start (the cue point while stopped). */
+  position(): number {
+    if (!this.isPlaying || !this.instance) return this.cueCycle;
+    return Math.max(0, this.instance.scheduler.now() - this.playOriginCycle) % this.loopLength;
+  }
+
+  /**
+   * Jump to `cycle` cycles into the window. While playing, the scheduler's next tick queries
+   * from there, so the sound follows within one tick; stopped, it moves where Play starts.
+   */
+  seek(cycle: number): void {
+    const L = this.loopLength;
+    const rel = ((cycle % L) + L) % L;
+    this.cueCycle = rel;
+    const scheduler = this.instance?.scheduler;
+    if (this.isPlaying && scheduler) {
+      const elapsed = Math.max(0, scheduler.now() - this.playOriginCycle);
+      scheduler.lastEnd = this.playOriginCycle + Math.floor(elapsed / L) * L + rel;
+      scheduler.num_ticks_since_checkpoint = 0;
+    }
+    this.emitTelemetryFrame();
+  }
+
+  /** Jump a bar forward (+1) or back (-1). Back goes to the current bar's start first unless just past it. */
+  stepBar(delta: 1 | -1): void {
+    const pos = this.position();
+    const bar = Math.floor(pos);
+    this.seek(delta > 0 ? bar + 1 : Math.max(0, pos - bar > 0.25 ? bar : bar - 1));
+  }
+
   async play(code: string, bpm: number, beatsPerCycle = 4): Promise<void> {
     await this.unlockAudio();
     await this.waitForSamplePacks();
@@ -278,6 +317,8 @@ class StrudelEngine {
     this.currentCode = code;
     this.setBpm(bpm, beatsPerCycle);
     this.playOriginCycle = engine.scheduler.now() || 0;
+    // The first tick queries from lastEnd, so a stopped transport starts at the cue point
+    if (!engine.scheduler.started) engine.scheduler.lastEnd = this.playOriginCycle + this.cueCycle;
     await engine.evaluate(code, true, true);
     engine.setCps(this.currentCps);
     // Respect actual scheduler state so eval failures do not leave UI stuck on STOP
@@ -455,7 +496,7 @@ class StrudelEngine {
 
   private emitTelemetryFrame(): void {
     const nowCycle = this.instance?.scheduler?.now?.() ?? 0;
-    const relativeCycle = this.isPlaying ? Math.max(0, nowCycle - this.playOriginCycle) : 0;
+    const relativeCycle = this.isPlaying ? Math.max(0, nowCycle - this.playOriginCycle) : this.cueCycle;
     const nowMs = performance.now();
 
     const trackLevels: Record<string, number> = {};

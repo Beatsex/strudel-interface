@@ -28,7 +28,7 @@ export function matchesShortcut(e: KeyLike, combo: string): boolean {
 }
 
 export function formatShortcut(combo: string): string {
-  return combo.replace('Mod+', IS_MAC ? '⌘' : 'Ctrl+');
+  return combo.replace('Mod+', IS_MAC ? '⌘' : 'Ctrl+').replace('ArrowLeft', '←').replace('ArrowRight', '→');
 }
 
 /** Every query word must appear in "group label" (case-insensitive). */

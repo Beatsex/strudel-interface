@@ -2,7 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Code2,
   Download,
+  FastForward,
   Play,
+  Rewind,
+  SkipBack,
   Repeat,
   Sliders,
   Square,
@@ -233,6 +236,23 @@ export const TransportBar: React.FC<TransportBarProps> = ({
       {/* Center: Transport, BPM, Bar:Beat LCD, Loop */}
       <div className="flex items-center gap-2 shrink-0">
         <div className="flex items-center studio-well border border-transparent rounded-md p-0.5">
+          {(
+            [
+              ['Go to start (Home)', SkipBack, () => strudelEngine.seek(0)],
+              ['Back one bar (←)', Rewind, () => strudelEngine.stepBar(-1)],
+            ] as const
+          ).map(([label, Icon, run]) => (
+            <button
+              key={label}
+              type="button"
+              onClick={run}
+              aria-label={label}
+              title={label}
+              className="p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-[var(--surface-3)] cursor-pointer focus-visible:outline focus-visible:outline-amber-400"
+            >
+              <Icon className="w-3.5 h-3.5" />
+            </button>
+          ))}
           <button
             id="play-btn"
             type="button"
@@ -246,6 +266,15 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           >
             {isPlaying ? <Square className="w-3 h-3 fill-current" /> : <Play className="w-3 h-3 fill-current" />}
             <span>{isPlaying ? 'Stop' : 'Play'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => strudelEngine.stepBar(1)}
+            aria-label="Forward one bar (→)"
+            title="Forward one bar (→)"
+            className="p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-[var(--surface-3)] cursor-pointer focus-visible:outline focus-visible:outline-amber-400"
+          >
+            <FastForward className="w-3.5 h-3.5" />
           </button>
         </div>
 
