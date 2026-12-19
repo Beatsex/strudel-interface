@@ -17,7 +17,7 @@ import {
   type Track,
   type TrackMixer,
 } from '../types/project';
-import { clonePreset } from './presets';
+import { clonePreset, emptyProject } from './presets';
 import { instantiateChain, type ChainPreset } from './userPresets';
 
 let uidCounter = 1;
@@ -38,6 +38,7 @@ interface ProjectStoreState {
 
   // Project / transport
   loadPreset: (presetId: string) => void;
+  newEmptyProject: () => void;
   importProject: (doc: ProjectDocument) => void;
   setBpm: (bpm: number) => void;
   setLoopRange: (start: number, end: number) => void;
@@ -97,6 +98,16 @@ interface ProjectStoreState {
 const initialProject = clonePreset('midnight-electro');
 liveParams.syncFromProject(initialProject);
 
+function openProject(state: ProjectStoreState, next: ProjectDocument) {
+  liveParams.syncFromProject(next);
+  return {
+    project: next,
+    selectedTrackId: next.tracks[0]?.id ?? '',
+    selectedClipId: null,
+    structureVersion: state.structureVersion + 1,
+  };
+}
+
 export const useProjectStore = create<ProjectStoreState>((set) => ({
   project: initialProject,
   selectedTrackId: initialProject.tracks[0]?.id ?? '',
@@ -106,17 +117,8 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
   bottomTab: 'patch',
   structureVersion: 1,
 
-  loadPreset: (presetId) =>
-    set((state) => {
-      const next = clonePreset(presetId);
-      liveParams.syncFromProject(next);
-      return {
-        project: next,
-        selectedTrackId: next.tracks[0]?.id ?? '',
-        selectedClipId: null,
-        structureVersion: state.structureVersion + 1,
-      };
-    }),
+  loadPreset: (presetId) => set((state) => openProject(state, clonePreset(presetId))),
+  newEmptyProject: () => set((state) => openProject(state, emptyProject())),
 
   importProject: (doc) =>
     set((state) => {

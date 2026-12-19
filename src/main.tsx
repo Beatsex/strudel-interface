@@ -3,7 +3,10 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import { useProjectStore } from './store/useProjectStore';
 import { decodeShareCode, readAutosave, readShareCodeFromUrl, writeAutosave } from './store/persistence';
+import { restoreTheme } from './theme';
 import './index.css';
+
+restoreTheme();
 
 // Restore the last session, then let a share link (if any) override it.
 const autosaved = readAutosave();

@@ -71,8 +71,8 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({ track, selectedNod
       <button type="button" onClick={onUse} title={hint} className="flex-1 min-w-0 flex items-center gap-1.5 text-left cursor-pointer">
         <Plus className="w-3 h-3 text-zinc-500 shrink-0" />
         <span className="truncate">{p.name}</span>
-        <span className="text-[9px] text-zinc-500 shrink-0">
-          {p.kind === 'module' ? p.node.label : `${p.nodes.length} mod`}
+        <span className="text-[10px] text-zinc-500 shrink-0">
+          {p.kind === 'module' ? p.node.label : `${p.nodes.length} modules`}
         </span>
       </button>
       <button
@@ -89,7 +89,7 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({ track, selectedNod
 
   const section = (title: string, children: React.ReactNode[]) => (
     <div className="flex flex-col gap-0.5">
-      <div className="px-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">{title}</div>
+      <div className="px-1 text-[10px] font-semibold text-zinc-400">{title}</div>
       {children.length ? children : <div className="px-2 py-1 text-[10px] text-zinc-600">Nothing here yet</div>}
     </div>
   );
@@ -111,7 +111,7 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({ track, selectedNod
       </button>
 
       {open && (
-        <div className="absolute right-0 top-8 z-50 w-[300px] max-h-[70vh] overflow-y-auto rounded-lg studio-module border border-white/15 p-2.5 flex flex-col gap-2.5 text-xs">
+        <div className="absolute right-0 top-8 z-50 w-[300px] max-h-[70vh] overflow-y-auto rounded-lg studio-module border border-transparent p-2.5 flex flex-col gap-2.5 text-xs">
           <div className="flex flex-col gap-1.5">
             <input
               value={name}
@@ -168,7 +168,7 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({ track, selectedNod
               <button key={p.id} type="button" onClick={() => addTrackFromChain(p)} title="Add as a new track" className={`${rowClass} cursor-pointer text-left`}>
                 <span className="w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: p.color }} />
                 <span className="truncate flex-1">{p.name}</span>
-                <span className="text-[9px] text-zinc-500 shrink-0">{p.nodes.length} mod</span>
+                <span className="text-[10px] text-zinc-500 shrink-0">{p.nodes.length} modules</span>
               </button>
             )),
           )}

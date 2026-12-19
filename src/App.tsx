@@ -3,6 +3,9 @@ import { Command, Grid3X3, Radio, Workflow } from 'lucide-react';
 import { compileLiveRuntime, compileProject } from './compiler/compileProject';
 import { ClipEditorDeck } from './components/ClipEditor/ClipEditorDeck';
 import { CommandPalette, OPEN_PALETTE_EVENT } from './components/CommandPalette';
+import { THEMES, applyTheme, parseTheme, useTheme } from './theme';
+import { setTooltips, useTooltips } from './tooltips';
+import { PANEL_DEFAULTS, Splitter, clamp, usePanelSizes, useViewport } from './components/Splitter';
 import { SceneLaunchGrid } from './components/Live/SceneLaunchGrid';
 import { CodeInspectorDrawer } from './components/CodeInspector/CodeInspectorDrawer';
 import { TrackMixerDock } from './components/Mixer/TrackMixerDock';
@@ -99,6 +102,18 @@ export const App: React.FC = () => {
 
   const selectedTrackCompiled = compiled.tracks.find((t) => t.trackId === selectedTrackId);
 
+  const [sizes, setSize] = usePanelSizes();
+  const theme = useTheme();
+  const showTips = useTooltips();
+  const viewport = useViewport();
+  // Limits keep every panel usable: the deck below the arrangement and the editing area left of the docks never collapse.
+  const arrangementLimits = { min: 140, max: viewport.h - 48 - 260 };
+  const codeLimits = { min: 260, max: Math.min(720, viewport.w - 560 - (showMixer ? 200 : 0)) };
+  const codeWidth = clamp(sizes.code, codeLimits.min, codeLimits.max);
+  const mixerLimits = { min: 200, max: Math.min(560, viewport.w - 560 - (showCodeInspector ? codeWidth : 0)) };
+  const limits = { arrangement: arrangementLimits, code: codeLimits, mixer: mixerLimits };
+  const fit = (name: keyof typeof limits) => clamp(sizes[name], limits[name].min, limits[name].max);
+
   return (
     <div className="w-screen h-screen flex flex-col bg-[var(--surface-0)] text-[var(--text-primary)] overflow-hidden">
       {/* Top Transport Bar */}
@@ -113,109 +128,179 @@ export const App: React.FC = () => {
 
       <CommandPalette isPlaying={isPlaying} onPlay={handlePlay} onStop={handleStop} />
 
-      {/* Upper DAW Arrangement Timeline */}
-      <ArrangementTimeline
-        isPlaying={isPlaying}
-        loopLength={compiled.loopLength}
-      />
-
-      {/* Lower Split Workspace: Tabbed Patch / Clip Editor Deck + Mixer + Live Strudel Code Inspector */}
-      <main className="flex-1 flex min-h-0 overflow-hidden">
+      {/* Project-wide panels (arrangement, code) frame the selected track's deck; every divider is draggable. */}
+      <div className="flex-1 flex min-h-0 overflow-hidden">
         <div className="flex-1 flex flex-col min-w-0 min-h-0">
-          {/* Deck Tab Strip */}
-          <nav
-            aria-label="Workspace Deck"
-            className="h-8 shrink-0 bg-[var(--surface-0)] border-b border-white/10 px-3 flex items-stretch gap-1 select-none"
-          >
-            <button
-              id="tab-patch"
-              type="button"
-              onClick={() => setBottomTab('patch')}
-              className={`relative flex items-center gap-1.5 px-3 text-[11px] font-semibold transition-colors cursor-pointer ${
-                bottomTab === 'patch'
-                  ? 'text-zinc-100 bg-white/[0.04]'
-                  : 'text-zinc-400 hover:text-zinc-200'
-              }`}
-            >
-              <Workflow className={`w-3.5 h-3.5 ${bottomTab === 'patch' ? 'text-amber-400' : ''}`} />
-              <span>Patch</span>
-              {bottomTab === 'patch' && (
-                <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-amber-400" />
-              )}
-            </button>
-            <button
-              id="tab-clip"
-              type="button"
-              onClick={() => setBottomTab('clip')}
-              className={`relative flex items-center gap-1.5 px-3 text-[11px] font-semibold transition-colors cursor-pointer ${
-                bottomTab === 'clip'
-                  ? 'text-zinc-100 bg-white/[0.04]'
-                  : 'text-zinc-400 hover:text-zinc-200'
-              }`}
-            >
-              <Grid3X3 className={`w-3.5 h-3.5 ${bottomTab === 'clip' ? 'text-amber-400' : ''}`} />
-              <span>Clip Editor</span>
-              {bottomTab === 'clip' && (
-                <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-amber-400" />
-              )}
-            </button>
-            <button
-              id="tab-live"
-              type="button"
-              onClick={() => setBottomTab('live')}
-              className={`relative flex items-center gap-1.5 px-3 text-[11px] font-semibold transition-colors cursor-pointer ${
-                bottomTab === 'live'
-                  ? 'text-zinc-100 bg-white/[0.04]'
-                  : 'text-zinc-400 hover:text-zinc-200'
-              }`}
-            >
-              <Radio className={`w-3.5 h-3.5 ${bottomTab === 'live' || liveEnabled ? 'text-rose-400' : ''}`} />
-              <span>Live</span>
-              {bottomTab === 'live' && (
-                <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-amber-400" />
-              )}
-            </button>
-            <button
-              id="command-palette-btn"
-              type="button"
-              onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
-              title="Commands and shortcuts (Ctrl/Cmd+K)"
-              className="ml-auto flex items-center gap-1.5 px-2 text-[11px] text-zinc-500 hover:text-zinc-200 cursor-pointer"
-            >
-              <Command className="w-3.5 h-3.5" />
-              <span>Commands</span>
-            </button>
-          </nav>
-
-          {bottomTab === 'patch' ? (
-            <NodePatcher
-              isPlaying={isPlaying}
-              trackWarnings={selectedTrackCompiled?.warnings ?? []}
-            />
-          ) : bottomTab === 'live' ? (
-            <SceneLaunchGrid isPlaying={isPlaying} />
-          ) : (
-            <ClipEditorDeck
+          <div className="shrink-0 flex flex-col min-h-0" style={{ height: fit('arrangement') }}>
+            <ArrangementTimeline
               isPlaying={isPlaying}
               loopLength={compiled.loopLength}
             />
-          )}
+          </div>
+          <Splitter
+            orientation="horizontal"
+            label="Arrangement height"
+            value={fit('arrangement')}
+            min={limits.arrangement.min}
+            max={limits.arrangement.max}
+            defaultValue={PANEL_DEFAULTS.arrangement}
+            onChange={(v) => setSize('arrangement', v)}
+          />
+
+          <main className="flex-1 flex min-h-0 overflow-hidden">
+            <div className="flex-1 flex flex-col min-w-0 min-h-0">
+              {/* Deck Tab Strip */}
+              <nav
+                aria-label="Workspace Deck"
+                className="h-8 shrink-0 bg-[var(--surface-0)] border-b border-transparent px-3 flex items-stretch gap-1 select-none"
+              >
+                <button
+                  id="tab-patch"
+                  type="button"
+                  onClick={() => setBottomTab('patch')}
+                  className={`relative flex items-center gap-1.5 px-3 text-[11px] font-semibold transition-colors cursor-pointer ${
+                    bottomTab === 'patch'
+                      ? 'text-zinc-100 bg-white/[0.04]'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  <Workflow className={`w-3.5 h-3.5 ${bottomTab === 'patch' ? 'text-amber-400' : ''}`} />
+                  <span>Patch</span>
+                  {bottomTab === 'patch' && (
+                    <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-amber-400" />
+                  )}
+                </button>
+                <button
+                  id="tab-clip"
+                  type="button"
+                  onClick={() => setBottomTab('clip')}
+                  className={`relative flex items-center gap-1.5 px-3 text-[11px] font-semibold transition-colors cursor-pointer ${
+                    bottomTab === 'clip'
+                      ? 'text-zinc-100 bg-white/[0.04]'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  <Grid3X3 className={`w-3.5 h-3.5 ${bottomTab === 'clip' ? 'text-amber-400' : ''}`} />
+                  <span>Clip Editor</span>
+                  {bottomTab === 'clip' && (
+                    <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-amber-400" />
+                  )}
+                </button>
+                <button
+                  id="tab-live"
+                  type="button"
+                  onClick={() => setBottomTab('live')}
+                  className={`relative flex items-center gap-1.5 px-3 text-[11px] font-semibold transition-colors cursor-pointer ${
+                    bottomTab === 'live'
+                      ? 'text-zinc-100 bg-white/[0.04]'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  <Radio className={`w-3.5 h-3.5 ${bottomTab === 'live' || liveEnabled ? 'text-rose-400' : ''}`} />
+                  <span>Live</span>
+                  {bottomTab === 'live' && (
+                    <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-amber-400" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={showTips}
+                  onClick={() => setTooltips(!showTips)}
+                  title="Show plain-language hints when you hover over a control"
+                  className={`ml-auto self-center px-2 py-0.5 rounded text-[11px] cursor-pointer focus-visible:outline focus-visible:outline-amber-400 ${
+                    showTips ? 'text-zinc-300' : 'text-zinc-500 hover:text-zinc-200'
+                  }`}
+                >
+                  Hover tips {showTips ? 'on' : 'off'}
+                </button>
+                <select
+                  aria-label="Theme"
+                  title="Theme"
+                  value={theme}
+                  onChange={(e) => applyTheme(parseTheme(e.target.value))}
+                  className="self-center bg-transparent text-[11px] text-zinc-500 hover:text-zinc-200 rounded px-1 py-0.5 cursor-pointer focus-visible:outline focus-visible:outline-amber-400"
+                >
+                  {THEMES.map((t) => (
+                    <option key={t.id} value={t.id} className="bg-[var(--surface-2)] text-zinc-200">{t.label}</option>
+                  ))}
+                </select>
+                <button
+                  id="command-palette-btn"
+                  type="button"
+                  onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
+                  title="Commands and shortcuts (Ctrl/Cmd+K)"
+                  className="flex items-center gap-1.5 px-2 text-[11px] text-zinc-500 hover:text-zinc-200 cursor-pointer"
+                >
+                  <Command className="w-3.5 h-3.5" />
+                  <span>Commands</span>
+                </button>
+              </nav>
+
+              {project.tracks.length === 0 ? (
+                <div className="flex-1 flex items-center justify-center p-6 text-center text-xs text-zinc-400">
+                  Add a Synth, Drums or Code track on the left to start.
+                </div>
+              ) : bottomTab === 'patch' ? (
+                <NodePatcher
+                  isPlaying={isPlaying}
+                  trackWarnings={selectedTrackCompiled?.warnings ?? []}
+                />
+              ) : bottomTab === 'live' ? (
+                <SceneLaunchGrid isPlaying={isPlaying} />
+              ) : (
+                <ClipEditorDeck
+                  isPlaying={isPlaying}
+                  loopLength={compiled.loopLength}
+                />
+              )}
+            </div>
+
+            {showMixer && (
+              <>
+                <Splitter
+                  orientation="vertical"
+                  label="Mixer width"
+                  invert
+                  value={fit('mixer')}
+                  min={limits.mixer.min}
+                  max={limits.mixer.max}
+                  defaultValue={PANEL_DEFAULTS.mixer}
+                  onChange={(v) => setSize('mixer', v)}
+                />
+                <div className="shrink-0 flex min-h-0" style={{ width: fit('mixer') }}>
+                  <TrackMixerDock />
+                </div>
+              </>
+            )}
+          </main>
         </div>
 
-        {showMixer && <TrackMixerDock />}
-
         {showCodeInspector && (
-          <CodeInspectorDrawer
-            projectName={project.name}
-            cleanCode={compiled.cleanCode}
-            runtimeCode={compiled.runtimeCode}
-            warnings={compiled.warnings}
-            evalError={evalError}
-            isPlaying={isPlaying}
-            loopLength={compiled.loopLength}
-          />
+          <>
+            <Splitter
+              orientation="vertical"
+              label="Code panel width"
+              invert
+              value={fit('code')}
+              min={limits.code.min}
+              max={limits.code.max}
+              defaultValue={PANEL_DEFAULTS.code}
+              onChange={(v) => setSize('code', v)}
+            />
+            <div className="shrink-0 flex min-h-0" style={{ width: fit('code') }}>
+              <CodeInspectorDrawer
+                projectName={project.name}
+                cleanCode={compiled.cleanCode}
+                runtimeCode={compiled.runtimeCode}
+                warnings={compiled.warnings}
+                evalError={evalError}
+                isPlaying={isPlaying}
+                loopLength={compiled.loopLength}
+              />
+            </div>
+          </>
         )}
-      </main>
+      </div>
     </div>
   );
 };

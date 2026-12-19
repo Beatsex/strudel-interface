@@ -137,9 +137,9 @@ export const MidiLearnButton: React.FC = () => {
         }`}
       >
         <Cable className="w-3.5 h-3.5" />
-        <span className="hidden sm:inline">{learning ? (armed ? 'Turn knob' : 'Learn') : 'MIDI'}</span>
+        <span className="hidden xl:inline">{learning ? (armed ? 'Turn knob' : 'Learn') : 'MIDI'}</span>
         {listening && count > 0 && !learning && (
-          <span className="text-[9px] font-mono text-emerald-400 tabular-nums">{count}</span>
+          <span className="text-[10px] font-mono text-emerald-400 tabular-nums">{count}</span>
         )}
       </button>
     </>

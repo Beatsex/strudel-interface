@@ -83,6 +83,11 @@ declare module '@strudel/transpiler' {
 }
 
 declare module '@strudel/webaudio' {
+  /** superdough's registry of every loaded sound (nanostores map). */
+  export const soundMap: {
+    get(): Record<string, { data?: { type?: unknown; samples?: unknown; baseUrl?: unknown } }>;
+    listen(cb: () => void): () => void;
+  };
   export function getAudioContext(): AudioContext;
   export function initAudio(options?: {
     audioDeviceName?: string;

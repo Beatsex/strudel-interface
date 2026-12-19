@@ -14,15 +14,18 @@ import {
   registerZZFXSounds,
   samples,
   setMultiChannelOrbits,
+  soundMap,
   superdough,
   webaudioOutput,
 } from '@strudel/webaudio';
 import { liveParams, mixerKey } from './liveParams';
 import { renderWav } from './renderWav';
+import { catalogFromSoundMap, type SampleSound } from './sampleCatalog';
 
 export interface EngineTelemetry {
   cycle: number;
   isPlaying: boolean;
+  /** Per-track sample peak, linear (1 = 0 dBFS), capped at 2 (+6 dB) like the fader. */
   trackLevels: Record<string, number>;
   trackActivity: Record<string, number>;
   masterWave: Float32Array | null;
@@ -185,6 +188,8 @@ class StrudelEngine {
       ]);
       // Only advertise KIT when at least one sample manifest actually loaded
       this.samplesLoaded = results.some((r) => r.status === 'fulfilled');
+      // Nothing loaded (offline?): forget this attempt so the next unlock or "Try again" fetches again.
+      if (!this.samplesLoaded) this.samplesLoadingPromise = null;
       this.emitStatus();
     } catch {
       // Built-in synths and ZZFX still work offline even if sample CDNs are unreachable
@@ -310,6 +315,8 @@ class StrudelEngine {
     synth?: string;
     bank?: string;
     orbit?: number;
+    /** Extra superdough params (e.g. fmi, detune) so the preview sounds like the module. */
+    extra?: Record<string, unknown>;
   }): Promise<void> {
     const token = params.token.trim();
     if (!token) return;
@@ -333,10 +340,28 @@ class StrudelEngine {
         gain: 0.65,
         release: 0.15,
         orbit,
+        ...params.extra,
       },
       now,
       0.28,
     );
+  }
+
+  /** Start audio (needs a user gesture) and wait for the default packs. Resolves true if at least one pack loaded. */
+  async loadSamplePacks(): Promise<boolean> {
+    await this.unlockAudio();
+    await this.samplesLoadingPromise;
+    return this.samplesLoaded;
+  }
+
+  /** Every loaded sample sound (GitHub packs, added packs, uploads), sorted by name. */
+  listSampleSounds(): SampleSound[] {
+    return catalogFromSoundMap(soundMap.get());
+  }
+
+  /** Called whenever sounds are added or removed; returns an unsubscribe function. */
+  onSoundsChange(listener: () => void): () => void {
+    return soundMap.listen(listener);
   }
 
   /**
@@ -441,7 +466,7 @@ class StrudelEngine {
           // Analyser not yet allocated for this track
         }
       }
-      trackLevels[trackId] = Math.min(1, peak * 1.4);
+      trackLevels[trackId] = Math.min(2, peak);
 
       const lastTrig = this.trackLastTrigger.get(trackId) ?? 0;
       const elapsed = nowMs - lastTrig;

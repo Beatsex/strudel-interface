@@ -1,43 +1,91 @@
 # PatchCycle
 
-**Make music in your browser — no install, no account, no coding required.**
+A modular DAW in the browser, built on [Strudel](https://strudel.cc). Arrange clips on a timeline, patch sounds together from modules, mix in dB, and every change becomes readable Strudel code you can take anywhere.
 
-### [Launch PatchCycle →](https://beatsex.github.io/strudel-interface/)
+No install, no account.
 
-PatchCycle is a visual **DAW timeline, console mixer, step sequencer, piano roll, and modular audio patcher** powered by [Strudel](https://strudel.cc).
+**[Open PatchCycle](https://beatsex.github.io/strudel-interface/)**
 
-## Quick Start (30 seconds)
+![PatchCycle main screen: arrangement, module patcher, mixer and live Strudel code](docs/screenshots/main.png)
 
-1. Open **[PatchCycle](https://beatsex.github.io/strudel-interface/)** in Chrome, Edge, Firefox, or Safari.
-2. Press **PLAY** (or hit `Space`) to hear the built-in *Midnight Electro* track.
-3. Click any track to shape its sound in the **Patch** view, adjust levels in the **Console Mixer**, or double-click a clip to edit beats and melodies in the **Step Sequencer** / **Piano Roll**.
-4. Want to use your own audio files? Click **Samples → Add Audio** in the top bar and drop in any `.wav` / `.mp3` / `.ogg` files (or paste a Strudel sample pack URL like `github:user/repo`).
-5. Share a song with a single link, export offline WAV audio, or click **Strudel → strudel.cc** anytime to open standalone code directly on [strudel.cc](https://strudel.cc).
+## Quick start
 
-## Features
+1. Open [PatchCycle](https://beatsex.github.io/strudel-interface/) in a current Chrome, Edge, Firefox or Safari.
+2. Press **Play** (or `Space`) to hear the *Midnight Electro* demo.
+3. Click a track on the left. Its patch opens below: change the notes, pick a voice, press ▶ on a module to hear it on its own.
+4. Double-click a clip to edit it in the step sequencer or piano roll.
+5. Want a blank slate? Pick **New empty project** in the project menu, then add a Synth, Drums or Code track.
 
-- **Arrangement Timeline & Live Performance Mode:** Multi-track clips across bars/cycles with draggable loop bracket, drag-to-move/resize, live 60fps playhead, and a scene launch grid with next-bar quantized launches.
-- **Visual Clip Editor:** Drum **Step Sequencer** (step chance `?`, random choice `hh|oh`, repeats `!`, audition) and melodic **Piano Roll** (draw, move, stretch notes, chords, scale highlighting, multi-bar 1B/2B/4B loops).
-- **Per-Track Modular Patcher (`@xyflow/react`):** Patch `Sources → Stack → Pattern Transforms → Audio FX → Track Out` with LFO modulation (`sine`, `saw`, `perlin`, `rand`), chords, `off`/`ply`/`iter`/`swingBy`, sampling (`chop`/`slice`/`cut`), sidechain `duckorbit`, reusable presets, and `Raw Strudel Code` escape hatches.
-- **Glitch-Free Live Controls & MIDI Learn:** Mixer faders, pan, Mute/Solo, and module knobs update live via Strudel's `ref()` with MIDI learn and full undo/redo.
-- **Custom Samples, Soundfonts & Outputs:** Load local audio files or remote sample packs, General MIDI soundfonts (`gm_*`), wavetables (`wt_*`), live visuals, offline WAV export, WebMIDI/OSC routing, Hydra visuals, browser save + shareable song links, and standalone `strudel.cc` export.
+## What you can do
 
-## Run Locally (Developers)
+**Arrange.** Tracks and clips on a bar grid with a draggable loop range. Double-click a lane to add a clip, drag its right edge to resize it. A Live tab turns the same clips into a scene launcher with next-bar quantised launches.
+
+**Patch.** Each track is a small patch of modules: sources (notes, drums, chords, synth voice, sampler, raw code), pattern transforms (speed, euclid, scale, groove, variation, time window for zoom, loop and step), and effects (filter with an optional ladder model, envelope, delay, reverb, drive, sidechain duck). Any knob can be modulated by an LFO. Modules have a preview button, and the Synth Voice has starting sounds like *Wide pad*, *Sub bass* or *FM bell*.
+
+**Edit clips.** A drum step sequencer with probability, random choice and repeats, and a piano roll with scale highlighting and 1, 2 or 4 bar loops.
+
+![Step sequencer editing a drum clip](docs/screenshots/clip-editor.png)
+
+**Mix.** Faders read in dB with 0 dB at unity and +6 dB of headroom, plus pan, mute, solo and level meters. Envelope times show in ms or s. Faders and knobs respond to MIDI learn, and changes apply while the music plays.
+
+**Find sounds.** Browse and search the 1,350 sounds in the default sample packs, preview them, and copy their names. Add your own audio files or any Strudel sample pack (`github:user/repo` or a `strudel.json` URL).
+
+![Sample browser searching for 909 sounds](docs/screenshots/samples.png)
+
+**Read and keep the code.** The Strudel panel shows the code for the whole project as you work. Copy it, open it on strudel.cc, export WAV audio, save projects in the browser, or share a song as a link.
+
+## Themes
+
+Three colour themes, all checked for WCAG AA text contrast. Switch with the theme menu above the patcher or type "Theme" in the command palette (`Ctrl/Cmd+K`).
+
+| Graphite (default) | Studio Grey | Night Steel |
+| --- | --- | --- |
+| ![Graphite theme](docs/screenshots/main.png) | ![Studio Grey theme](docs/screenshots/theme-studio-grey.png) | ![Night Steel theme](docs/screenshots/theme-night-steel.png) |
+
+## Keyboard shortcuts
+
+| Key | Action |
+| --- | --- |
+| `Space` | Play / stop |
+| `L` | Toggle loop |
+| `1` / `2` | Show patcher / clip editor |
+| `M` | Toggle mixer |
+| `C` | Toggle code panel |
+| `[` / `]` | Previous / next track |
+| `Ctrl/Cmd+K` | Command palette (every action, searchable) |
+
+Panel dividers can be dragged, or focused and moved with the arrow keys; double-click resets them.
+
+## How it works
+
+The project is a plain JSON document (tracks, clips, module graphs). A compiler turns it into one Strudel program, which Strudel's scheduler and the superdough audio engine play. Mixer and knob changes go through Strudel's `ref()`, so they update live without re-evaluating the code. Clip grids compile one way into Strudel; see [ADR 0001](docs/adr/0001-one-way-grid-to-strudel-compilation.md).
+
+```
+src/
+  compiler/   project → Strudel code
+  engine/     playback, telemetry, MIDI, WAV render, sample catalogue
+  store/      project state (Zustand), undo/redo, presets, saved projects
+  components/ arrangement, patcher, clip editor, mixer, code panel
+```
+
+Domain terms are in [GLOSSARY.md](GLOSSARY.md). Background research: [Strudel technical notes](docs/research/strudel.md) and [Strudel architecture, in German](docs/research/strudel-architektur-de.md).
+
+Built with React 19, TypeScript, Vite, Tailwind CSS 4, Zustand, React Flow and Strudel.
+
+## Run locally
 
 ```bash
 git clone https://github.com/Beatsex/strudel-interface.git
 cd strudel-interface
 npm install
-npm run dev      # Start local dev server
-npm test         # Run Vitest compiler test suite
-npm run build    # Type-check and build production bundle
+npm run dev
 ```
 
-## Research & Documentation
-
-- Primary-source Strudel technical research: [`docs/research/strudel.md`](./docs/research/strudel.md)
-- German research on syntax, the fixed superdough effect chain and orbits, with diagrams: [`docs/research/strudel-architektur-de.md`](./docs/research/strudel-architektur-de.md)
+```bash
+npm test         # Vitest suite
+npm run build    # type-check and production build
+```
 
 ## License
 
-Licensed under **GNU AGPL-3.0-or-later** (see [`LICENSE`](./LICENSE)), in compliance with [Strudel](https://codeberg.org/uzu/strudel) (`AGPL-3.0-or-later`).
+[GNU AGPL-3.0-or-later](LICENSE), the same licence as [Strudel](https://codeberg.org/uzu/strudel), which PatchCycle builds on. Thanks to the Strudel and TidalCycles communities for the engine and the sample packs.

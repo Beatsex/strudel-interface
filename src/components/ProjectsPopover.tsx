@@ -67,11 +67,11 @@ export const ProjectsPopover: React.FC = () => {
         }`}
       >
         <FolderOpen className="w-3.5 h-3.5" />
-        <span className="hidden sm:inline">Projects</span>
+        <span className="hidden xl:inline">Projects</span>
       </button>
 
       {open && (
-        <div className="absolute right-0 top-10 z-50 w-[320px] rounded-lg studio-module border border-white/15 p-3.5 flex flex-col gap-3 text-xs">
+        <div className="absolute right-0 top-10 z-50 w-[320px] rounded-lg studio-module border border-transparent p-3.5 flex flex-col gap-3 text-xs">
           <div className="flex items-center justify-between">
             <span className="font-semibold text-zinc-100">Projects</span>
             <button
@@ -132,12 +132,12 @@ export const ProjectsPopover: React.FC = () => {
             </div>
           )}
 
-          <div className="max-h-52 overflow-y-auto flex flex-col gap-1 pt-2 border-t border-white/8">
+          <div className="max-h-52 overflow-y-auto flex flex-col gap-1 pt-2 border-t border-transparent">
             {saved.length === 0 && <div className="text-[11px] text-zinc-500">No saved projects yet.</div>}
             {saved.map((entry) => (
               <div
                 key={entry.name}
-                className="flex items-center justify-between gap-2 px-2 py-1.5 rounded studio-well border border-white/8"
+                className="flex items-center justify-between gap-2 px-2 py-1.5 rounded studio-well border border-transparent"
               >
                 <button
                   type="button"
@@ -149,7 +149,7 @@ export const ProjectsPopover: React.FC = () => {
                   className="min-w-0 text-left cursor-pointer"
                 >
                   <div className="text-[11px] text-zinc-100 truncate hover:text-amber-300">{entry.name}</div>
-                  <div className="text-[9px] text-zinc-500">{new Date(entry.savedAt).toLocaleString()}</div>
+                  <div className="text-[10px] text-zinc-500">{new Date(entry.savedAt).toLocaleString()}</div>
                 </button>
                 <button
                   type="button"

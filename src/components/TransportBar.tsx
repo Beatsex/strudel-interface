@@ -42,6 +42,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
   const toggleLoop = useProjectStore((s) => s.toggleLoop);
   const setLoopRange = useProjectStore((s) => s.setLoopRange);
   const loadPreset = useProjectStore((s) => s.loadPreset);
+  const newEmptyProject = useProjectStore((s) => s.newEmptyProject);
   const importProject = useProjectStore((s) => s.importProject);
   const toggleCodeInspector = useProjectStore((s) => s.toggleCodeInspector);
   const toggleMixer = useProjectStore((s) => s.toggleMixer);
@@ -145,20 +146,18 @@ export const TransportBar: React.FC<TransportBarProps> = ({
   };
 
   return (
-    <header className="h-12 shrink-0 studio-chassis border-b border-white/10 px-3 flex items-center justify-between gap-3 select-none">
+    <header className="h-12 shrink-0 studio-chassis border-b border-transparent px-3 flex items-center justify-between gap-3 select-none">
       {/* Left: Brand & Presets */}
       <div className="flex items-center gap-2.5 min-w-0">
         <div className="flex items-center gap-2 shrink-0">
-          <div className="w-7 h-7 rounded-md studio-well border border-white/12 flex items-center justify-center">
+          <div className="w-7 h-7 rounded-md studio-well border border-transparent flex items-center justify-center">
             <Waves className="w-4 h-4 text-amber-400" />
           </div>
-          <div className="leading-tight">
-            <h1 className="text-xs font-semibold tracking-wider text-zinc-100 uppercase">
+          {/* Brand text stays for screen readers but frees header width below xl. */}
+          <div className="leading-tight sr-only xl:not-sr-only">
+            <h1 className="text-xs font-semibold text-zinc-100">
               PatchCycle
             </h1>
-            <div className="text-[10px] text-zinc-400">
-              Powered by Strudel
-            </div>
           </div>
         </div>
 
@@ -169,20 +168,23 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           aria-label="Load Preset Project"
           value={PRESET_PROJECTS.some((p) => p.id === project.id) ? project.id : 'custom'}
           onChange={(e) => {
-            if (e.target.value !== 'custom') {
-              setImportError(null);
-              loadPreset(e.target.value);
-            }
+            if (e.target.value === 'custom') return;
+            setImportError(null);
+            if (e.target.value === 'new-empty') newEmptyProject();
+            else loadPreset(e.target.value);
           }}
-          className="studio-well border border-white/12 text-xs text-zinc-200 rounded px-2 py-1 focus:outline-none focus:border-amber-400/70 cursor-pointer max-w-[190px] truncate"
+          className="studio-well border border-white/12 text-xs text-zinc-200 rounded px-2 py-1 focus:outline-none focus:border-amber-400/70 cursor-pointer min-w-[120px] max-w-[190px] truncate"
         >
+          <option value="new-empty" className="bg-[var(--surface-2)] text-zinc-100">
+            New empty project
+          </option>
           {PRESET_PROJECTS.map((p) => (
-            <option key={p.id} value={p.id} className="bg-[#161920] text-zinc-100">
+            <option key={p.id} value={p.id} className="bg-[var(--surface-2)] text-zinc-100">
               Preset: {p.name}
             </option>
           ))}
           {!PRESET_PROJECTS.some((p) => p.id === project.id) && (
-            <option value="custom" className="bg-[#161920] text-zinc-100">
+            <option value="custom" className="bg-[var(--surface-2)] text-zinc-100">
               {project.name}
             </option>
           )}
@@ -230,26 +232,26 @@ export const TransportBar: React.FC<TransportBarProps> = ({
 
       {/* Center: Transport, BPM, Bar:Beat LCD, Loop */}
       <div className="flex items-center gap-2 shrink-0">
-        <div className="flex items-center studio-well border border-white/10 rounded-md p-0.5">
+        <div className="flex items-center studio-well border border-transparent rounded-md p-0.5">
           <button
             id="play-btn"
             type="button"
             onClick={isPlaying ? onStop : onPlay}
             title={isPlaying ? 'Stop (Space)' : 'Play (Space)'}
-            className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs font-semibold tracking-wide transition-colors cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs font-semibold transition-colors cursor-pointer ${
               isPlaying
                 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/35'
                 : 'bg-amber-500 hover:bg-amber-400 text-zinc-950 border border-amber-300/40'
             }`}
           >
             {isPlaying ? <Square className="w-3 h-3 fill-current" /> : <Play className="w-3 h-3 fill-current" />}
-            <span>{isPlaying ? 'STOP' : 'PLAY'}</span>
+            <span>{isPlaying ? 'Stop' : 'Play'}</span>
           </button>
         </div>
 
         {/* BPM */}
-        <div className="flex items-center gap-1.5 studio-well border border-white/10 rounded-md px-2 py-1">
-          <label htmlFor="bpm-input" className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider">
+        <div className="flex items-center gap-1.5 studio-well border border-transparent rounded-md px-2 py-1">
+          <label htmlFor="bpm-input" className="text-[10px] font-semibold text-zinc-400">
             BPM
           </label>
           <input
@@ -259,12 +261,12 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             max={240}
             value={project.bpm}
             onChange={(e) => setBpm(Number(e.target.value) || 120)}
-            className="w-11 bg-transparent text-xs font-mono font-semibold text-amber-300 text-right focus:outline-none tabular-nums"
+            className="w-11 bg-transparent text-xs font-mono font-semibold text-amber-300 text-right focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 rounded-sm tabular-nums"
           />
         </div>
 
         {/* Bar:Beat:Sub LCD */}
-        <div className="flex items-center gap-1.5 studio-well border border-white/10 rounded-md px-2.5 py-1 font-mono text-xs">
+        <div className="flex items-center gap-1.5 studio-well border border-transparent rounded-md px-2.5 py-1 font-mono text-xs">
           <span
             className={`w-1.5 h-1.5 rounded-full ${
               isPlaying ? 'bg-emerald-400' : 'bg-zinc-600'
@@ -274,7 +276,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
         </div>
 
         {/* Loop toggle & range */}
-        <div className="flex items-center gap-1 studio-well border border-white/10 rounded-md px-1.5 py-0.5 whitespace-nowrap shrink-0">
+        <div className="flex items-center gap-1 studio-well border border-transparent rounded-md px-1.5 py-0.5 whitespace-nowrap shrink-0">
           <button
             id="loop-toggle-btn"
             type="button"
@@ -297,7 +299,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
               max={project.loopEnd}
               value={project.loopStart + 1}
               onChange={(e) => setLoopRange((Number(e.target.value) || 1) - 1, project.loopEnd)}
-              className="w-7 bg-transparent text-zinc-200 text-center focus:outline-none tabular-nums"
+              className="w-7 bg-transparent text-zinc-200 text-center focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 rounded-sm tabular-nums"
             />
             <span className="text-zinc-500">–</span>
             <input
@@ -308,7 +310,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
               max={project.totalBars}
               value={project.loopEnd}
               onChange={(e) => setLoopRange(project.loopStart, Number(e.target.value) || 8)}
-              className="w-7 bg-transparent text-zinc-200 text-center focus:outline-none tabular-nums"
+              className="w-7 bg-transparent text-zinc-200 text-center focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 rounded-sm tabular-nums"
             />
           </div>
         </div>
@@ -316,8 +318,9 @@ export const TransportBar: React.FC<TransportBarProps> = ({
 
       {/* Right: Master Scope, Status & Panel Toggles */}
       <div className="flex items-center gap-1.5 shrink-0">
-        <div className="hidden xl:flex items-center gap-2 studio-well border border-white/10 rounded px-1.5 py-0.5">
-          <canvas ref={canvasRef} width={88} height={22} className="block" />
+        {/* The scope needs room, but an error must show at every width. */}
+        <div className={`${evalError ? 'flex' : 'hidden 2xl:flex'} items-center gap-2 studio-well rounded px-1.5 py-0.5`}>
+          <canvas ref={canvasRef} width={88} height={22} className="hidden 2xl:block" />
           <span
             className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
               evalError
@@ -328,7 +331,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             }`}
             title={evalError ?? (samplesLoaded ? 'AudioWorklets & Drum Samples Loaded' : 'Built-in Synths Ready')}
           >
-            {evalError ? 'ERR' : samplesLoaded ? 'KIT' : 'SYNTH'}
+            {evalError ? 'Error' : samplesLoaded ? 'Samples loaded' : 'Synths only'}
           </span>
         </div>
 
@@ -340,6 +343,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
         <button
           id="mixer-toggle-btn"
           type="button"
+          title="Mixer"
           onClick={toggleMixer}
           className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
             showMixer
@@ -348,12 +352,13 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           }`}
         >
           <Sliders className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Mixer</span>
+          <span className="hidden xl:inline">Mixer</span>
         </button>
 
         <button
           id="strudel-toggle-btn"
           type="button"
+          title="Strudel code"
           onClick={toggleCodeInspector}
           className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
             showCodeInspector
@@ -362,7 +367,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           }`}
         >
           <Code2 className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Strudel</span>
+          <span className="hidden xl:inline">Strudel</span>
         </button>
       </div>
     </header>

@@ -13,7 +13,7 @@ interface OutputPanelProps {
 }
 
 const inputClass =
-  'studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70';
+  'studio-well border border-transparent rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70';
 
 const Toggle: React.FC<{ label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }> = ({
   label,
@@ -108,9 +108,9 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({ isPlaying, runtimeCode
                 onChange={(e) => updateTrackOutput(track.id, { target: e.target.value as TrackOutputTarget })}
                 className={inputClass}
               >
-                <option value="audio" className="bg-[#161920]">Audio</option>
-                <option value="midi" className="bg-[#161920]">MIDI</option>
-                <option value="osc" className="bg-[#161920]">OSC</option>
+                <option value="audio" className="bg-[var(--surface-2)]">Audio</option>
+                <option value="midi" className="bg-[var(--surface-2)]">MIDI</option>
+                <option value="osc" className="bg-[var(--surface-2)]">OSC</option>
               </select>
               {out.target === 'midi' && (
                 <>

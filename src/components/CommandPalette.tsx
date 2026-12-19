@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { type Command, filterCommands, formatShortcut, isTypingTarget, matchesShortcut } from '../commands';
 import { PRESET_PROJECTS } from '../store/presets';
+import { THEMES, applyTheme } from '../theme';
+import { setTooltips, tooltipsEnabled } from '../tooltips';
 import { useProjectStore } from '../store/useProjectStore';
 import { NODE_TEMPLATES, type PatchNodeType } from '../types/project';
 
@@ -58,6 +60,9 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
         setBottomTab('patch');
       },
     })),
+    { id: 'view.tooltips', group: 'View', label: tooltipsEnabled() ? 'Turn hover tips off' : 'Turn hover tips on', run: () => setTooltips(!tooltipsEnabled()) },
+    ...THEMES.map((t) => ({ id: `theme.${t.id}`, group: 'View', label: `Theme: ${t.label}`, run: () => applyTheme(t.id) })),
+    { id: 'project.empty', group: 'Project', label: 'New empty project', run: () => s().newEmptyProject() },
     ...PRESET_PROJECTS.map((p) => ({
       id: `preset.${p.id}`,
       group: 'Preset',
@@ -146,9 +151,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isPlaying, onPla
         aria-modal="true"
         aria-label="Command palette"
         onMouseDown={(e) => e.stopPropagation()}
-        className="w-[min(560px,92vw)] rounded-lg studio-chassis border border-white/15 shadow-2xl overflow-hidden"
+        className="w-[min(560px,92vw)] rounded-lg studio-chassis border border-transparent shadow-2xl overflow-hidden"
       >
-        <div className="flex items-center gap-2 px-3 border-b border-white/10">
+        <div className="flex items-center gap-2 px-3 border-b border-transparent">
           <Search className="w-4 h-4 text-zinc-500 shrink-0" />
           <input
             autoFocus
@@ -181,10 +186,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isPlaying, onPla
                 i === active ? 'bg-amber-500/15 text-zinc-100' : 'text-zinc-300'
               }`}
             >
-              <span className="w-16 shrink-0 text-[10px] uppercase tracking-wider text-zinc-500">{cmd.group}</span>
+              <span className="w-16 shrink-0 text-[10px] text-zinc-500">{cmd.group}</span>
               <span className="flex-1 truncate">{cmd.label}</span>
               {cmd.shortcut && (
-                <kbd className="studio-well border border-white/10 rounded px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
+                <kbd className="studio-well border border-transparent rounded px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
                   {formatShortcut(cmd.shortcut)}
                 </kbd>
               )}

@@ -9,6 +9,8 @@ export interface GraphCompileResult {
   hasCycle: boolean;
   /** Superdough controls (e.g. `lpf`, `room`, `gain`) already set by the patch on the way to Track Out. */
   controls: string[];
+  /** Module id → controls it overwrites from an earlier module on the same path. */
+  overwrites: Record<string, string[]>;
 }
 
 /**
@@ -44,6 +46,7 @@ function nodeControls(node: PatchNode): string[] {
       const qFn = ft === 'hpf' ? 'hpq' : ft === 'bpf' ? 'bpq' : 'lpq';
       const out = [ft, qFn];
       if (Math.abs(p.envDepth ?? 0) > 0.05 && ft === 'lpf') out.push('lpenv');
+      if (p.ladder && ft === 'lpf') out.push('ftype');
       return out;
     }
     case 'envelope':
@@ -191,6 +194,7 @@ function applyNodeTransform(
       }
       const partials = (p.partials ?? '')
         .split(/[\s,]+/)
+        .filter(Boolean)
         .map(Number)
         .filter((n) => Number.isFinite(n));
       if (partials.length > 0 && wave !== 'supersaw' && !wave.startsWith('gm_') && !wave.startsWith('wt_')) {
@@ -276,6 +280,7 @@ function applyNodeTransform(
       if ((Math.abs(envDepth) > 0.05 || node.params.mods?.envDepth) && ft === 'lpf') {
         out += `.lpenv(${paramExpr(node, 'envDepth', envDepth, mode)})`;
       }
+      if (p.ladder && ft === 'lpf') out += `.ftype('ladder')`;
       return out;
     }
 
@@ -368,6 +373,20 @@ function applyNodeTransform(
       return out;
     }
 
+    case 'timeWindow': {
+      let out = upstream;
+      const start = Math.min(Math.max(0, p.zoomStart ?? 0), 0.99);
+      const end = Math.min(Math.max(start + 0.01, p.zoomEnd ?? 1), 1);
+      if (start > 0.001 || end < 0.999) out += `.zoom(${fmtNum(start)}, ${fmtNum(end)})`;
+      const gap = p.fastGap ?? 1;
+      if (gap > 1.001) out += `.fastGap(${fmtNum(gap)})`;
+      const cycles = p.ribbonCycles ?? 0;
+      if (cycles > 0) out += `.ribbon(${fmtNum(p.ribbonOffset ?? 0)}, ${fmtNum(cycles)})`;
+      const seg = Math.round(p.segments ?? 0);
+      if (seg > 0) out += `.segment(${seg})`;
+      return out;
+    }
+
     case 'structMask': {
       let out = upstream;
       if (p.structPattern?.trim()) out += `.struct(${mini(p.structPattern.trim())})`;
@@ -443,6 +462,7 @@ export function compileTrackGraph(
   sourceReplacement?: GraphSourceReplacement,
 ): GraphCompileResult {
   const warnings: string[] = [];
+  const overwrites: Record<string, string[]> = {};
   const nodeMap = new Map<string, PatchNode>(track.nodes.map((n) => [n.id, n]));
   const incomingMap = new Map<string, PatchEdge[]>();
 
@@ -456,7 +476,7 @@ export function compileTrackGraph(
   const outNode = track.nodes.find((n) => n.type === 'trackOut');
   if (!outNode) {
     warnings.push(`Track "${track.name}" has no Track Out node.`);
-    return { expression: 'silence', warnings, hasCycle: false, controls: [] };
+    return { expression: 'silence', warnings, hasCycle: false, controls: [], overwrites };
   }
 
   // Inherit primary source voice/bank when a Grid Clip replaces the source layer
@@ -556,6 +576,7 @@ export function compileTrackGraph(
     const own = nodeControls(node);
     const overwritten = own.filter((c) => upstreamControls.has(c));
     if (overwritten.length > 0) {
+      overwrites[nodeId] = overwritten;
       warnings.push(
         `"${node.label}" on "${track.name}" overwrites ${overwritten.map((c) => `.${c}()`).join(', ')} from an earlier module. ` +
           'Strudel applies each effect once per event in a fixed order, so chaining the same effect twice does not stack.',
@@ -572,12 +593,12 @@ export function compileTrackGraph(
   const expression = visit(outNode.id);
 
   if (hasCycle) {
-    return { expression: 'silence', warnings, hasCycle: true, controls: [] };
+    return { expression: 'silence', warnings, hasCycle: true, controls: [], overwrites };
   }
 
   if (expression === 'silence' && track.nodes.length > 1 && !sourceReplacement) {
     warnings.push(`Track "${track.name}" has nothing wired into Track Out.`);
   }
 
-  return { expression, warnings, hasCycle: false, controls: [...(controlsMemo.get(outNode.id) ?? [])] };
+  return { expression, warnings, hasCycle: false, controls: [...(controlsMemo.get(outNode.id) ?? [])], overwrites };
 }

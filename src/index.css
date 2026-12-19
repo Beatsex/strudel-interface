@@ -1,6 +1,62 @@
 @import "tailwindcss";
 @import "@xyflow/react/dist/style.css";
 
+/* zinc-500 was 3.6:1 on our panels (WCAG AA needs 4.5:1); lifted to pass on every surface up to surface-3 (hover/selected) while staying dimmer than zinc-400 */
+@theme {
+  --color-zinc-500: oklch(0.67 0.016 285.938);
+}
+
+/*
+ * Themes override the app surfaces plus Tailwind's zinc (text/neutral) and amber (accent) variables,
+ * so every utility class follows without touching components. Each was checked for WCAG AA text
+ * contrast up to surface-3. Graphite is the default (:root).
+ */
+html[data-theme='studio'] {
+  --surface-0: hsl(0, 0%, 19%);
+  --surface-1: hsl(0, 0%, 22%);
+  --surface-2: hsl(0, 0%, 25%);
+  --surface-3: hsl(0, 0%, 28%);
+  --surface-well: hsl(0, 0%, 14%);
+  --canvas: hsl(0, 0%, 16%);
+  --canvas-dots: hsl(0, 0%, 26%);
+  --text-primary: hsl(0, 0%, 95%);
+  --color-zinc-100: hsl(0, 0%, 96%);
+  --color-zinc-200: hsl(0, 0%, 91%);
+  --color-zinc-300: hsl(0, 0%, 85%);
+  --color-zinc-400: hsl(0, 0%, 79%);
+  --color-zinc-500: hsl(0, 0%, 73%);
+  --color-zinc-600: hsl(0, 0%, 56%);
+  --color-amber-100: hsl(44, 100%, 90%);
+  --color-amber-200: hsl(42, 100%, 80%);
+  --color-amber-300: hsl(40, 100%, 70%);
+  --color-amber-400: hsl(37, 100%, 60%);
+  --color-amber-500: hsl(34, 100%, 54%);
+  --color-amber-600: hsl(31, 95%, 46%);
+}
+
+html[data-theme='steel'] {
+  --surface-0: hsl(212, 20%, 10%);
+  --surface-1: hsl(212, 18%, 13%);
+  --surface-2: hsl(212, 16%, 16.5%);
+  --surface-3: hsl(212, 15%, 20.5%);
+  --surface-well: hsl(212, 22%, 7.5%);
+  --canvas: hsl(212, 22%, 8.5%);
+  --canvas-dots: hsl(212, 15%, 20%);
+  --text-primary: hsl(212, 20%, 93%);
+  --color-zinc-100: hsl(212, 20%, 94%);
+  --color-zinc-200: hsl(212, 16%, 87%);
+  --color-zinc-300: hsl(212, 13%, 79%);
+  --color-zinc-400: hsl(212, 11%, 70%);
+  --color-zinc-500: hsl(212, 10%, 63%);
+  --color-zinc-600: hsl(212, 9%, 46%);
+  --color-amber-100: hsl(32, 100%, 90%);
+  --color-amber-200: hsl(30, 100%, 80%);
+  --color-amber-300: hsl(29, 100%, 69%);
+  --color-amber-400: hsl(27, 98%, 60%);
+  --color-amber-500: hsl(25, 95%, 54%);
+  --color-amber-600: hsl(22, 90%, 46%);
+}
+
 @layer base {
   :root {
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -12,6 +68,8 @@
     --surface-2: hsl(220, 8%, 13.5%);
     --surface-3: hsl(220, 7%, 17.5%);
     --surface-well: hsl(220, 11%, 5.8%);
+    --canvas: hsl(220, 11%, 6.5%);
+    --canvas-dots: #262b35;
 
     --border-subtle: hsla(220, 14%, 100%, 0.06);
     --border-default: hsla(220, 14%, 100%, 0.11);
@@ -61,41 +119,32 @@
   }
 }
 
-/* Subtle tactile anodized chassis texture + specular depth */
+/* Flat tonal surfaces: depth comes from lightness steps, not gradients or texture. */
 .studio-chassis {
   background-color: var(--surface-1);
-  background-image:
-    linear-gradient(180deg, hsla(0, 0%, 100%, 0.025) 0%, transparent 100%),
-    radial-gradient(circle at 1px 1px, hsla(0, 0%, 100%, 0.018) 1px, transparent 0);
-  background-size: 100% 100%, 4px 4px;
 }
 
 .studio-well {
   background-color: var(--surface-well);
-  box-shadow: inset 0 1px 3px hsla(0, 0%, 0%, 0.55), 0 1px 0 hsla(0, 0%, 100%, 0.04);
 }
 
 .studio-module {
-  background: linear-gradient(180deg, hsl(220, 8%, 14.5%) 0%, hsl(220, 9%, 11.5%) 100%);
-  box-shadow:
-    inset 0 1px 0 hsla(0, 0%, 100%, 0.08),
-    0 10px 24px -6px hsla(0, 0%, 0%, 0.65);
+  background-color: var(--surface-2);
+  box-shadow: 0 8px 24px -8px hsla(220, 30%, 2%, 0.6);
 }
 
 .studio-btn {
-  background: linear-gradient(180deg, hsl(220, 8%, 17%) 0%, hsl(220, 9%, 13.5%) 100%);
-  border: 1px solid var(--border-default);
-  box-shadow: inset 0 1px 0 hsla(0, 0%, 100%, 0.06), 0 1px 2px hsla(0, 0%, 0%, 0.35);
-  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.08s ease;
+  background-color: var(--surface-2);
+  border: 1px solid transparent;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
 .studio-btn:hover:not(:disabled) {
-  background: linear-gradient(180deg, hsl(220, 8%, 21%) 0%, hsl(220, 9%, 16.5%) 100%);
-  border-color: var(--border-strong);
+  background-color: var(--surface-3);
 }
 
 .studio-btn:active:not(:disabled) {
-  transform: translateY(0.5px);
+  background-color: var(--surface-1);
 }
 
 /* Custom sleek scrollbars */
@@ -119,14 +168,15 @@
 
 /* React Flow hardware patch bay styling */
 .react-flow {
-  --xy-background-color: hsl(220, 11%, 6.5%);
+  --xy-background-color: var(--canvas);
+  --xy-background-pattern-dots-color-default: var(--canvas-dots);
   --xy-edge-stroke-default: hsl(220, 10%, 38%);
   --xy-edge-stroke-selected-default: hsl(34, 92%, 56%);
   --xy-connectionline-stroke-default: hsl(34, 92%, 56%);
   --xy-controls-button-background-color: hsl(220, 9%, 13%);
   --xy-controls-button-background-color-hover: hsl(220, 8%, 18%);
   --xy-controls-button-color: hsl(220, 12%, 80%);
-  --xy-controls-button-border-color: hsla(220, 14%, 100%, 0.1);
+  --xy-controls-button-border-color: transparent;
 }
 
 .react-flow__node {
@@ -165,9 +215,7 @@ input[type='range'].studio-slider {
 input[type='range'].studio-slider::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 9999px;
-  background: hsl(220, 11%, 6%);
-  border: 1px solid hsla(0, 0%, 100%, 0.06);
-  box-shadow: inset 0 1px 2px hsla(0, 0%, 0%, 0.7);
+  background: var(--surface-3);
 }
 
 input[type='range'].studio-slider::-webkit-slider-thumb {
@@ -176,16 +224,14 @@ input[type='range'].studio-slider::-webkit-slider-thumb {
   width: 12px;
   height: 12px;
   border-radius: 3px;
-  background: linear-gradient(180deg, hsl(220, 12%, 88%) 0%, hsl(220, 10%, 66%) 100%);
+  background: hsl(220, 10%, 80%);
   border: 1px solid hsl(220, 12%, 10%);
-  margin-top: -5px;
-  box-shadow: 0 1px 3px hsla(0, 0%, 0%, 0.7);
+  margin-top: -4px;
   transition: background 0.1s ease, transform 0.1s ease;
 }
 
 input[type='range'].studio-slider:hover::-webkit-slider-thumb {
-  background: linear-gradient(180deg, #ffffff 0%, hsl(34, 92%, 64%) 100%);
-  transform: scale(1.06);
+  background: #ffffff;
 }
 
 /* Machined vertical console fader */
@@ -203,8 +249,7 @@ input[type='range'].studio-fader {
 input[type='range'].studio-fader::-webkit-slider-runnable-track {
   width: 4px;
   border-radius: 9999px;
-  background: hsl(220, 12%, 5%);
-  box-shadow: inset 0 1px 3px hsla(0, 0%, 0%, 0.85), 1px 0 0 hsla(0, 0%, 100%, 0.05);
+  background: var(--surface-3);
 }
 
 input[type='range'].studio-fader::-webkit-slider-thumb {
@@ -213,18 +258,10 @@ input[type='range'].studio-fader::-webkit-slider-thumb {
   width: 20px;
   height: 12px;
   border-radius: 2px;
-  background: linear-gradient(
-    180deg,
-    hsl(220, 10%, 76%) 0%,
-    hsl(220, 9%, 56%) 46%,
-    hsl(220, 12%, 16%) 48%,
-    hsl(220, 12%, 16%) 52%,
-    hsl(220, 9%, 64%) 54%,
-    hsl(220, 10%, 48%) 100%
-  );
+  /* centre line marks the exact fader position */
+  background: linear-gradient(transparent 45%, hsl(220, 12%, 16%) 45% 55%, transparent 55%), hsl(220, 10%, 72%);
   border: 1px solid hsl(220, 12%, 10%);
   margin-left: -8px;
-  box-shadow: 0 2px 5px hsla(0, 0%, 0%, 0.75);
   transition: filter 0.1s ease;
 }
 

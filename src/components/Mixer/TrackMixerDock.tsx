@@ -1,17 +1,20 @@
 import React from 'react';
 import { useTrackTelemetry } from '../../engine/useTrackTelemetry';
 import { useProjectStore } from '../../store/useProjectStore';
+import { faderToGain, formatDb, gainToFader } from '../../engine/units';
+
+const DB_TICKS = [6, 0, -6, -12, -24, -48];
 
 const ChannelMeter: React.FC<{ trackId: string; color: string }> = ({ trackId, color }) => {
   const { level } = useTrackTelemetry(trackId);
   return (
-    <div className="w-2.5 h-full studio-well rounded-sm border border-white/8 p-0.5 flex flex-col justify-end overflow-hidden">
+    <div className="w-2.5 h-full studio-well rounded-sm border border-transparent p-0.5 flex flex-col justify-end overflow-hidden">
       <div
         className="w-full rounded-[1px] transition-all duration-75"
         style={{
-          height: `${Math.round(level * 100)}%`,
+          height: `${Math.round(gainToFader(level) * 100)}%`,
           background:
-            level > 0.85
+            level >= 1
               ? 'linear-gradient(to top, #34d399, #f59e0b, #f87171)'
               : `linear-gradient(to top, ${color}88, ${color})`,
         }}
@@ -31,14 +34,11 @@ export const TrackMixerDock: React.FC = () => {
   return (
     <aside
       aria-label="Track Mixer"
-      className="w-[270px] xl:w-[308px] shrink-0 studio-chassis border-l border-white/10 flex flex-col select-none"
+      className="flex-1 min-w-0 studio-chassis flex flex-col select-none"
     >
-      <div className="h-9 px-3 border-b border-white/10 flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
-          Console Mixer
-        </span>
-        <span className="text-[10px] font-mono text-emerald-400/90">
-          LIVE REF
+      <div className="h-9 px-3 border-b border-transparent flex items-center justify-between">
+        <span className="text-[11px] font-semibold text-zinc-300">
+          Mixer
         </span>
       </div>
 
@@ -57,10 +57,10 @@ export const TrackMixerDock: React.FC = () => {
             <div
               key={track.id}
               onClick={() => selectTrack(track.id)}
-              className={`w-[70px] shrink-0 rounded-md studio-module border flex flex-col justify-between p-1.5 cursor-pointer transition-colors ${
+              className={`w-[70px] shrink-0 rounded-md flex flex-col justify-between p-1.5 cursor-pointer transition-colors ${
                 isSelected
-                  ? 'border-white/35'
-                  : 'border-white/10 hover:border-white/20'
+                  ? 'bg-[var(--surface-3)]'
+                  : 'bg-[var(--surface-2)] hover:bg-[var(--surface-3)]'
               } ${isDimmed ? 'opacity-50' : ''}`}
             >
               {/* Channel top */}
@@ -72,14 +72,14 @@ export const TrackMixerDock: React.FC = () => {
                 <div className="text-[10px] font-semibold text-zinc-100 truncate w-full text-center">
                   {track.name}
                 </div>
-                <span className="text-[9px] font-mono text-zinc-500 tabular-nums">
-                  ORB {track.orbit}
+                <span className="text-[10px] font-mono text-zinc-400 tabular-nums">
+                  Orbit {track.orbit}
                 </span>
               </div>
 
               {/* Pan control */}
               <div className="flex flex-col items-center gap-0.5 my-1">
-                <span className="text-[9px] font-mono text-zinc-400 tabular-nums">{panLabel}</span>
+                <span className="text-[10px] font-mono text-zinc-400 tabular-nums">{panLabel}</span>
                 <input
                   aria-label={`${track.name} pan`}
                   data-midi-id={`mixer:${track.id}:pan`}
@@ -99,12 +99,13 @@ export const TrackMixerDock: React.FC = () => {
               {/* Machined Vertical Fader + Scale Ticks + Peak Meter */}
               <div className="flex-1 min-h-[110px] flex items-center justify-center gap-1.5 py-1.5">
                 <div className="h-full flex items-center justify-center relative">
-                  {/* Subtle engraved dB scale tick marks */}
-                  <div className="absolute inset-y-2 left-0 flex flex-col justify-between pointer-events-none opacity-35">
-                    {Array.from({ length: 7 }, (_, idx) => (
+                  {/* Tick marks at real fader positions for +6, 0 (unity), -6, -12, -24 and -48 dB */}
+                  <div className="absolute inset-y-2 left-0 pointer-events-none opacity-50" aria-hidden="true">
+                    {DB_TICKS.map((db) => (
                       <span
-                        key={idx}
-                        className={`block h-px bg-zinc-400 ${idx === 2 ? 'w-2 bg-amber-400' : 'w-1'}`}
+                        key={db}
+                        className={`absolute left-0 block h-px ${db === 0 ? 'w-2 bg-amber-400' : 'w-1 bg-zinc-400'}`}
+                        style={{ top: `${(1 - gainToFader(10 ** (db / 20))) * 100}%` }}
                       />
                     ))}
                   </div>
@@ -113,12 +114,13 @@ export const TrackMixerDock: React.FC = () => {
                     data-midi-id={`mixer:${track.id}:gain`}
                     type="range"
                     min={0}
-                    max={1.4}
-                    step={0.01}
-                    value={track.mixer.gain}
+                    max={1}
+                    step={0.005}
+                    value={gainToFader(track.mixer.gain)}
+                    aria-valuetext={formatDb(track.mixer.gain)}
                     onClick={(e) => e.stopPropagation()}
                     onChange={(e) =>
-                      updateTrackMixer(track.id, { gain: Number(e.target.value) })
+                      updateTrackMixer(track.id, { gain: faderToGain(Number(e.target.value)) })
                     }
                     className="studio-fader"
                   />
@@ -129,8 +131,8 @@ export const TrackMixerDock: React.FC = () => {
 
               {/* Gain readout & Mute/Solo */}
               <div className="flex flex-col gap-1 items-center">
-                <span className="text-[9px] font-mono text-zinc-300 tabular-nums">
-                  {Math.round(track.mixer.gain * 100)}%
+                <span className="text-[10px] font-mono text-zinc-300 tabular-nums">
+                  {formatDb(track.mixer.gain)}
                 </span>
                 <div className="grid grid-cols-2 gap-1 w-full">
                   <button
@@ -139,7 +141,7 @@ export const TrackMixerDock: React.FC = () => {
                       e.stopPropagation();
                       updateTrackMixer(track.id, { muted: !track.mixer.muted });
                     }}
-                    className={`py-0.5 rounded text-[9px] font-bold transition-colors cursor-pointer ${
+                    className={`py-0.5 rounded text-[10px] font-bold transition-colors cursor-pointer ${
                       track.mixer.muted
                         ? 'bg-amber-500 text-zinc-950 border border-amber-300/60'
                         : 'studio-btn text-zinc-400 hover:text-zinc-100'
@@ -153,7 +155,7 @@ export const TrackMixerDock: React.FC = () => {
                       e.stopPropagation();
                       updateTrackMixer(track.id, { solo: !track.mixer.solo });
                     }}
-                    className={`py-0.5 rounded text-[9px] font-bold transition-colors cursor-pointer ${
+                    className={`py-0.5 rounded text-[10px] font-bold transition-colors cursor-pointer ${
                       track.mixer.solo
                         ? 'bg-sky-400 text-zinc-950 border border-sky-200/60'
                         : 'studio-btn text-zinc-400 hover:text-zinc-100'
