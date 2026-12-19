@@ -90,11 +90,22 @@ function compileMelodicBar(notes: MelodicNote[], barIndex: number, stepsPerBar: 
 
   if (barNotes.length === 0) return '';
 
+  // Notes sharing onset and length form one chord token (`[c3,e3,g3]@4`) instead of one layer each
+  const chordMap = new Map<string, { pitch: string; step: number; length: number }>();
+  for (const note of barNotes) {
+    const key = `${note.step}:${note.length}`;
+    const chord = chordMap.get(key);
+    if (chord) chord.pitch = `${chord.pitch},${note.pitch}`;
+    else chordMap.set(key, { ...note });
+  }
+  const chords = [...chordMap.values()];
+  for (const c of chords) if (c.pitch.includes(',')) c.pitch = `[${c.pitch}]`;
+
   // Greedy packing into non-overlapping voice layers so simultaneous notes of mixed lengths sustain accurately
   const layers: Array<Array<{ pitch: string; step: number; length: number }>> = [];
   const layerEndStep: number[] = [];
 
-  for (const note of barNotes) {
+  for (const note of chords) {
     let placed = false;
     for (let i = 0; i < layers.length; i++) {
       if (layerEndStep[i] <= note.step) {
