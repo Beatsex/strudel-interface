@@ -136,7 +136,7 @@ export const PatternVisualizer: React.FC<PatternVisualizerProps> = ({ isPlaying,
 
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-center studio-well border border-white/10 rounded p-0.5 self-start">
+      <div className="flex items-center studio-well border border-transparent rounded p-0.5 self-start">
         {MODES.map((m) => (
           <button
             key={m.value}
@@ -150,7 +150,7 @@ export const PatternVisualizer: React.FC<PatternVisualizerProps> = ({ isPlaying,
           </button>
         ))}
       </div>
-      <div className="h-[150px] rounded border border-white/10 bg-[#2A2925] overflow-hidden relative">
+      <div className="h-[150px] rounded border border-transparent bg-[#2A2925] overflow-hidden relative">
         {mode === 'hydra' ? (
           <div ref={hydraHostRef} className="w-full h-full">
             {!hasHydra && (

@@ -146,9 +146,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isPlaying, onPla
         aria-modal="true"
         aria-label="Command palette"
         onMouseDown={(e) => e.stopPropagation()}
-        className="w-[min(560px,92vw)] rounded-lg studio-chassis border border-white/15 shadow-2xl overflow-hidden"
+        className="w-[min(560px,92vw)] rounded-lg studio-chassis border border-transparent shadow-2xl overflow-hidden"
       >
-        <div className="flex items-center gap-2 px-3 border-b border-white/10">
+        <div className="flex items-center gap-2 px-3 border-b border-transparent">
           <Search className="w-4 h-4 text-zinc-500 shrink-0" />
           <input
             autoFocus
@@ -184,7 +184,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isPlaying, onPla
               <span className="w-16 shrink-0 text-[10px] text-zinc-500">{cmd.group}</span>
               <span className="flex-1 truncate">{cmd.label}</span>
               {cmd.shortcut && (
-                <kbd className="studio-well border border-white/10 rounded px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
+                <kbd className="studio-well border border-transparent rounded px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
                   {formatShortcut(cmd.shortcut)}
                 </kbd>
               )}

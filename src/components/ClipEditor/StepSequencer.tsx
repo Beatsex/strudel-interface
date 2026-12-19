@@ -149,12 +149,12 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden select-none">
       {/* Toolbar */}
-      <div className="shrink-0 px-3 py-1.5 bg-[var(--surface-1)] border-b border-white/8 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="shrink-0 px-3 py-1.5 bg-[var(--surface-1)] border-b border-transparent flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2">
           <span className="text-[10px] font-semibold text-zinc-400">
             Steps / Bar
           </span>
-          <div className="flex items-center studio-well border border-white/10 rounded p-0.5">
+          <div className="flex items-center studio-well border border-transparent rounded p-0.5">
             {([8, 16] as const).map((n) => (
               <button
                 key={n}
@@ -306,7 +306,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                               : 'border-white/35'
                             : isPlayhead
                               ? 'border-amber-400/80'
-                              : 'border-white/8 hover:border-white/22'
+                              : 'border-transparent hover:border-white/22'
                         }`}
                       />
                     );

@@ -149,7 +149,7 @@ export const App: React.FC = () => {
               {/* Deck Tab Strip */}
               <nav
                 aria-label="Workspace Deck"
-                className="h-8 shrink-0 bg-[var(--surface-0)] border-b border-white/10 px-3 flex items-stretch gap-1 select-none"
+                className="h-8 shrink-0 bg-[var(--surface-0)] border-b border-transparent px-3 flex items-stretch gap-1 select-none"
               >
                 <button
                   id="tab-patch"

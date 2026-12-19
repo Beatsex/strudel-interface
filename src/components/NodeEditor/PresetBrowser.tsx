@@ -111,7 +111,7 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({ track, selectedNod
       </button>
 
       {open && (
-        <div className="absolute right-0 top-8 z-50 w-[300px] max-h-[70vh] overflow-y-auto rounded-lg studio-module border border-white/15 p-2.5 flex flex-col gap-2.5 text-xs">
+        <div className="absolute right-0 top-8 z-50 w-[300px] max-h-[70vh] overflow-y-auto rounded-lg studio-module border border-transparent p-2.5 flex flex-col gap-2.5 text-xs">
           <div className="flex flex-col gap-1.5">
             <input
               value={name}

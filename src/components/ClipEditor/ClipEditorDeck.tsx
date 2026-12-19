@@ -194,7 +194,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
   return (
     <div className="flex-1 flex flex-col min-h-0 bg-[var(--surface-well)]">
       {/* Clip selector + multi-bar controls inside Clip Editor */}
-      <div className="shrink-0 px-3 py-1.5 studio-chassis border-b border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs select-none">
+      <div className="shrink-0 px-3 py-1.5 studio-chassis border-b border-transparent flex flex-wrap items-center justify-between gap-2 text-xs select-none">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <span
             className="w-2.5 h-2.5 rounded-sm shrink-0"
@@ -225,7 +225,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
                 <span className="text-[10px] font-semibold text-zinc-500">
                   Bars
                 </span>
-                <div className="flex items-center studio-well border border-white/10 rounded p-0.5">
+                <div className="flex items-center studio-well border border-transparent rounded p-0.5">
                   {([1, 2, 4] as const).map((b) => (
                     <button
                       key={b}
@@ -244,7 +244,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
               </div>
 
               {grid.bars > 1 && (
-                <div className="flex items-center studio-well border border-white/10 rounded p-0.5 gap-0.5">
+                <div className="flex items-center studio-well border border-transparent rounded p-0.5 gap-0.5">
                   {Array.from({ length: grid.bars }, (_, barIdx) => {
                     const isViewing = safeActiveBar === barIdx;
                     const isPlayingBar = playingGridBar === barIdx;
@@ -302,7 +302,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
               <FileCode2 className="w-3 h-3" />
               <span>Eject to Pattern</span>
             </button>
-            <div className="flex items-center studio-well border border-white/10 rounded p-0.5">
+            <div className="flex items-center studio-well border border-transparent rounded p-0.5">
               {(
                 [
                   ['drums', 'Step Sequencer'],
@@ -341,7 +341,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
             {detectedKind === 'drums' ? 'Step Sequencer' : 'Piano Roll'}.
           </div>
           {sourcePatternPreview && (
-            <div className="max-w-lg px-3 py-1.5 rounded studio-well border border-white/10 font-mono text-[11px] text-amber-200/90 break-all">
+            <div className="max-w-lg px-3 py-1.5 rounded studio-well border border-transparent font-mono text-[11px] text-amber-200/90 break-all">
               &quot;{sourcePatternPreview}&quot;
             </div>
           )}

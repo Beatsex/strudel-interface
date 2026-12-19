@@ -2,6 +2,7 @@ import React from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { Power, X } from 'lucide-react';
 import { useTrackTelemetry } from '../../engine/useTrackTelemetry';
+import { formatSeconds } from '../../engine/units';
 import { useProjectStore } from '../../store/useProjectStore';
 import {
   LFO_SHAPES,
@@ -109,7 +110,7 @@ interface ModContextValue {
 const ModContext = React.createContext<ModContextValue | null>(null);
 
 const numInputClass =
-  'nodrag nowheel w-full studio-well border border-white/10 rounded px-1 py-0.5 font-mono text-[10px] text-zinc-200 focus:outline-none focus:border-amber-400/70';
+  'nodrag nowheel w-full studio-well border border-transparent rounded px-1 py-0.5 font-mono text-[10px] text-zinc-200 focus:outline-none focus:border-amber-400/70';
 
 const LfoEditor: React.FC<{ mod: ParamMod; onChange: (mod: ParamMod) => void }> = ({ mod, onChange }) => (
   <div className="grid grid-cols-4 gap-1 pl-1 border-l-2 border-amber-400/50">
@@ -198,8 +199,11 @@ const SliderRow: React.FC<SliderRowProps> = ({
         <span className="text-zinc-400">{label}</span>
         <span className="flex items-center gap-1">
           <span className="font-mono text-zinc-200 tabular-nums">
-            {mod ? `${mod.shape} ${mod.min}–${mod.max}` : step < 1 ? value.toFixed(step < 0.05 ? 2 : 1) : Math.round(value)}
-            {mod ? '' : unit}
+            {mod
+              ? `${mod.shape} ${mod.min}–${mod.max}${unit === 's' ? ' s' : ''}`
+              : unit === 's'
+                ? formatSeconds(value)
+                : `${step < 1 ? value.toFixed(step < 0.05 ? 2 : 1) : Math.round(value)}${unit}`}
           </span>
           {canMod && (
             <button
@@ -215,7 +219,7 @@ const SliderRow: React.FC<SliderRowProps> = ({
               className={`nodrag px-1 rounded font-mono text-[10px] leading-none py-0.5 cursor-pointer border ${
                 mod
                   ? 'bg-amber-500/20 text-amber-200 border-amber-400/40'
-                  : 'text-zinc-500 border-white/10 hover:text-zinc-200'
+                  : 'text-zinc-500 border-transparent hover:text-zinc-200'
               }`}
             >
               ~
@@ -233,6 +237,7 @@ const SliderRow: React.FC<SliderRowProps> = ({
         disabled={Boolean(mod)}
         onChange={(e) => onChange(Number(e.target.value))}
         aria-label={label}
+        aria-valuetext={unit === 's' ? formatSeconds(value) : undefined}
         className={`nodrag nowheel studio-slider w-full ${mod ? 'opacity-40' : ''}`}
       />
       {mod && modKey && <LfoEditor mod={mod} onChange={(next) => modCtx!.setMod(modKey, next)} />}
@@ -295,7 +300,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
     <ModContext.Provider value={modContext}>
       <div
         className={`w-[228px] rounded-lg studio-module border text-zinc-200 transition-opacity ${
-          selected ? 'border-white/45' : 'border-white/12'
+          selected ? 'border-white/45' : 'border-transparent'
         } ${patchNode.bypassed ? 'opacity-50' : ''}`}
       >
         {/* Crisp 2px top hardware category bar */}
@@ -315,7 +320,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
         )}
 
         {/* Module Header */}
-        <div className="px-2.5 py-1.5 border-b border-white/8 flex items-center justify-between gap-1.5 bg-white/[0.02]">
+        <div className="px-2.5 py-1.5 border-b border-transparent flex items-center justify-between gap-1.5 bg-white/[0.02]">
           <div className="flex items-center gap-1.5 min-w-0">
             <span
               className="w-2 h-2 rounded-full shrink-0 transition-colors"
@@ -525,7 +530,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
 
           {patchNode.type === 'speed' && (
             <>
-              <div className="grid grid-cols-2 gap-1 studio-well p-0.5 rounded border border-white/10">
+              <div className="grid grid-cols-2 gap-1 studio-well p-0.5 rounded border border-transparent">
                 {(['fast', 'slow'] as const).map((m) => (
                   <button
                     key={m}
@@ -647,7 +652,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                     className={`nodrag py-1 rounded text-[10px] font-mono font-semibold border cursor-pointer ${
                       p[key]
                         ? 'bg-amber-500/20 text-amber-200 border-amber-400/40'
-                        : 'studio-well text-zinc-400 border-white/10 hover:text-zinc-200'
+                        : 'studio-well text-zinc-400 border-transparent hover:text-zinc-200'
                     }`}
                   >
                     {label}
@@ -682,7 +687,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
 
           {patchNode.type === 'filter' && (
             <>
-              <div className="grid grid-cols-3 gap-1 studio-well p-0.5 rounded border border-white/10">
+              <div className="grid grid-cols-3 gap-1 studio-well p-0.5 rounded border border-transparent">
                 {(['lpf', 'hpf', 'bpf'] as const).map((ft) => (
                   <button
                     key={ft}
@@ -873,10 +878,10 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                   onChange={(e) => setParam({ progression: e.target.value }, true)}
                   aria-label="Chord Progression"
                   placeholder="<Cm9 Fm9 G7b9 Cm9>"
-                  className="nodrag nowheel w-full studio-well border border-white/10 rounded px-2 py-1 font-mono text-[11px] text-sky-200 focus:outline-none focus:border-amber-400/70"
+                  className="nodrag nowheel w-full studio-well border border-transparent rounded px-2 py-1 font-mono text-[11px] text-sky-200 focus:outline-none focus:border-amber-400/70"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-1 studio-well p-0.5 rounded border border-white/10">
+              <div className="grid grid-cols-2 gap-1 studio-well p-0.5 rounded border border-transparent">
                 {(
                   [
                     ['voicing', 'Voicings'],
@@ -1127,7 +1132,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 className={`nodrag py-1 rounded text-[10px] font-mono font-semibold border cursor-pointer ${
                   p.loop
                     ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
-                    : 'studio-well text-zinc-400 border-white/10 hover:text-zinc-200'
+                    : 'studio-well text-zinc-400 border-transparent hover:text-zinc-200'
                 }`}
               >
                 Loop sample
@@ -1196,7 +1201,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 className={`nodrag py-1 rounded text-[10px] font-mono font-semibold border cursor-pointer ${
                   p.compressor
                     ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
-                    : 'studio-well text-zinc-400 border-white/10 hover:text-zinc-200'
+                    : 'studio-well text-zinc-400 border-transparent hover:text-zinc-200'
                 }`}
               >
                 Compressor
@@ -1243,11 +1248,11 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between text-[11px]">
                 <span className="font-semibold text-zinc-100 truncate">{trackName}</span>
-                <span className="font-mono text-[10px] px-1.5 py-0.5 rounded studio-well border border-white/10 text-zinc-300 tabular-nums">
+                <span className="font-mono text-[10px] px-1.5 py-0.5 rounded studio-well border border-transparent text-zinc-300 tabular-nums">
                   Orbit {trackOrbit}
                 </span>
               </div>
-              <div className="h-2 w-full studio-well rounded-full overflow-hidden border border-white/8">
+              <div className="h-2 w-full studio-well rounded-full overflow-hidden border border-transparent">
                 <div
                   className="h-full rounded-full transition-all duration-75"
                   style={{

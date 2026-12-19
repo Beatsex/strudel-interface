@@ -169,7 +169,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
   return (
     <div className="flex-1 flex flex-col min-w-0 min-h-0 bg-[var(--surface-well)]">
       {/* Compact Single-Row Patch Header */}
-      <div className="h-9 shrink-0 studio-chassis border-b border-white/10 px-3 flex items-center justify-between gap-2 select-none">
+      <div className="h-9 shrink-0 studio-chassis border-b border-transparent px-3 flex items-center justify-between gap-2 select-none">
         <div className="flex items-center gap-2 min-w-0">
           <span
             className="w-2.5 h-2.5 rounded-sm shrink-0"
@@ -242,7 +242,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
             </button>
 
             {menuOpen && (
-              <div className="absolute right-0 top-8 z-50 w-[330px] rounded-lg studio-module border border-white/15 p-2.5 grid grid-cols-2 gap-2.5 text-xs">
+              <div className="absolute right-0 top-8 z-50 w-[330px] rounded-lg studio-module border border-transparent p-2.5 grid grid-cols-2 gap-2.5 text-xs">
                 {PALETTE_GROUPS.map((group) => (
                   <div key={group.title} className="flex flex-col gap-1">
                     <div className="flex items-center gap-1.5 px-1 text-[10px] font-semibold text-zinc-400">

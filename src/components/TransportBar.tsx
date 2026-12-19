@@ -145,11 +145,11 @@ export const TransportBar: React.FC<TransportBarProps> = ({
   };
 
   return (
-    <header className="h-12 shrink-0 studio-chassis border-b border-white/10 px-3 flex items-center justify-between gap-3 select-none">
+    <header className="h-12 shrink-0 studio-chassis border-b border-transparent px-3 flex items-center justify-between gap-3 select-none">
       {/* Left: Brand & Presets */}
       <div className="flex items-center gap-2.5 min-w-0">
         <div className="flex items-center gap-2 shrink-0">
-          <div className="w-7 h-7 rounded-md studio-well border border-white/12 flex items-center justify-center">
+          <div className="w-7 h-7 rounded-md studio-well border border-transparent flex items-center justify-center">
             <Waves className="w-4 h-4 text-amber-400" />
           </div>
           {/* Brand text stays for screen readers but frees header width below xl. */}
@@ -228,7 +228,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
 
       {/* Center: Transport, BPM, Bar:Beat LCD, Loop */}
       <div className="flex items-center gap-2 shrink-0">
-        <div className="flex items-center studio-well border border-white/10 rounded-md p-0.5">
+        <div className="flex items-center studio-well border border-transparent rounded-md p-0.5">
           <button
             id="play-btn"
             type="button"
@@ -246,7 +246,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
         </div>
 
         {/* BPM */}
-        <div className="flex items-center gap-1.5 studio-well border border-white/10 rounded-md px-2 py-1">
+        <div className="flex items-center gap-1.5 studio-well border border-transparent rounded-md px-2 py-1">
           <label htmlFor="bpm-input" className="text-[10px] font-semibold text-zinc-400">
             BPM
           </label>
@@ -262,7 +262,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
         </div>
 
         {/* Bar:Beat:Sub LCD */}
-        <div className="flex items-center gap-1.5 studio-well border border-white/10 rounded-md px-2.5 py-1 font-mono text-xs">
+        <div className="flex items-center gap-1.5 studio-well border border-transparent rounded-md px-2.5 py-1 font-mono text-xs">
           <span
             className={`w-1.5 h-1.5 rounded-full ${
               isPlaying ? 'bg-emerald-400' : 'bg-zinc-600'
@@ -272,7 +272,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
         </div>
 
         {/* Loop toggle & range */}
-        <div className="flex items-center gap-1 studio-well border border-white/10 rounded-md px-1.5 py-0.5 whitespace-nowrap shrink-0">
+        <div className="flex items-center gap-1 studio-well border border-transparent rounded-md px-1.5 py-0.5 whitespace-nowrap shrink-0">
           <button
             id="loop-toggle-btn"
             type="button"
@@ -314,7 +314,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
 
       {/* Right: Master Scope, Status & Panel Toggles */}
       <div className="flex items-center gap-1.5 shrink-0">
-        <div className="hidden 2xl:flex items-center gap-2 studio-well border border-white/10 rounded px-1.5 py-0.5">
+        <div className="hidden 2xl:flex items-center gap-2 studio-well border border-transparent rounded px-1.5 py-0.5">
           <canvas ref={canvasRef} width={88} height={22} className="block" />
           <span
             className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${

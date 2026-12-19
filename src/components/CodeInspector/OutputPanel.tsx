@@ -13,7 +13,7 @@ interface OutputPanelProps {
 }
 
 const inputClass =
-  'studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70';
+  'studio-well border border-transparent rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70';
 
 const Toggle: React.FC<{ label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }> = ({
   label,

@@ -192,7 +192,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
         className={`absolute rounded-[5px] border bg-[var(--surface-2)] flex flex-col justify-between pl-2.5 pr-2 py-1 cursor-grab active:cursor-grabbing select-none overflow-hidden group transition-colors ${
           isSelected
             ? 'border-white/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
-            : 'border-white/12 hover:border-white/25'
+            : 'border-transparent hover:border-white/25'
         }`}
       >
         {/* Crisp left hardware track-color bar */}
@@ -267,9 +267,9 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
     >
       <div className="flex-1 flex min-h-0 overflow-y-auto">
         {/* Left Track Headers Column */}
-        <div className="w-[232px] shrink-0 studio-chassis border-r border-white/10 flex flex-col select-none">
+        <div className="w-[232px] shrink-0 studio-chassis border-r border-transparent flex flex-col select-none">
           {/* Ruler corner */}
-          <div className="h-7 px-2.5 border-b border-white/10 flex items-center justify-between text-[10px] font-semibold text-zinc-400">
+          <div className="h-7 px-2.5 border-b border-transparent flex items-center justify-between text-[10px] font-semibold text-zinc-400">
             <span>Arrangement</span>
             <span className="font-mono text-zinc-500 tabular-nums">{project.tracks.length} {project.tracks.length === 1 ? 'track' : 'tracks'}</span>
           </div>
@@ -284,7 +284,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                 key={track.id}
                 onClick={() => selectTrack(track.id)}
                 style={{ height: ROW_HEIGHT }}
-                className={`relative px-2.5 border-b border-white/6 flex items-center gap-2 cursor-pointer transition-colors ${
+                className={`relative px-2.5 border-b border-transparent flex items-center gap-2 cursor-pointer transition-colors ${
                   isSelected ? 'bg-white/[0.065]' : 'hover:bg-white/[0.03]'
                 } ${isDimmed ? 'opacity-50' : ''}`}
               >
@@ -415,15 +415,15 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
         <div className="flex-1 overflow-x-auto relative bg-[var(--surface-well)]">
           <div style={{ width: totalWidth }} className="relative">
             {/* Bar Ruler + Draggable Loop Bracket */}
-            <div className="h-7 border-b border-white/10 bg-[var(--surface-1)] relative flex select-none">
+            <div className="h-7 border-b border-transparent bg-[var(--surface-1)] relative flex select-none">
               {Array.from({ length: project.totalBars }, (_, barIdx) => (
                 <div
                   key={barIdx}
                   style={{ width: BAR_WIDTH }}
                   className={`border-r px-1.5 pt-1 text-[10px] font-mono shrink-0 tabular-nums ${
                     (barIdx + 1) % 4 === 0
-                      ? 'border-white/15 text-zinc-300'
-                      : 'border-white/6 text-zinc-500'
+                      ? 'border-transparent text-zinc-300'
+                      : 'border-transparent text-zinc-500'
                   }`}
                 >
                   {barIdx + 1}
@@ -503,7 +503,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                     onDoubleClick={(e) => handleLaneDoubleClick(track, e)}
                     style={{ height: ROW_HEIGHT }}
                     title="Double-click an empty bar to add a clip"
-                    className={`relative border-b border-white/6 flex ${
+                    className={`relative border-b border-transparent flex ${
                       isSelected ? 'bg-white/[0.03]' : 'bg-transparent'
                     }`}
                   >
@@ -513,7 +513,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                         key={barIdx}
                         style={{ width: BAR_WIDTH }}
                         className={`h-full border-r shrink-0 ${
-                          (barIdx + 1) % 4 === 0 ? 'border-white/12' : 'border-white/[0.045]'
+                          (barIdx + 1) % 4 === 0 ? 'border-transparent' : 'border-white/[0.045]'
                         } ${Math.floor(barIdx / 4) % 2 === 1 ? 'bg-white/[0.014]' : ''}`}
                       />
                     ))}

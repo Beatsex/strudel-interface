@@ -15,7 +15,7 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
   const selectClip = useProjectStore((s) => s.selectClip);
 
   return (
-    <div className="studio-chassis border-t border-white/10 px-3 py-2 flex flex-wrap items-center gap-3 text-xs">
+    <div className="studio-chassis border-t border-transparent px-3 py-2 flex flex-wrap items-center gap-3 text-xs">
       <div className="flex items-center gap-2">
         <span
           className="w-2.5 h-2.5 rounded-sm shrink-0"
@@ -33,7 +33,7 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
       </div>
 
       {/* Mode Switcher */}
-      <div className="flex items-center studio-well border border-white/10 rounded p-0.5 gap-0.5">
+      <div className="flex items-center studio-well border border-transparent rounded p-0.5 gap-0.5">
         {(
           [
             ['track', 'Track Patch'],

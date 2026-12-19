@@ -86,7 +86,7 @@ export const SamplesPopover: React.FC = () => {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-10 z-50 w-[364px] rounded-lg studio-module border border-white/15 p-3.5 flex flex-col gap-3 text-xs">
+        <div className="absolute right-0 top-10 z-50 w-[364px] rounded-lg studio-module border border-transparent p-3.5 flex flex-col gap-3 text-xs">
           <div className="flex items-center justify-between">
             <span className="font-semibold text-zinc-100">Custom Samples</span>
             <button
@@ -127,7 +127,7 @@ export const SamplesPopover: React.FC = () => {
           </form>
 
           {/* Local audio files upload */}
-          <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-white/8">
+          <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-transparent">
             <div>
               <div className="text-[11px] font-medium text-zinc-200">Local Audio Files</div>
               <div className="text-[10px] text-zinc-400">
@@ -161,11 +161,11 @@ export const SamplesPopover: React.FC = () => {
 
           {/* Loaded custom samples list */}
           {customSamples.length > 0 ? (
-            <div className="max-h-44 overflow-y-auto flex flex-col gap-1 pt-2 border-t border-white/8">
+            <div className="max-h-44 overflow-y-auto flex flex-col gap-1 pt-2 border-t border-transparent">
               {customSamples.map((s) => (
                 <div
                   key={s.id}
-                  className="flex items-center justify-between gap-2 px-2 py-1.5 rounded studio-well border border-white/8"
+                  className="flex items-center justify-between gap-2 px-2 py-1.5 rounded studio-well border border-transparent"
                 >
                   {s.kind === 'url' ? (
                     <div className="flex items-center gap-1.5 min-w-0">
@@ -205,7 +205,7 @@ export const SamplesPopover: React.FC = () => {
               ))}
             </div>
           ) : (
-            <div className="text-[10px] text-zinc-500 leading-relaxed pt-2 border-t border-white/8">
+            <div className="text-[10px] text-zinc-500 leading-relaxed pt-2 border-t border-transparent">
               Use any loaded sample name directly in a Step Sequencer lane, Drum Pattern, or Note Pattern (e.g.{' '}
               <code className="text-zinc-300">s(&quot;my_kick&quot;)</code>).
             </div>

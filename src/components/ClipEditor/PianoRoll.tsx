@@ -244,14 +244,14 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden select-none">
       {/* Toolbar */}
-      <div className="shrink-0 px-3 py-1.5 bg-[var(--surface-1)] border-b border-white/8 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="shrink-0 px-3 py-1.5 bg-[var(--surface-1)] border-b border-transparent flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-3">
           {/* Octave range control */}
           <div className="flex items-center gap-1">
             <span className="text-[10px] font-semibold text-zinc-400">
               Range
             </span>
-            <div className="flex items-center studio-well border border-white/10 rounded px-1 py-0.5 gap-1">
+            <div className="flex items-center studio-well border border-transparent rounded px-1 py-0.5 gap-1">
               <button
                 type="button"
                 aria-label="Shift octave down"
@@ -314,7 +314,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
         <div className="flex items-center gap-2 min-w-0">
           <code
             title={miniPreview || 'Empty clip'}
-            className="font-mono text-[10px] text-sky-200 studio-well border border-white/10 rounded px-1.5 py-0.5 max-w-[320px] truncate"
+            className="font-mono text-[10px] text-sky-200 studio-well border border-transparent rounded px-1.5 py-0.5 max-w-[320px] truncate"
           >
             {miniPreview ? `note("${miniPreview}")` : 'empty'}
           </code>
@@ -335,8 +335,8 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
       <div className="flex-1 overflow-auto">
         <div className="min-w-[580px] flex flex-col">
           {/* Sticky step numbers header */}
-          <div className="sticky top-0 z-20 flex bg-[var(--surface-1)] border-b border-white/10">
-            <div className="w-14 shrink-0 border-r border-white/10 px-2 py-1 text-[10px] text-zinc-500">
+          <div className="sticky top-0 z-20 flex bg-[var(--surface-1)] border-b border-transparent">
+            <div className="w-14 shrink-0 border-r border-transparent px-2 py-1 text-[10px] text-zinc-500">
               Key
             </div>
             <div
@@ -350,7 +350,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                 return (
                   <div
                     key={stepIdx}
-                    className={`text-center font-mono text-[10px] py-1 border-r border-white/6 tabular-nums ${
+                    className={`text-center font-mono text-[10px] py-1 border-r border-transparent tabular-nums ${
                       isPlayhead
                         ? 'bg-amber-500/25 text-amber-200 font-bold'
                         : isBeatStart
@@ -389,7 +389,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                     aria-label={`Audition ${row.label}`}
                     onClick={() => auditionPitch(row.pitch)}
                     title={`Click to audition ${row.label}`}
-                    className={`w-14 shrink-0 border-r border-white/10 px-2 flex items-center justify-between font-mono text-[10px] cursor-pointer transition-colors hover:bg-amber-500/20 hover:text-white ${
+                    className={`w-14 shrink-0 border-r border-transparent px-2 flex items-center justify-between font-mono text-[10px] cursor-pointer transition-colors hover:bg-amber-500/20 hover:text-white ${
                       row.isBlack
                         ? 'bg-[#0e1015] text-zinc-500'
                         : 'bg-[#1c2028] text-zinc-200'
@@ -435,7 +435,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                             onClick={(e) => e.detail === 0 && handleCellClick(row.pitch, stepIdx)}
                             className={`h-full border-r cursor-pointer touch-none transition-colors hover:bg-amber-400/12 ${
                               (stepIdx + 1) % 4 === 0
-                                ? 'border-white/12'
+                                ? 'border-transparent'
                                 : 'border-white/[0.045]'
                             } ${bgClass}`}
                           />

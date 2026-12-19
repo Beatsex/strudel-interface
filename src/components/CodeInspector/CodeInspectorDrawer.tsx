@@ -55,8 +55,8 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
       className="flex-1 min-w-0 bg-[var(--surface-well)] flex flex-col min-h-0"
     >
       {/* Header */}
-      <div className="h-9 px-3 studio-chassis border-b border-white/10 flex items-center justify-between gap-2 select-none">
-        <div className="flex items-center studio-well border border-white/10 rounded p-0.5">
+      <div className="h-9 px-3 studio-chassis border-b border-transparent flex items-center justify-between gap-2 select-none">
+        <div className="flex items-center studio-well border border-transparent rounded p-0.5">
           <button
             type="button"
             onClick={() => setViewMode('clean')}
@@ -165,7 +165,7 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
       )}
 
       {/* Attribution Footer (AGPL-3.0 & Strudel FAQ compliance) */}
-      <footer className="px-3 py-1.5 studio-chassis border-t border-white/10 flex items-center justify-between text-[10px] text-zinc-500">
+      <footer className="px-3 py-1.5 studio-chassis border-t border-transparent flex items-center justify-between text-[10px] text-zinc-500">
         <span>
           Audio &amp; pattern engine:{' '}
           <a

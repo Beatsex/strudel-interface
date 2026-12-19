@@ -82,13 +82,12 @@
 
 .studio-btn {
   background-color: var(--surface-2);
-  border: 1px solid var(--border-default);
+  border: 1px solid transparent;
   transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
 .studio-btn:hover:not(:disabled) {
   background-color: var(--surface-3);
-  border-color: var(--border-strong);
 }
 
 .studio-btn:active:not(:disabled) {
@@ -123,7 +122,7 @@
   --xy-controls-button-background-color: hsl(220, 9%, 13%);
   --xy-controls-button-background-color-hover: hsl(220, 8%, 18%);
   --xy-controls-button-color: hsl(220, 12%, 80%);
-  --xy-controls-button-border-color: hsla(220, 14%, 100%, 0.1);
+  --xy-controls-button-border-color: transparent;
 }
 
 .react-flow__node {
