@@ -1,26 +1,34 @@
 # PatchCycle
 
-A browser-based **DAW arrangement timeline, console mixer, and per-track modular node patcher** powered by [Strudel](https://strudel.cc).
+**Make music in your browser — no install, no account, no coding required.**
+
+### [Launch PatchCycle →](https://beatsex.github.io/strudel-interface/)
+
+PatchCycle is a visual **DAW timeline, console mixer, step sequencer, piano roll, and modular audio patcher** powered by [Strudel](https://strudel.cc).
+
+## Quick Start (30 seconds)
+
+1. Open **[PatchCycle](https://beatsex.github.io/strudel-interface/)** in Chrome, Edge, Firefox, or Safari.
+2. Press **PLAY** (or hit `Space`) to hear the built-in *Midnight Electro* track.
+3. Click any track to shape its sound in the **Patch** view, adjust levels in the **Console Mixer**, or double-click a clip to edit beats and melodies in the **Step Sequencer** / **Piano Roll**.
+4. Want to use your own audio files? Click **Samples → Add Audio** in the top bar and drop in any `.wav` / `.mp3` / `.ogg` files (or paste a Strudel sample pack URL like `github:user/repo`).
+5. Share a song with a single link, export offline WAV audio, or click **Strudel → strudel.cc** anytime to open standalone code directly on [strudel.cc](https://strudel.cc).
 
 ## Features
 
-- **Arrangement Timeline:** Multi-track clips across bars/cycles with draggable loop bracket, drag-to-move, drag-to-resize, and live 60fps playhead.
-- **Clip Modes & Escape Hatches:** Each clip can run the track's node graph as-is (`Track Patch`), override the track's mini-notation (`Pattern Override`), or execute custom Strudel code directly (`Raw Strudel Code`) while inheriting the track's mixer/orbit.
-- **Per-Track Node Patcher (`@xyflow/react`):** Patch `Sources → Stack → Pattern Transforms → Audio FX → Track Out` with smart auto-splicing, bypass switches, live animated signal wires, and `Raw Strudel Code` / `Raw Transform` nodes.
-- **Glitch-Free Live Controls (`ref()`):** Mixer faders, pan, Mute/Solo, and continuous node FX parameters update live via Strudel's `ref()` accessor with zero code re-evaluation and zero clock drift.
-- **Live Strudel Code Inspector:** View `Clean Strudel` (exportable literal values) or `Runtime (ref)` output, copy code, or launch directly in `strudel.cc`.
-- **LFO Modulation:** Any module knob can be driven by `sine`, `saw`, `perlin`, `rand` and other Strudel signals via `.range()`.
-- **Chords, Variation & Sampling Modules:** Chord voicings and root-note bass, `off`/`ply`/`iter`/`swingBy`/`lastOf`/`sometimes`, `struct`/`mask`, sample `begin`/`end`/`speed`/`cut`/`chop`/`slice`, vowel/shape/coarse/tremolo/compressor and sidechain `duckorbit`.
-- **More Sounds:** General MIDI soundfonts (`gm_*`), wavetables (`wt_*`), additive partials and supersaw unison/spread.
-- **Step Operators:** Right-click a step for a play chance (`?`), use `hh|oh` for random choice, repeated hits export as `!`.
-- **Output Panel:** Live pianoroll/punchcard/spectrum, offline WAV export, per-track WebMIDI/OSC routing, multi-channel orbits and Hydra visuals.
-- **Presets & JSON Save/Load:** Ships with 3 playable multi-track presets (*Midnight Electro*, *Polyrhythm Techno*, *Ambient Chords*).
+- **Arrangement Timeline & Live Performance Mode:** Multi-track clips across bars/cycles with draggable loop bracket, drag-to-move/resize, live 60fps playhead, and a scene launch grid with next-bar quantized launches.
+- **Visual Clip Editor:** Drum **Step Sequencer** (step chance `?`, random choice `hh|oh`, repeats `!`, audition) and melodic **Piano Roll** (draw, move, stretch notes, chords, scale highlighting, multi-bar 1B/2B/4B loops).
+- **Per-Track Modular Patcher (`@xyflow/react`):** Patch `Sources → Stack → Pattern Transforms → Audio FX → Track Out` with LFO modulation (`sine`, `saw`, `perlin`, `rand`), chords, `off`/`ply`/`iter`/`swingBy`, sampling (`chop`/`slice`/`cut`), sidechain `duckorbit`, reusable presets, and `Raw Strudel Code` escape hatches.
+- **Glitch-Free Live Controls & MIDI Learn:** Mixer faders, pan, Mute/Solo, and module knobs update live via Strudel's `ref()` with MIDI learn and full undo/redo.
+- **Custom Samples, Soundfonts & Outputs:** Load local audio files or remote sample packs, General MIDI soundfonts (`gm_*`), wavetables (`wt_*`), live visuals, offline WAV export, WebMIDI/OSC routing, Hydra visuals, browser save + shareable song links, and standalone `strudel.cc` export.
 
-## Development
+## Run Locally (Developers)
 
 ```bash
+git clone https://github.com/Beatsex/strudel-interface.git
+cd strudel-interface
 npm install
-npm run dev      # Start Vite dev server
+npm run dev      # Start local dev server
 npm test         # Run Vitest compiler test suite
 npm run build    # Type-check and build production bundle
 ```
