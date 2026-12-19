@@ -1,5 +1,5 @@
-import React, { useRef, useState } from 'react';
-import { laneNeedsResync, laneToNotes, notesToLane } from '../../compiler/laneNotes';
+import React, { useEffect, useRef, useState } from 'react';
+import { hasStepCollision, laneNeedsResync, laneToNotes, notesToLane } from '../../compiler/laneNotes';
 import { useProjectStore } from '../../store/useProjectStore';
 import type { DrumLane, MelodicNote, Track } from '../../types/project';
 import { PianoRoll } from './PianoRoll';
@@ -23,6 +23,25 @@ export const LanePianoRoll: React.FC<LanePianoRollProps> = ({ track, clipId, lan
     notesRef.current = fresh;
     setNotes(fresh);
   }
+
+  // Collapse same-step duplicates only once a gesture ends: mid-drag, passing over a hit must not kill the drag
+  useEffect(() => {
+    const onUp = () => {
+      if (!hasStepCollision(notesRef.current)) return;
+      // Read the store, not props: the release may have just written to it
+      const stored = useProjectStore
+        .getState()
+        .project.tracks.find((t) => t.id === track.id)
+        ?.clips.find((c) => c.id === clipId)
+        ?.grid?.drumLanes.find((l) => l.id === lane.id);
+      if (!stored) return;
+      const fresh = laneToNotes(stored);
+      notesRef.current = fresh;
+      setNotes(fresh);
+    };
+    window.addEventListener('pointerup', onUp);
+    return () => window.removeEventListener('pointerup', onUp);
+  }, [track.id, clipId, lane.id]);
 
   const onChangeNotes = (fn: (notes: MelodicNote[]) => MelodicNote[]) => {
     const next = fn(notesRef.current);

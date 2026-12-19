@@ -94,12 +94,15 @@ function laneShape(lane: DrumLane): string {
   );
 }
 
+/** Two notes on one step: the lane stores only the higher, so the roll shows more than plays. */
+export function hasStepCollision(notes: MelodicNote[]): boolean {
+  return new Set(notes.map((n) => n.step)).size !== notes.length;
+}
+
 /**
- * True when the stored lane no longer matches the piano roll's local notes (undo, step-sequencer edits),
- * or when two local notes share a step (only one is stored). Must be false for laneToNotes(lane),
- * or the resync in LanePianoRoll would loop.
+ * True when the stored lane no longer matches the piano roll's local notes (undo, step-sequencer edits).
+ * Must be false for laneToNotes(lane), or the resync in LanePianoRoll would loop.
  */
 export function laneNeedsResync(lane: DrumLane, notes: MelodicNote[]): boolean {
-  if (new Set(notes.map((n) => n.step)).size !== notes.length) return true;
   return laneShape(notesToLane(lane, notes)) !== laneShape(lane);
 }
