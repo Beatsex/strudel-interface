@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { m } from '@strudel/mini';
 import { transpiler } from '@strudel/transpiler';
-import { compileTrackGraph } from './compileGraph';
+import { compileTrackGraph, controlsInCode } from './compileGraph';
+import { orderDspChain } from './dspOrder';
 import { compileGridToMini } from './compileGrid';
 import { buildStrudelUrl, compileProject } from './compileProject';
 import { extractClipSourcePattern, isLosslessGrid, seedGridFromPattern } from './seedGrid';
@@ -71,7 +72,7 @@ describe('compileTrackGraph', () => {
     bass.nodes.find((n) => n.id === 'n_b_flt')!.bypassed = true;
     const res = compileTrackGraph(bass, 'clean');
     expect(res.expression).not.toContain('.lpf(');
-    expect(res.expression).toContain('.attack(');
+    expect(res.expression).toContain('.adsr(');
   });
 
   it('detects cycles safely and emits silence + warning', () => {
@@ -314,7 +315,7 @@ describe('compileProject', () => {
     const compiled = compileProject(project);
     expect(compiled.warnings).toEqual([]);
     // Inherits Bass track's primary sawtooth synth and preserves downstream filter + envelope
-    expect(compiled.cleanCode).toContain(`note("c3@8 ~@8, e4@2 g4@2 ~@12").s('sawtooth').lpf(620)`);
+    expect(compiled.cleanCode).toContain(`note("c3@8 ~@8, e4@2 g4@2 ~@12").s('sawtooth').adsr("0.005:0.16:0.25:0.08").lpf(620)`);
     expect(() => transpile(compiled.cleanCode)).not.toThrow();
     expect(() => transpile(compiled.runtimeCode)).not.toThrow();
   });
@@ -579,5 +580,153 @@ describe('isLosslessGrid', () => {
     expect(isLosslessGrid(tri, 'drums', seedGridFromPattern(tri, 'drums'), 1)).toBe(false);
     const slow = '<[d4,a4] [d4,b4] [e4,b4] [e4,a4]>/2';
     expect(isLosslessGrid(slow, 'melodic', seedGridFromPattern(slow, 'melodic'), 4)).toBe(false);
+  });
+});
+
+type GraphTrack = Pick<Track, 'id' | 'name' | 'nodes' | 'edges'>;
+
+const linear = (id: string, mids: GraphTrack['nodes']): GraphTrack => {
+  const nodes: GraphTrack['nodes'] = [
+    { id: 'src', type: 'notePattern', label: 'Notes', position: { x: 0, y: 0 }, params: { pattern: 'c3', synth: 'sawtooth' } },
+    ...mids,
+    { id: 'out', type: 'trackOut', label: 'Out', position: { x: 900, y: 0 }, params: {} },
+  ];
+  const ids = nodes.map((n) => n.id);
+  return {
+    id,
+    name: id,
+    nodes,
+    edges: ids.slice(1).map((target, i) => ({ id: `e${i}`, source: ids[i], target })),
+  };
+};
+
+describe('Superdough DSP order', () => {
+  const lpf = { id: 'f', type: 'filter' as const, label: 'F', position: { x: 100, y: 0 }, params: { filterType: 'lpf' as const, cutoff: 900, resonance: 2 } };
+  const rev = { id: 'r', type: 'reverb' as const, label: 'R', position: { x: 200, y: 0 }, params: { amount: 0.4 } };
+  const drv = { id: 'd', type: 'drive' as const, label: 'D', position: { x: 300, y: 0 }, params: { distort: 0.3, crush: 6 } };
+  const env = { id: 'e', type: 'envelope' as const, label: 'E', position: { x: 400, y: 0 }, params: { attack: 0.01, decay: 0.2, sustain: 0.5, release: 0.3 } };
+
+  it('writes effects in superdough order whatever order the modules are patched in', () => {
+    const a = compileTrackGraph(linear('a', [rev, drv, lpf, env]), 'clean').expression;
+    const b = compileTrackGraph(linear('b', [env, lpf, drv, rev]), 'clean').expression;
+    expect(a).toBe(b);
+    const order = ['.adsr(', '.lpf(', '.crush(', '.distort(', '.room('].map((k) => a.indexOf(k));
+    expect(order.every((i) => i > 0)).toBe(true);
+    expect(order).toEqual([...order].sort((x, y) => x - y));
+  });
+
+  it('orders the full chain: adsr, filter, coarse/crush, shape/distort, tremolo, compressor, pan, phaser, postgain, delay, room', () => {
+    const shuffled =
+      'note("c3").room(0.3).postgain(1.2).phaser(2).pan(0.2).compressor("-20:4:6:.01:.1").tremolo(4).distort(0.2).shape(0.3).crush(8).coarse(4).lpq(2).ftype(\'ladder\').lpf(800).adsr("0.01:0.1:0.5:0.2").delay(0.3)';
+    const names = [...orderDspChain(shuffled).matchAll(/\.(\w+)\(/g)].map((m) => m[1]);
+    expect(names.indexOf('adsr')).toBeLessThan(names.indexOf('lpf'));
+    expect(names.indexOf('lpf')).toBeLessThan(names.indexOf('coarse'));
+    expect(names.indexOf('coarse')).toBeLessThan(names.indexOf('crush'));
+    expect(names.indexOf('crush')).toBeLessThan(names.indexOf('shape'));
+    expect(names.indexOf('shape')).toBeLessThan(names.indexOf('distort'));
+    expect(names.indexOf('distort')).toBeLessThan(names.indexOf('tremolo'));
+    expect(names.indexOf('tremolo')).toBeLessThan(names.indexOf('compressor'));
+    expect(names.indexOf('compressor')).toBeLessThan(names.indexOf('pan'));
+    expect(names.indexOf('pan')).toBeLessThan(names.indexOf('phaser'));
+    expect(names.indexOf('phaser')).toBeLessThan(names.indexOf('postgain'));
+    expect(names.indexOf('postgain')).toBeLessThan(names.indexOf('delay'));
+    expect(names.indexOf('delay')).toBeLessThan(names.indexOf('room'));
+  });
+
+  it('keeps pattern transforms in place, keeps a later same-name call last, and leaves unbalanced code alone', () => {
+    expect(orderDspChain('s("bd").room(.3).fast(2).lpf(300)')).toBe('s("bd").room(.3).fast(2).lpf(300)');
+    expect(orderDspChain('s("bd").room(.3).lpf(300).lpf(900)')).toBe('s("bd").lpf(300).lpf(900).room(.3)');
+    expect(orderDspChain('s("bd").room(.3).lpf(300')).toBe('s("bd").room(.3).lpf(300');
+    expect(orderDspChain('s("bd").room(.3).lpf("<300 (")')).toBe('s("bd").lpf("<300 (").room(.3)');
+    expect(orderDspChain('s("a.b").room(.3).lpf(300)')).toBe('s("a.b").lpf(300).room(.3)');
+  });
+
+  it('emits authentic .adsr("a:d:s:r"), .ftype() and .compressor() that Strudel evaluates', () => {
+    const track = linear('auth', [
+      { ...env },
+      { id: 'f', type: 'filter', label: 'F', position: { x: 100, y: 0 }, params: { filterType: 'lpf', cutoff: 900, resonance: 2, ftype: '24db' } },
+      { id: 'o', type: 'ott', label: 'O', position: { x: 200, y: 0 }, params: { ottDepth: 0.5, ottTime: 0.5 } },
+    ]);
+    const clean = compileTrackGraph(track, 'clean').expression;
+    expect(clean).toContain('.adsr("0.01:0.2:0.5:0.3")');
+    expect(clean).toContain(".ftype('24db')");
+    expect(clean).toMatch(/\.compressor\("-?\d+:\d+:6:[\d.]+:[\d.]+"\)/);
+    expect(clean).not.toContain('.attack(');
+    // live values cannot sit inside an adsr string
+    const runtime = compileTrackGraph(track, 'runtime').expression;
+    expect(runtime).toContain(".attack(uiParam(");
+    expect(runtime).not.toContain('.adsr(');
+    // the older boolean still means ladder; 12db is the default and is left out
+    const ladder = linear('l', [{ ...lpf, params: { ...lpf.params, ladder: true } }]);
+    expect(compileTrackGraph(ladder, 'clean').expression).toContain(".ftype('ladder')");
+    const plain = linear('p', [{ ...lpf, params: { ...lpf.params, ftype: '12db' } }]);
+    expect(compileTrackGraph(plain, 'clean').expression).not.toContain('ftype');
+    expect(controlsInCode('s("a").adsr("0:.1:.5:.2")')).toEqual(['attack', 'decay', 'sustain', 'release']);
+    expect(() => (transpiler as (c: string) => unknown)(clean)).not.toThrow();
+  });
+});
+
+describe('Orbit isolation', () => {
+  const two = (withDelayOnB = false): GraphTrack => ({
+    id: 'iso',
+    name: 'Layers',
+    nodes: [
+      { id: 'a', type: 'drumPattern', label: 'Kick', position: { x: 0, y: 0 }, params: { pattern: 'bd*4' } },
+      { id: 'b', type: 'drumPattern', label: 'Hats', position: { x: 0, y: 100 }, params: { pattern: 'hh*8' } },
+      { id: 'c', type: 'drumPattern', label: 'Dry', position: { x: 0, y: 200 }, params: { pattern: 'cp' } },
+      { id: 'ra', type: 'reverb', label: 'Room A', position: { x: 100, y: 0 }, params: { amount: 0.2 } },
+      { id: 'rb', type: withDelayOnB ? 'delay' : 'reverb', label: 'B', position: { x: 100, y: 100 }, params: { amount: 0.6 } },
+      { id: 'st', type: 'stack', label: 'Stack', position: { x: 200, y: 0 }, params: {} },
+      { id: 'out', type: 'trackOut', label: 'Out', position: { x: 300, y: 0 }, params: {} },
+    ],
+    edges: [
+      { id: 'e1', source: 'a', target: 'ra' },
+      { id: 'e2', source: 'b', target: 'rb' },
+      { id: 'e3', source: 'ra', target: 'st' },
+      { id: 'e4', source: 'rb', target: 'st' },
+      { id: 'e5', source: 'c', target: 'st' },
+      { id: 'e6', source: 'st', target: 'out' },
+    ],
+  });
+  const plan = (explicit = false) => ({ base: 1, alloc: (i: number) => 5 + i, explicit });
+
+  it('gives each branch with its own delay/reverb a distinct orbit and keeps dry branches on the base orbit', () => {
+    const res = compileTrackGraph(two(), 'clean', undefined, undefined, plan());
+    expect(res.orbitsApplied).toBe(true);
+    expect(res.extraOrbits).toEqual([5]);
+    expect(res.expression).toContain('.room(0.2).roomsize(2.5).orbit(1)');
+    expect(res.expression).toContain('.room(0.6).roomsize(2.5).orbit(5)');
+    expect(res.expression).toContain('s("cp").orbit(1)');
+    expect((res.expression.match(/\.orbit\(/g) ?? []).length).toBe(3);
+    expect(() => (transpiler as (c: string) => unknown)(res.expression)).not.toThrow();
+  });
+
+  it('does nothing without a plan, or when only one branch uses a send', () => {
+    expect(compileTrackGraph(two(), 'clean').expression).not.toContain('.orbit(');
+    const single = two();
+    single.nodes = single.nodes.map((n) => (n.id === 'rb' ? { ...n, bypassed: true } : n));
+    const res = compileTrackGraph(single, 'clean', undefined, undefined, plan());
+    expect(res.orbitsApplied).toBe(false);
+    expect(res.expression).not.toContain('.orbit(');
+  });
+
+  it('puts the base orbit on a clip that needs no isolation when the track isolates elsewhere', () => {
+    const solo = linear('solo', [{ id: 'r', type: 'reverb', label: 'R', position: { x: 1, y: 0 }, params: { amount: 0.3 } }]);
+    const res = compileTrackGraph(solo, 'clean', undefined, undefined, plan(true));
+    expect(res.expression.endsWith('.orbit(1)')).toBe(true);
+  });
+
+  it('compileProject keeps the isolated orbits instead of overwriting them with the track orbit', () => {
+    const project = clonePreset(PRESET_PROJECTS[0].id);
+    const track = project.tracks[0];
+    const iso = two();
+    track.nodes = iso.nodes;
+    track.edges = iso.edges;
+    const code = compileProject(project).cleanCode;
+    const line = code.split('\n').find((l) => l.startsWith(`${track.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}:`)) ?? code;
+    expect(code).toMatch(/\.orbit\(\d+\)/);
+    const maxOrbit = Math.max(...project.tracks.map((t) => t.orbit));
+    expect(code).toContain(`.orbit(${maxOrbit + 1})`);
+    expect(line).not.toContain(`.orbit(${track.orbit}).orbit(`);
   });
 });

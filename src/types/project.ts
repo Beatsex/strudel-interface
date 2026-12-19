@@ -91,6 +91,8 @@ export interface NodeParamValues {
   filterType?: 'lpf' | 'hpf' | 'bpf';
   /** Analog-style ladder model for the low-pass (`.ftype('ladder')`). */
   ladder?: boolean;
+  /** Low-pass model (`.ftype()`); takes over from `ladder` when set. */
+  ftype?: '12db' | 'ladder' | '24db';
   cutoff?: number;
   resonance?: number;
   envDepth?: number;

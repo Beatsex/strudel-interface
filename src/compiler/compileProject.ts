@@ -1,5 +1,5 @@
 import { detectTrackGridKind, type ProjectDocument, type TimelineClip, type Track } from '../types/project';
-import { compileTrackGraph, controlsInCode, escapeStr, type CompileMode } from './compileGraph';
+import { compileTrackGraph, controlsInCode, escapeStr, type CompileMode, type OrbitPlan } from './compileGraph';
 import { compileGridLayers, compileGridToMini } from './compileGrid';
 
 export interface CompiledTrackResult {
@@ -46,17 +46,18 @@ function compileClipExpression(
   clip: TimelineClip,
   mode: CompileMode,
   warnings: string[],
+  orbits?: OrbitPlan,
 ): { expression: string; hasCycle: boolean } {
   if (clip.mode === 'code') {
     const raw = clip.rawCode.trim();
     if (raw) warnMixerOverride(track, controlsInCode(raw), warnings);
-    return { expression: raw ? `(${raw})` : 'silence', hasCycle: false };
+    return { expression: raw ? `(${raw})${orbits?.explicit ? `.orbit(${orbits.base})` : ''}` : 'silence', hasCycle: false };
   }
   if (clip.mode === 'grid') {
     if (!clip.grid) return { expression: 'silence', hasCycle: false };
     const mini = compileGridToMini(clip.grid);
     if (!mini) return { expression: 'silence', hasCycle: false };
-    const res = compileTrackGraph(track, mode, undefined, { kind: clip.grid.kind, mini, layers: compileGridLayers(clip.grid) });
+    const res = compileTrackGraph(track, mode, undefined, { kind: clip.grid.kind, mini, layers: compileGridLayers(clip.grid) }, orbits);
     for (const w of res.warnings) {
       if (!warnings.includes(w)) warnings.push(w);
     }
@@ -64,8 +65,8 @@ function compileClipExpression(
   }
   const override = clip.mode === 'pattern' && clip.patternOverride.trim() ? clip.patternOverride.trim() : undefined;
   const res = override
-    ? compileTrackGraph(track, mode, undefined, { kind: detectTrackGridKind(track), mini: override })
-    : compileTrackGraph(track, mode);
+    ? compileTrackGraph(track, mode, undefined, { kind: detectTrackGridKind(track), mini: override }, orbits)
+    : compileTrackGraph(track, mode, undefined, undefined, orbits);
   for (const w of res.warnings) {
     if (!warnings.includes(w)) warnings.push(w);
   }
@@ -83,6 +84,7 @@ function buildTrackSegments(
   windowEnd: number,
   mode: CompileMode,
   warnings: string[],
+  orbits?: OrbitPlan,
 ): { segments: ArrangementSegment[]; hasCycle: boolean } {
   const windowLength = Math.max(1, windowEnd - windowStart);
   let hasCycle = false;
@@ -99,7 +101,7 @@ function buildTrackSegments(
   let cursor = windowStart;
 
   const compileClipExpr = (clip: TimelineClip): string => {
-    const res = compileClipExpression(track, clip, mode, warnings);
+    const res = compileClipExpression(track, clip, mode, warnings, orbits);
     if (res.hasCycle) hasCycle = true;
     return res.expression;
   };
@@ -147,12 +149,13 @@ function liveTrackExpression(
   slot: LiveSlot | undefined,
   mode: CompileMode,
   warnings: string[],
+  orbits?: OrbitPlan,
 ): { expression: string; hasCycle: boolean } {
   let hasCycle = false;
   const clipAt = (clipId: string | null, from: number): string => {
     const clip = clipId ? track.clips.find((c) => c.id === clipId) : undefined;
     if (!clip) return 'silence';
-    const res = compileClipExpression(track, clip, mode, warnings);
+    const res = compileClipExpression(track, clip, mode, warnings, orbits);
     if (res.hasCycle) hasCycle = true;
     if (res.expression === 'silence') return 'silence';
     return from ? `(${res.expression}).late(${fmtNum(from)})` : res.expression;
@@ -224,14 +227,16 @@ function outputChain(track: Track): string {
   return `.midichan(${ch}).midi(${port ? `'${escapeStr(port)}'` : ''})`;
 }
 
-function wrapMixerChain(expr: string, track: Track, mode: CompileMode): string {
+function wrapMixerChain(expr: string, track: Track, mode: CompileMode, ownsOrbit: boolean): string {
   if (expr === 'silence') {
     return 'silence';
   }
-  return wrapMixerChainInner(expr, track, mode) + outputChain(track);
+  return wrapMixerChainInner(expr, track, mode, ownsOrbit) + outputChain(track);
 }
 
-function wrapMixerChainInner(expr: string, track: Track, mode: CompileMode): string {
+/** `ownsOrbit`: the patch already put `.orbit(n)` on its branches, and an outer one would overwrite them. */
+function wrapMixerChainInner(expr: string, track: Track, mode: CompileMode, ownsOrbit: boolean): string {
+  const orbit = ownsOrbit ? '' : `.orbit(${track.orbit})`;
 
   if (mode === 'clean') {
     let out = expr;
@@ -241,14 +246,14 @@ function wrapMixerChainInner(expr: string, track: Track, mode: CompileMode): str
     if (Math.abs(track.mixer.pan - 0.5) > 0.005) {
       out += `.pan(${fmtNum(track.mixer.pan)})`;
     }
-    out += `.orbit(${track.orbit})`;
+    out += orbit;
     return out;
   }
 
   // Runtime mode: always attach live ref()-backed gain & pan plus orbit & analyser ID
   // so mute/solo/fader/pan changes take effect instantaneously with zero re-evaluation.
   const safeId = escapeStr(track.id);
-  return `${expr}.gain(uiGain('${safeId}', ${fmtNum(track.mixer.gain)})).pan(uiPan('${safeId}', ${fmtNum(track.mixer.pan)})).orbit(${track.orbit}).analyze('${safeId}')`;
+  return `${expr}.gain(uiGain('${safeId}', ${fmtNum(track.mixer.gain)})).pan(uiPan('${safeId}', ${fmtNum(track.mixer.pan)}))${orbit}.analyze('${safeId}')`;
 }
 
 function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: Record<string, LiveSlot>): {
@@ -281,26 +286,36 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: R
     }
   }
 
+  // Parallel branches with their own delay/reverb get extra orbits above every track's own
+  let nextExtraOrbit = Math.max(0, ...project.tracks.map((t) => t.orbit)) + 1;
+  const orbitPlanFor = (track: Track): OrbitPlan | undefined => {
+    const probe = compileTrackGraph(track, 'clean', undefined, undefined, { base: track.orbit, alloc: (i) => -1 - i });
+    if (!probe.orbitsApplied) return undefined;
+    const extras: number[] = [];
+    return { base: track.orbit, alloc: (i) => (extras[i] ??= nextExtraOrbit++), explicit: true };
+  };
+
   const trackResults: CompiledTrackResult[] = [];
   const activeTrackBlocks: string[] = [];
   const usedLabels = new Set<string>();
 
   for (const track of project.tracks) {
     const trackWarnings: string[] = [];
+    const orbits = orbitPlanFor(track);
     let arrangedExpr: string;
     let hasCycle: boolean;
     if (live) {
-      ({ expression: arrangedExpr, hasCycle } = liveTrackExpression(track, live[track.id], mode, trackWarnings));
+      ({ expression: arrangedExpr, hasCycle } = liveTrackExpression(track, live[track.id], mode, trackWarnings, orbits));
       warnings.push(...trackWarnings);
     } else {
-      const built = buildTrackSegments(track, windowStart, windowEnd, mode, trackWarnings);
+      const built = buildTrackSegments(track, windowStart, windowEnd, mode, trackWarnings, orbits);
       warnings.push(...trackWarnings);
       hasCycle = built.hasCycle;
       arrangedExpr = arrangeSegments(built.segments);
     }
 
 
-    const withMixer = wrapMixerChain(arrangedExpr, track, mode);
+    const withMixer = wrapMixerChain(arrangedExpr, track, mode, Boolean(orbits));
 
     trackResults.push({
       trackId: track.id,

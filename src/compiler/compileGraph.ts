@@ -1,4 +1,5 @@
 import { nodeParamKey } from '../engine/liveParams';
+import { orderDspChain } from './dspOrder';
 import { LFO_SHAPES, type ParamMod, type PatchEdge, type PatchNode, type Track } from '../types/project';
 
 export type CompileMode = 'clean' | 'runtime';
@@ -11,7 +12,22 @@ export interface GraphCompileResult {
   controls: string[];
   /** Module id → controls it overwrites from an earlier module on the same path. */
   overwrites: Record<string, string[]>;
+  /** True when parallel branches got their own `.orbit(n)`: the caller must not add one on the outside. */
+  orbitsApplied: boolean;
+  /** Orbits beyond the track's own that the isolation used. */
+  extraOrbits: number[];
 }
+
+/** Where a track's sound goes: its own orbit, plus a way to claim more for branches that need their own sends. */
+export interface OrbitPlan {
+  base: number;
+  /** Extra orbit number for the n-th claim of one compile; same n gives the same orbit, so numbers stay stable. */
+  alloc: (index: number) => number;
+  /** Put `.orbit(base)` on the result even when no branch needed isolating (the track's other clips did). */
+  explicit?: boolean;
+}
+
+const SEND_CONTROLS = new Set(['delay', 'delaytime', 'delayfeedback', 'room', 'roomsize']);
 
 /**
  * Per-event superdough controls. Each one is applied once per event in a fixed signal-chain order,
@@ -20,7 +36,7 @@ export interface GraphCompileResult {
 const SUPERDOUGH_CONTROLS = new Set([
   'lpf', 'lpq', 'lpenv', 'hpf', 'hpq', 'hpenv', 'bpf', 'bpq', 'bpenv', 'cutoff', 'resonance',
   'hcutoff', 'hresonance', 'bandf', 'bandq', 'vowel', 'ftype',
-  'attack', 'decay', 'sustain', 'release',
+  'attack', 'decay', 'sustain', 'release', 'adsr',
   'delay', 'delaytime', 'delayfeedback', 'room', 'roomsize', 'size',
   'distort', 'dist', 'crush', 'coarse', 'shape', 'phaser', 'tremolo', 'compressor',
   'gain', 'velocity', 'postgain', 'pan',
@@ -31,9 +47,16 @@ const SUPERDOUGH_CONTROLS = new Set([
 export function controlsInCode(code: string): string[] {
   const found = new Set<string>();
   for (const match of code.matchAll(/\.([A-Za-z_$][\w$]*)\s*\(/g)) {
-    if (SUPERDOUGH_CONTROLS.has(match[1])) found.add(match[1]);
+    if (match[1] === 'adsr') for (const c of ['attack', 'decay', 'sustain', 'release']) found.add(c);
+    else if (SUPERDOUGH_CONTROLS.has(match[1])) found.add(match[1]);
   }
   return [...found];
+}
+
+/** Low-pass model to emit: an explicit `ftype`, else 'ladder' from the older boolean; the 12db default is left out. */
+function filterModel(p: PatchNode['params']): '24db' | 'ladder' | undefined {
+  const model = p.ftype ?? (p.ladder ? 'ladder' : '12db');
+  return model === '12db' ? undefined : model;
 }
 
 /** Controls a module sets itself, mirroring what `applyNodeTransform` emits. */
@@ -46,7 +69,7 @@ function nodeControls(node: PatchNode): string[] {
       const qFn = ft === 'hpf' ? 'hpq' : ft === 'bpf' ? 'bpq' : 'lpq';
       const out = [ft, qFn];
       if (Math.abs(p.envDepth ?? 0) > 0.05 && ft === 'lpf') out.push('lpenv');
-      if (p.ladder && ft === 'lpf') out.push('ftype');
+      if (filterModel(p) && ft === 'lpf') out.push('ftype');
       return out;
     }
     case 'envelope':
@@ -321,7 +344,8 @@ function applyNodeTransform(
       if ((Math.abs(envDepth) > 0.05 || node.params.mods?.envDepth) && ft === 'lpf') {
         out += `.lpenv(${paramExpr(node, 'envDepth', envDepth, mode)})`;
       }
-      if (p.ladder && ft === 'lpf') out += `.ftype('ladder')`;
+      const model = filterModel(p);
+      if (model && ft === 'lpf') out += `.ftype('${model}')`;
       return out;
     }
 
@@ -330,6 +354,11 @@ function applyNodeTransform(
       const decay = Math.max(0.01, p.decay ?? 0.2);
       const sustain = Math.max(0, Math.min(1, p.sustain ?? 0.5));
       const release = Math.max(0.01, p.release ?? 0.2);
+      const modulated = ['attack', 'decay', 'sustain', 'release'].some((k) => node.params.mods?.[k]);
+      // Plain values read best as one authentic .adsr("a:d:s:r"); live or modulated values need separate calls
+      if (mode === 'clean' && !modulated) {
+        return `${upstream}.adsr("${fmtNum(attack)}:${fmtNum(decay)}:${fmtNum(sustain)}:${fmtNum(release)}")`;
+      }
       return `${upstream}.attack(${paramExpr(node, 'attack', attack, mode)}).decay(${paramExpr(node, 'decay', decay, mode)}).sustain(${paramExpr(node, 'sustain', sustain, mode)}).release(${paramExpr(node, 'release', release, mode)})`;
     }
 
@@ -509,6 +538,7 @@ export function compileTrackGraph(
   mode: CompileMode,
   patternOverride?: string,
   sourceReplacement?: GraphSourceReplacement,
+  orbits?: OrbitPlan,
 ): GraphCompileResult {
   const warnings: string[] = [];
   const overwrites: Record<string, string[]> = {};
@@ -525,7 +555,7 @@ export function compileTrackGraph(
   const outNode = track.nodes.find((n) => n.type === 'trackOut');
   if (!outNode) {
     warnings.push(`Track "${track.name}" has no Track Out node.`);
-    return { expression: 'silence', warnings, hasCycle: false, controls: [], overwrites };
+    return { expression: 'silence', warnings, hasCycle: false, controls: [], overwrites, orbitsApplied: false, extraOrbits: [] };
   }
 
   // Inherit primary source voice/bank when a Grid Clip replaces the source layer
@@ -583,6 +613,11 @@ export function compileTrackGraph(
   const controlsMemo = new Map<string, Set<string>>();
   let hasCycle = false;
   let overrideApplied = false;
+  // Orbit isolation: nodes whose every path already carries an explicit `.orbit(n)`
+  const isolated = new Set<string>();
+  const sendOrbitsTaken = new Set<number>();
+  const extraOrbits = new Set<number>();
+  let claims = 0;
 
   const visit = (nodeId: string): string => {
     if (memo.has(nodeId)) return memo.get(nodeId)!;
@@ -613,6 +648,28 @@ export function compileTrackGraph(
 
     const upstreamExprs = sortedEdges.map((edge) => visit(edge.source));
 
+    // Parallel branches that each set delay or reverb would share one send per orbit, so the last
+    // setting wins for all of them. Give each such branch an orbit of its own.
+    if (orbits && sortedEdges.length >= 2 && (node.type === 'stack' || node.type === 'trackOut')) {
+      const hasSend = sortedEdges.map((e) => [...(controlsMemo.get(e.source) ?? [])].some((c) => SEND_CONTROLS.has(c)));
+      if (hasSend.filter(Boolean).length >= 2) {
+        sortedEdges.forEach((edge, i) => {
+          if (isolated.has(edge.source) || upstreamExprs[i] === 'silence') return;
+          let orbit = orbits.base;
+          if (hasSend[i]) {
+            orbit = sendOrbitsTaken.has(orbits.base) ? orbits.alloc(claims++) : orbits.base;
+            sendOrbitsTaken.add(orbit);
+            if (orbit !== orbits.base) extraOrbits.add(orbit);
+          }
+          upstreamExprs[i] = `${upstreamExprs[i]}.orbit(${orbit})`;
+        });
+        isolated.add(nodeId);
+      }
+    }
+    if (!isolated.has(nodeId) && sortedEdges.length > 0 && sortedEdges.every((e) => isolated.has(e.source))) {
+      isolated.add(nodeId);
+    }
+
     let overrideForNode: string | undefined;
     if (
       patternOverride !== undefined &&
@@ -623,7 +680,7 @@ export function compileTrackGraph(
       overrideApplied = true;
     }
 
-    const expr = applyNodeTransform(node, upstreamExprs, mode, overrideForNode);
+    const expr = orderDspChain(applyNodeTransform(node, upstreamExprs, mode, overrideForNode));
 
     const upstreamControls = new Set<string>();
     for (const edge of sortedEdges) {
@@ -646,15 +703,27 @@ export function compileTrackGraph(
     return expr;
   };
 
-  const expression = visit(outNode.id);
+  let expression = visit(outNode.id);
+  const orbitsApplied = Boolean(orbits) && (isolated.has(outNode.id) || Boolean(orbits?.explicit));
+  if (orbits && !isolated.has(outNode.id) && orbits.explicit && expression !== 'silence') {
+    expression = `${expression}.orbit(${orbits.base})`;
+  }
 
   if (hasCycle) {
-    return { expression: 'silence', warnings, hasCycle: true, controls: [], overwrites };
+    return { expression: 'silence', warnings, hasCycle: true, controls: [], overwrites, orbitsApplied: false, extraOrbits: [] };
   }
 
   if (expression === 'silence' && track.nodes.length > 1 && !sourceReplacement) {
     warnings.push(`Track "${track.name}" has nothing wired into Track Out.`);
   }
 
-  return { expression, warnings, hasCycle: false, controls: [...(controlsMemo.get(outNode.id) ?? [])], overwrites };
+  return {
+    expression,
+    warnings,
+    hasCycle: false,
+    controls: [...(controlsMemo.get(outNode.id) ?? [])],
+    overwrites,
+    orbitsApplied,
+    extraOrbits: [...extraOrbits],
+  };
 }

@@ -206,7 +206,7 @@ describe('sampler, color and ducking', () => {
       { id: 'd', type: 'duck', label: 'Duck', position: { x: 200, y: 0 }, params: { duckTarget: 3, duckDepth: 0.7, duckAttack: 0.2 } },
     );
     expect(compileTrackGraph(track, 'clean').expression).toBe(
-      `note("c3").s('sawtooth').vowel("a").shape(0.3).coarse(4).tremolo(4).tremolodepth(0.5).compressor("-20:20:10:.002:.02").duckorbit(3).duckdepth(0.7).duckattack(0.2)`,
+      `note("c3").s('sawtooth').vowel("a").coarse(4).shape(0.3).tremolo(4).tremolodepth(0.5).compressor("-20:20:10:.002:.02").duckorbit(3).duckdepth(0.7).duckattack(0.2)`,
     );
   });
 });
