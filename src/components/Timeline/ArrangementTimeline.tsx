@@ -142,6 +142,16 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
     }
   };
 
+  // Ruler position → beat-snapped bar, kept inside the window that is compiled for playback
+  const scrubTo = (e: React.PointerEvent<HTMLDivElement>) => {
+    const x = e.clientX - e.currentTarget.getBoundingClientRect().left;
+    const beats = Math.max(1, project.beatsPerCycle);
+    const bar = Math.floor((x / BAR_WIDTH) * beats) / beats;
+    const windowEnd = project.loopEnabled ? project.loopEnd : project.totalBars;
+    const clamped = Math.min(Math.max(bar, effectiveStart), windowEnd - 1 / beats);
+    strudelEngine.seek(clamped - effectiveStart);
+  };
+
   const endPointerDrag = () => {
     dragRef.current = null;
   };
@@ -415,8 +425,18 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
         {/* Right Scrollable Arrangement Grid */}
         <div className="flex-1 overflow-x-auto relative bg-[var(--surface-well)]">
           <div style={{ width: totalWidth }} className="relative">
-            {/* Bar Ruler + Draggable Loop Bracket */}
-            <div className="h-7 border-b border-transparent bg-[var(--surface-1)] relative flex select-none">
+            {/* Bar Ruler + Draggable Loop Bracket; click or drag on it to move the playhead */}
+            <div
+              className="h-7 border-b border-transparent bg-[var(--surface-1)] relative flex select-none cursor-pointer"
+              title="Click or drag to move the playhead"
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                scrubTo(e);
+              }}
+              onPointerMove={(e) => {
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) scrubTo(e);
+              }}
+            >
               {Array.from({ length: project.totalBars }, (_, barIdx) => (
                 <div
                   key={barIdx}

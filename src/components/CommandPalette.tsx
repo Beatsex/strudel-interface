@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { type Command, filterCommands, formatShortcut, isTypingTarget, matchesShortcut } from '../commands';
 import { PRESET_PROJECTS } from '../store/presets';
+import { strudelEngine } from '../engine/strudelEngine';
 import { THEMES, applyTheme } from '../theme';
 import { setTooltips, tooltipsEnabled } from '../tooltips';
 import { useProjectStore } from '../store/useProjectStore';
@@ -29,6 +30,9 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
 
   return [
     { id: 'transport.toggle', group: 'Transport', label: isPlaying ? 'Stop' : 'Play', shortcut: 'Space', run: () => (isPlaying ? onStop() : void onPlay()) },
+    { id: 'transport.start', group: 'Transport', label: 'Go to start', shortcut: 'Home', run: () => strudelEngine.seek(0) },
+    { id: 'transport.back', group: 'Transport', label: 'Back one bar', shortcut: 'ArrowLeft', run: () => strudelEngine.stepBar(-1) },
+    { id: 'transport.forward', group: 'Transport', label: 'Forward one bar', shortcut: 'ArrowRight', run: () => strudelEngine.stepBar(1) },
     { id: 'transport.loop', group: 'Transport', label: 'Toggle loop range', shortcut: 'L', run: () => s().toggleLoop() },
     { id: 'view.patch', group: 'View', label: 'Show patcher', shortcut: '1', run: () => s().setBottomTab('patch') },
     { id: 'view.clip', group: 'View', label: 'Show clip editor', shortcut: '2', run: () => s().setBottomTab('clip') },
@@ -89,7 +93,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isPlaying, onPla
         setOpen((o) => !o);
         return;
       }
-      if (open || e.repeat || isTypingTarget(e.target)) return;
+      // defaultPrevented: a focused control (splitter, canvas) already used the key
+      if (open || e.repeat || e.defaultPrevented || isTypingTarget(e.target)) return;
       const cmd = commands.find((c) => c.shortcut && matchesShortcut(e, c.shortcut));
       if (!cmd) return;
       e.preventDefault();

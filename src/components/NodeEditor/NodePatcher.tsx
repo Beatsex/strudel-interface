@@ -2,7 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Background,
   BackgroundVariant,
+  BaseEdge,
   Controls,
+  EdgeLabelRenderer,
+  getBezierPath,
+  type EdgeProps,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
@@ -14,7 +18,7 @@ import {
 } from '@xyflow/react';
 import { patchViewport } from './patchViewport';
 import { compileTrackGraph } from '../../compiler/compileGraph';
-import { AlertTriangle, ChevronDown, Plus } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Plus, X } from 'lucide-react';
 import { useProjectStore } from '../../store/useProjectStore';
 import { NODE_TEMPLATES, type PatchNodeType } from '../../types/project';
 import { AudioModuleNode, type AudioNodeData } from './AudioModuleNode';
@@ -33,6 +37,32 @@ const PALETTE_GROUPS: Array<{ title: string; dotColor: string; types: PatchNodeT
 ];
 
 const QUICK_ADD_TYPES: PatchNodeType[] = ['filter', 'delay', 'reverb'];
+
+/** A patch cable with a wide hit area; when selected it shows a delete button at its middle. */
+const PatchCable: React.FC<EdgeProps> = ({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, style, selected, data }) => {
+  const [path, labelX, labelY] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition });
+  return (
+    <>
+      <BaseEdge id={id} path={path} style={style} interactionWidth={22} />
+      {selected && (
+        <EdgeLabelRenderer>
+          <button
+            type="button"
+            aria-label="Delete connection"
+            title="Delete connection (Del)"
+            onClick={() => (data as { onDelete: () => void }).onDelete()}
+            style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
+            className="nodrag nopan absolute pointer-events-auto w-5 h-5 rounded-full flex items-center justify-center bg-[var(--surface-3)] text-zinc-100 hover:bg-rose-500 shadow cursor-pointer focus-visible:outline focus-visible:outline-amber-400"
+          >
+            <X className="w-3 h-3" />
+          </button>
+        </EdgeLabelRenderer>
+      )}
+    </>
+  );
+};
+
+const edgeTypes = { cable: PatchCable };
 
 const nodeTypes = {
   audioModule: AudioModuleNode,
@@ -53,6 +83,9 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
+  const reconnectedRef = useRef(true);
+  const reconnectEdge = useProjectStore((s) => s.reconnectEdge);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   const { getNodes, getNodesBounds, setViewport } = useReactFlow();
@@ -114,17 +147,23 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
 
   const rfEdges: Edge[] = useMemo(() => {
     if (!track) return [];
-    return track.edges.map((e) => ({
-      id: e.id,
-      source: e.source,
-      target: e.target,
-      animated: isPlaying,
-      style: {
-        stroke: isPlaying ? track.color : '#525b6b',
-        strokeWidth: 2,
-      },
-    }));
-  }, [track, isPlaying]);
+    return track.edges.map((e) => {
+      const selected = e.id === selectedEdgeId;
+      return {
+        id: e.id,
+        type: 'cable',
+        source: e.source,
+        target: e.target,
+        selected,
+        animated: isPlaying && !selected,
+        data: { onDelete: () => deleteEdge(track.id, e.id) },
+        style: {
+          stroke: selected ? 'var(--color-amber-400)' : isPlaying ? track.color : '#525b6b',
+          strokeWidth: selected ? 3 : 2,
+        },
+      };
+    });
+  }, [track, isPlaying, selectedEdgeId, deleteEdge]);
 
   const handleNodesChange = useCallback(
     (changes: NodeChange[]) => {
@@ -149,6 +188,8 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
       for (const ch of changes) {
         if (ch.type === 'remove') {
           deleteEdge(track.id, ch.id);
+        } else if (ch.type === 'select') {
+          setSelectedEdgeId((cur) => (ch.selected ? ch.id : cur === ch.id ? null : cur));
         }
       }
     },
@@ -161,6 +202,25 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
       connectNodes(track.id, conn.source, conn.target);
     },
     [track, connectNodes],
+  );
+
+  // Drag a cable end onto another port to rewire it; drop it on empty canvas to unplug it
+  const handleReconnectStart = useCallback(() => {
+    reconnectedRef.current = false;
+  }, []);
+  const handleReconnect = useCallback(
+    (old: Edge, conn: Connection) => {
+      reconnectedRef.current = true;
+      if (track && conn.source && conn.target) reconnectEdge(track.id, old.id, conn.source, conn.target);
+    },
+    [track, reconnectEdge],
+  );
+  const handleReconnectEnd = useCallback(
+    (_e: MouseEvent | TouchEvent, edge: Edge) => {
+      if (!reconnectedRef.current && track) deleteEdge(track.id, edge.id);
+      reconnectedRef.current = true;
+    },
+    [track, deleteEdge],
   );
 
   if (!track) return null;
@@ -292,6 +352,10 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
           onNodesChange={handleNodesChange}
           onEdgesChange={handleEdgesChange}
           onConnect={handleConnect}
+          edgeTypes={edgeTypes}
+          onReconnectStart={handleReconnectStart}
+          onReconnect={handleReconnect}
+          onReconnectEnd={handleReconnectEnd}
           minZoom={0.35}
           maxZoom={1.6}
           deleteKeyCode={['Backspace', 'Delete']}
