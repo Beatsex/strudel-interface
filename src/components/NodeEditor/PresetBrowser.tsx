@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useMenu } from '../useMenu';
 import { Boxes, ChevronDown, Library, Plus, Save, Trash2 } from 'lucide-react';
 import { useProjectStore } from '../../store/useProjectStore';
 import {
@@ -25,7 +26,7 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({ track, selectedNod
   const addNode = useProjectStore((s) => s.addNode);
   const addTrackFromChain = useProjectStore((s) => s.addTrackFromChain);
 
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useMenu();
   const [presets, setPresets] = useState<UserPreset[]>(loadUserPresets);
   const [name, setName] = useState('');
   const [filter, setFilter] = useState('');

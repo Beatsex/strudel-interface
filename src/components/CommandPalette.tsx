@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useMenu } from './useMenu';
 import { Search } from 'lucide-react';
 import { type Command, filterCommands, formatShortcut, isTypingTarget, matchesShortcut } from '../commands';
 import { PRESET_PROJECTS } from '../store/presets';
@@ -78,7 +79,7 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
 
 /** Global keyboard shortcuts plus a searchable command list (Ctrl/Cmd+K). */
 export const CommandPalette: React.FC<CommandPaletteProps> = ({ isPlaying, onPlay, onStop }) => {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useMenu();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const listRef = useRef<HTMLUListElement | null>(null);

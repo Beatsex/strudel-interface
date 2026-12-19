@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useMenu } from './useMenu';
 import { FolderOpen, Link2, Save, Trash2, X } from 'lucide-react';
 import { PRESET_PROJECTS } from '../store/presets';
 import { useProjectStore } from '../store/useProjectStore';
@@ -14,7 +15,7 @@ export const ProjectsPopover: React.FC = () => {
   const project = useProjectStore((s) => s.project);
   const importProject = useProjectStore((s) => s.importProject);
 
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useMenu();
   const [saved, setSaved] = useState<SavedProject[]>(() => listSavedProjects());
   const [nameInput, setNameInput] = useState(project.name);
   const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null);

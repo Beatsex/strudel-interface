@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMenu } from '../useMenu';
 import {
   Background,
   BackgroundVariant,
@@ -23,6 +24,7 @@ import { useProjectStore } from '../../store/useProjectStore';
 import { NODE_TEMPLATES, type PatchNodeType } from '../../types/project';
 import { AudioModuleNode, type AudioNodeData } from './AudioModuleNode';
 import { PresetBrowser } from './PresetBrowser';
+import { useContextMenu } from '../ContextMenu';
 
 interface NodePatcherProps {
   isPlaying: boolean;
@@ -81,14 +83,16 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
   const deleteEdge = useProjectStore((s) => s.deleteEdge);
   const addClip = useProjectStore((s) => s.addClip);
 
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useMenu();
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const reconnectedRef = useRef(true);
   const reconnectEdge = useProjectStore((s) => s.reconnectEdge);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
-  const { getNodes, getNodesBounds, setViewport } = useReactFlow();
+  const { getNodes, getNodesBounds, setViewport, screenToFlowPosition } = useReactFlow();
+  const toggleNodeBypass = useProjectStore((s) => s.toggleNodeBypass);
+  const contextMenu = useContextMenu();
   const paneRef = useRef<HTMLDivElement | null>(null);
 
   const track = project.tracks.find((t) => t.id === selectedTrackId) ?? project.tracks[0];
@@ -233,6 +237,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
 
   return (
     <div className="flex-1 flex flex-col min-w-0 min-h-0 bg-[var(--surface-well)]">
+      {contextMenu.menu}
       {/* Compact Single-Row Patch Header */}
       <div className="h-9 shrink-0 studio-chassis border-b border-transparent px-3 flex items-center justify-between gap-2 select-none">
         <div className="flex items-center gap-2 min-w-0">
@@ -346,6 +351,38 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
       {/* React Flow Interactive Patch Canvas */}
       <div ref={paneRef} className="flex-1 min-h-0 relative">
         <ReactFlow
+          onNodeContextMenu={(e, n) => {
+            const node = track.nodes.find((x) => x.id === n.id);
+            if (!node) return;
+            const isOut = node.type === 'trackOut';
+            contextMenu.open(e, [
+              { label: node.bypassed ? 'Enable' : 'Bypass', disabled: isOut, run: () => toggleNodeBypass(track.id, node.id) },
+              {
+                label: 'Duplicate',
+                disabled: isOut,
+                run: () =>
+                  addNode(track.id, node.type, { x: node.position.x + 40, y: node.position.y + 60 }, {
+                    label: node.label,
+                    params: structuredClone(node.params),
+                    bypassed: node.bypassed,
+                  }),
+              },
+              { label: 'Delete', shortcut: 'Del', danger: true, disabled: isOut, run: () => deleteNode(track.id, node.id) },
+            ]);
+          }}
+          onEdgeContextMenu={(e, edge) =>
+            contextMenu.open(e, [{ label: 'Delete connection', shortcut: 'Del', danger: true, run: () => deleteEdge(track.id, edge.id) }])
+          }
+          onPaneContextMenu={(e) => {
+            const at = screenToFlowPosition({ x: e.clientX, y: e.clientY });
+            contextMenu.open(
+              e as React.MouseEvent,
+              (['filter', 'envelope', 'delay', 'reverb', 'drive', 'synthVoice', 'notePattern', 'drumPattern'] as PatchNodeType[]).map((type) => ({
+                label: `Add ${NODE_TEMPLATES[type].label}`,
+                run: () => addNode(track.id, type, at),
+              })),
+            );
+          }}
           nodes={rfNodes}
           edges={rfEdges}
           nodeTypes={nodeTypes}
