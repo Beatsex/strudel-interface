@@ -14,11 +14,13 @@ import {
   registerZZFXSounds,
   samples,
   setMultiChannelOrbits,
+  soundMap,
   superdough,
   webaudioOutput,
 } from '@strudel/webaudio';
 import { liveParams, mixerKey } from './liveParams';
 import { renderWav } from './renderWav';
+import { catalogFromSoundMap, type SampleSound } from './sampleCatalog';
 
 export interface EngineTelemetry {
   cycle: number;
@@ -338,6 +340,16 @@ class StrudelEngine {
       now,
       0.28,
     );
+  }
+
+  /** Every loaded sample sound (GitHub packs, added packs, uploads), sorted by name. */
+  listSampleSounds(): SampleSound[] {
+    return catalogFromSoundMap(soundMap.get());
+  }
+
+  /** Called whenever sounds are added or removed; returns an unsubscribe function. */
+  onSoundsChange(listener: () => void): () => void {
+    return soundMap.listen(listener);
   }
 
   /**

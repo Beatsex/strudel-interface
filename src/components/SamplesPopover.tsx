@@ -1,10 +1,120 @@
-import React, { useRef, useState } from 'react';
-import { FileAudio, Link2, Plus, Trash2, Upload, Volume2, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Copy, FileAudio, Link2, Plus, Search, Trash2, Upload, Volume2, X } from 'lucide-react';
+import { filterSounds, type SampleSound } from '../engine/sampleCatalog';
 import { strudelEngine } from '../engine/strudelEngine';
 import { useProjectStore } from '../store/useProjectStore';
 import { sanitizeSampleName, type CustomSampleSource } from '../types/project';
 
 const EMPTY_SAMPLES: CustomSampleSource[] = [];
+// shortcut: renders the first matches only, add list virtualization if people need to scroll thousands
+const MAX_RESULTS = 120;
+
+/** Searchable list of every loaded sound, with preview and copy-name. */
+const SampleBrowser: React.FC = () => {
+  const [sounds, setSounds] = useState<SampleSound[]>(() => strudelEngine.listSampleSounds());
+  const [query, setQuery] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [copied, setCopied] = useState('');
+
+  useEffect(() => {
+    // A pack registers each sound separately; coalesce the burst into one update per frame.
+    let frame = 0;
+    const off = strudelEngine.onSoundsChange(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => setSounds(strudelEngine.listSampleSounds()));
+    });
+    return () => {
+      off();
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  const matches = useMemo(() => filterSounds(sounds, query), [sounds, query]);
+
+  const copyName = async (name: string) => {
+    try {
+      await navigator.clipboard.writeText(name);
+      setCopied(`Copied “${name}”`);
+    } catch {
+      setCopied('Could not copy, select the name instead');
+    }
+  };
+
+  if (sounds.length === 0) {
+    return (
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] text-zinc-400">
+          {loading ? 'Loading the GitHub sample packs…' : 'The GitHub sample packs load when audio starts.'}
+        </span>
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => {
+            setLoading(true);
+            void strudelEngine.unlockAudio();
+          }}
+          className="studio-btn px-2.5 py-1.5 rounded text-[11px] font-medium text-zinc-100 disabled:opacity-45 cursor-pointer shrink-0"
+        >
+          Load packs
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor="sample-search-input" className="text-[10px] font-semibold text-zinc-400">
+        Browse {sounds.length.toLocaleString()} sounds
+      </label>
+      <div className="relative">
+        <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-zinc-500" aria-hidden="true" />
+        <input
+          id="sample-search-input"
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search: kick, 909 hh, uzu…"
+          className="w-full studio-well border border-white/12 rounded pl-7 pr-2 py-1.5 text-[11px] text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-amber-400/70"
+        />
+      </div>
+      <ul className="max-h-64 overflow-y-auto flex flex-col" aria-label="Sounds">
+        {matches.slice(0, MAX_RESULTS).map((snd) => (
+          <li key={snd.name} className="group flex items-center gap-1.5 px-1 py-0.5 rounded hover:bg-white/[0.04]">
+            <button
+              type="button"
+              aria-label={`Preview ${snd.name}`}
+              title="Preview"
+              onClick={() => void strudelEngine.audition({ kind: 'drums', token: snd.name })}
+              className="p-1.5 rounded text-zinc-400 hover:text-amber-300 hover:bg-white/[0.06] cursor-pointer shrink-0"
+            >
+              <Volume2 className="w-3.5 h-3.5" />
+            </button>
+            <div className="min-w-0 flex-1">
+              <div className="font-mono text-[11px] text-zinc-100 truncate">{snd.name}</div>
+              <div className="text-[10px] text-zinc-400 truncate">
+                {snd.count} {snd.count === 1 ? 'sample' : 'samples'} · {snd.pack}
+              </div>
+            </div>
+            <button
+              type="button"
+              aria-label={`Copy name ${snd.name}`}
+              title="Copy name"
+              onClick={() => void copyName(snd.name)}
+              className="p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] cursor-pointer shrink-0"
+            >
+              <Copy className="w-3.5 h-3.5" />
+            </button>
+          </li>
+        ))}
+        {matches.length === 0 && <li className="px-1 py-2 text-[11px] text-zinc-400">No sound matches “{query}”.</li>}
+      </ul>
+      <div className="flex justify-between text-[10px] text-zinc-400">
+        <span>{matches.length > MAX_RESULTS ? `Showing ${MAX_RESULTS} of ${matches.length.toLocaleString()}, refine the search` : `${matches.length.toLocaleString()} shown`}</span>
+        <span role="status" aria-live="polite">{copied}</span>
+      </div>
+    </div>
+  );
+};
 
 export const SamplesPopover: React.FC = () => {
   const customSamples = useProjectStore((s) => s.project.customSamples ?? EMPTY_SAMPLES);
@@ -86,11 +196,12 @@ export const SamplesPopover: React.FC = () => {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-10 z-50 w-[364px] rounded-lg studio-module border border-transparent p-3.5 flex flex-col gap-3 text-xs">
+        <div className="absolute right-0 top-10 z-50 w-[400px] rounded-lg studio-module border border-transparent p-3.5 flex flex-col gap-3 text-xs">
           <div className="flex items-center justify-between">
-            <span className="font-semibold text-zinc-100">Custom Samples</span>
+            <span className="font-semibold text-zinc-100">Samples</span>
             <button
               type="button"
+              aria-label="Close samples"
               onClick={() => setOpen(false)}
               className="p-0.5 rounded text-zinc-400 hover:text-white cursor-pointer"
             >
@@ -98,13 +209,15 @@ export const SamplesPopover: React.FC = () => {
             </button>
           </div>
 
+          <SampleBrowser />
+
           {/* Sample Pack URL form (exported directly to strudel.cc!) */}
-          <form onSubmit={(e) => void handleAddUrl(e)} className="flex flex-col gap-1.5">
+          <form onSubmit={(e) => void handleAddUrl(e)} className="flex flex-col gap-1.5 pt-2.5">
             <label
               htmlFor="sample-pack-url-input"
               className="text-[10px] font-semibold text-zinc-400"
             >
-              Sample Pack URL (exports to strudel.cc)
+              Add a sample pack (GitHub repo or strudel.json URL)
             </label>
             <div className="flex items-center gap-1.5">
               <input
@@ -129,7 +242,7 @@ export const SamplesPopover: React.FC = () => {
           {/* Local audio files upload */}
           <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-transparent">
             <div>
-              <div className="text-[11px] font-medium text-zinc-200">Local Audio Files</div>
+              <div className="text-[11px] font-medium text-zinc-200">Your audio files</div>
               <div className="text-[10px] text-zinc-400">
                 Plays immediately here as a Strudel sound name
               </div>
