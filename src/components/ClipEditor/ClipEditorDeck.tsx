@@ -211,7 +211,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
             className="studio-well border border-white/12 rounded px-2 py-0.5 text-xs text-zinc-100 focus:outline-none focus:border-amber-400/70 cursor-pointer"
           >
             {track.clips.map((c) => (
-              <option key={c.id} value={c.id} className="bg-[#161920]">
+              <option key={c.id} value={c.id} className="bg-[var(--surface-2)]">
                 {c.name} (Bars {c.startBar + 1}–{c.startBar + c.lengthBars})
               </option>
             ))}

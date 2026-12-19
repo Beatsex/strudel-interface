@@ -3,6 +3,7 @@ import { Command, Grid3X3, Radio, Workflow } from 'lucide-react';
 import { compileLiveRuntime, compileProject } from './compiler/compileProject';
 import { ClipEditorDeck } from './components/ClipEditor/ClipEditorDeck';
 import { CommandPalette, OPEN_PALETTE_EVENT } from './components/CommandPalette';
+import { THEMES, applyTheme, parseTheme, useTheme } from './theme';
 import { PANEL_DEFAULTS, Splitter, clamp, usePanelSizes, useViewport } from './components/Splitter';
 import { SceneLaunchGrid } from './components/Live/SceneLaunchGrid';
 import { CodeInspectorDrawer } from './components/CodeInspector/CodeInspectorDrawer';
@@ -101,6 +102,7 @@ export const App: React.FC = () => {
   const selectedTrackCompiled = compiled.tracks.find((t) => t.trackId === selectedTrackId);
 
   const [sizes, setSize] = usePanelSizes();
+  const theme = useTheme();
   const viewport = useViewport();
   // Limits keep every panel usable: the deck below the arrangement and the editing area left of the docks never collapse.
   const arrangementLimits = { min: 140, max: viewport.h - 48 - 260 };
@@ -198,12 +200,23 @@ export const App: React.FC = () => {
                     <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-amber-400" />
                   )}
                 </button>
+                <select
+                  aria-label="Theme"
+                  title="Theme"
+                  value={theme}
+                  onChange={(e) => applyTheme(parseTheme(e.target.value))}
+                  className="ml-auto self-center bg-transparent text-[11px] text-zinc-500 hover:text-zinc-200 rounded px-1 py-0.5 cursor-pointer focus-visible:outline focus-visible:outline-amber-400"
+                >
+                  {THEMES.map((t) => (
+                    <option key={t.id} value={t.id} className="bg-[var(--surface-2)] text-zinc-200">{t.label}</option>
+                  ))}
+                </select>
                 <button
                   id="command-palette-btn"
                   type="button"
                   onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
                   title="Commands and shortcuts (Ctrl/Cmd+K)"
-                  className="ml-auto flex items-center gap-1.5 px-2 text-[11px] text-zinc-500 hover:text-zinc-200 cursor-pointer"
+                  className="flex items-center gap-1.5 px-2 text-[11px] text-zinc-500 hover:text-zinc-200 cursor-pointer"
                 >
                   <Command className="w-3.5 h-3.5" />
                   <span>Commands</span>

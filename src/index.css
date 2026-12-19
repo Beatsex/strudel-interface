@@ -6,6 +6,57 @@
   --color-zinc-500: oklch(0.67 0.016 285.938);
 }
 
+/*
+ * Themes override the app surfaces plus Tailwind's zinc (text/neutral) and amber (accent) variables,
+ * so every utility class follows without touching components. Each was checked for WCAG AA text
+ * contrast up to surface-3. Graphite is the default (:root).
+ */
+html[data-theme='studio'] {
+  --surface-0: hsl(0, 0%, 19%);
+  --surface-1: hsl(0, 0%, 22%);
+  --surface-2: hsl(0, 0%, 25%);
+  --surface-3: hsl(0, 0%, 28%);
+  --surface-well: hsl(0, 0%, 14%);
+  --canvas: hsl(0, 0%, 16%);
+  --canvas-dots: hsl(0, 0%, 26%);
+  --text-primary: hsl(0, 0%, 95%);
+  --color-zinc-100: hsl(0, 0%, 96%);
+  --color-zinc-200: hsl(0, 0%, 91%);
+  --color-zinc-300: hsl(0, 0%, 85%);
+  --color-zinc-400: hsl(0, 0%, 79%);
+  --color-zinc-500: hsl(0, 0%, 73%);
+  --color-zinc-600: hsl(0, 0%, 56%);
+  --color-amber-100: hsl(44, 100%, 90%);
+  --color-amber-200: hsl(42, 100%, 80%);
+  --color-amber-300: hsl(40, 100%, 70%);
+  --color-amber-400: hsl(37, 100%, 60%);
+  --color-amber-500: hsl(34, 100%, 54%);
+  --color-amber-600: hsl(31, 95%, 46%);
+}
+
+html[data-theme='steel'] {
+  --surface-0: hsl(212, 20%, 10%);
+  --surface-1: hsl(212, 18%, 13%);
+  --surface-2: hsl(212, 16%, 16.5%);
+  --surface-3: hsl(212, 15%, 20.5%);
+  --surface-well: hsl(212, 22%, 7.5%);
+  --canvas: hsl(212, 22%, 8.5%);
+  --canvas-dots: hsl(212, 15%, 20%);
+  --text-primary: hsl(212, 20%, 93%);
+  --color-zinc-100: hsl(212, 20%, 94%);
+  --color-zinc-200: hsl(212, 16%, 87%);
+  --color-zinc-300: hsl(212, 13%, 79%);
+  --color-zinc-400: hsl(212, 11%, 70%);
+  --color-zinc-500: hsl(212, 10%, 63%);
+  --color-zinc-600: hsl(212, 9%, 46%);
+  --color-amber-100: hsl(32, 100%, 90%);
+  --color-amber-200: hsl(30, 100%, 80%);
+  --color-amber-300: hsl(29, 100%, 69%);
+  --color-amber-400: hsl(27, 98%, 60%);
+  --color-amber-500: hsl(25, 95%, 54%);
+  --color-amber-600: hsl(22, 90%, 46%);
+}
+
 @layer base {
   :root {
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -17,6 +68,8 @@
     --surface-2: hsl(220, 8%, 13.5%);
     --surface-3: hsl(220, 7%, 17.5%);
     --surface-well: hsl(220, 11%, 5.8%);
+    --canvas: hsl(220, 11%, 6.5%);
+    --canvas-dots: #262b35;
 
     --border-subtle: hsla(220, 14%, 100%, 0.06);
     --border-default: hsla(220, 14%, 100%, 0.11);
@@ -115,7 +168,8 @@
 
 /* React Flow hardware patch bay styling */
 .react-flow {
-  --xy-background-color: hsl(220, 11%, 6.5%);
+  --xy-background-color: var(--canvas);
+  --xy-background-pattern-dots-color-default: var(--canvas-dots);
   --xy-edge-stroke-default: hsl(220, 10%, 38%);
   --xy-edge-stroke-selected-default: hsl(34, 92%, 56%);
   --xy-connectionline-stroke-default: hsl(34, 92%, 56%);

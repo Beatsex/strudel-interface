@@ -291,7 +291,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
           deleteKeyCode={['Backspace', 'Delete']}
           proOptions={{ hideAttribution: true }}
         >
-          <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="#262b35" />
+          <Background variant={BackgroundVariant.Dots} gap={22} size={1} />
           <Controls showInteractive={false} />
         </ReactFlow>
       </div>

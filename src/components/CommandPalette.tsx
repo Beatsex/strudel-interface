@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { type Command, filterCommands, formatShortcut, isTypingTarget, matchesShortcut } from '../commands';
 import { PRESET_PROJECTS } from '../store/presets';
+import { THEMES, applyTheme } from '../theme';
 import { useProjectStore } from '../store/useProjectStore';
 import { NODE_TEMPLATES, type PatchNodeType } from '../types/project';
 
@@ -58,6 +59,7 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
         setBottomTab('patch');
       },
     })),
+    ...THEMES.map((t) => ({ id: `theme.${t.id}`, group: 'View', label: `Theme: ${t.label}`, run: () => applyTheme(t.id) })),
     ...PRESET_PROJECTS.map((p) => ({
       id: `preset.${p.id}`,
       group: 'Preset',

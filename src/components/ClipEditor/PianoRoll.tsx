@@ -287,9 +287,9 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
               onChange={(e) => setScaleRoot(e.target.value)}
               className="studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70 cursor-pointer"
             >
-              <option value="off" className="bg-[#161920]">Off</option>
+              <option value="off" className="bg-[var(--surface-2)]">Off</option>
               {ROOT_LABELS.map((r) => (
-                <option key={r.label} value={r.label} className="bg-[#161920]">
+                <option key={r.label} value={r.label} className="bg-[var(--surface-2)]">
                   {r.label}
                 </option>
               ))}
@@ -302,7 +302,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                 className="studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-emerald-300 focus:outline-none focus:border-amber-400/70 cursor-pointer"
               >
                 {Object.keys(SCALE_INTERVALS).map((m) => (
-                  <option key={m} value={m} className="bg-[#161920]">
+                  <option key={m} value={m} className="bg-[var(--surface-2)]">
                     {m}
                   </option>
                 ))}

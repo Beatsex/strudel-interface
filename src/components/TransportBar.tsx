@@ -175,12 +175,12 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           className="studio-well border border-white/12 text-xs text-zinc-200 rounded px-2 py-1 focus:outline-none focus:border-amber-400/70 cursor-pointer min-w-[120px] max-w-[190px] truncate"
         >
           {PRESET_PROJECTS.map((p) => (
-            <option key={p.id} value={p.id} className="bg-[#161920] text-zinc-100">
+            <option key={p.id} value={p.id} className="bg-[var(--surface-2)] text-zinc-100">
               Preset: {p.name}
             </option>
           ))}
           {!PRESET_PROJECTS.some((p) => p.id === project.id) && (
-            <option value="custom" className="bg-[#161920] text-zinc-100">
+            <option value="custom" className="bg-[var(--surface-2)] text-zinc-100">
               {project.name}
             </option>
           )}

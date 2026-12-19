@@ -73,23 +73,23 @@ const WAVETABLE_OPTIONS = ['wt_digital', 'wt_vgame'];
 
 const VoiceOptions: React.FC<{ withNone?: boolean }> = ({ withNone = true }) => (
   <>
-    <optgroup label="Synths" className="bg-[#161920]">
+    <optgroup label="Synths" className="bg-[var(--surface-2)]">
       {SYNTH_OPTIONS.filter((w) => withNone || w !== 'none').map((w) => (
-        <option key={w} value={w} className="bg-[#161920]">
+        <option key={w} value={w} className="bg-[var(--surface-2)]">
           {w}
         </option>
       ))}
     </optgroup>
-    <optgroup label="Soundfonts (GM)" className="bg-[#161920]">
+    <optgroup label="Soundfonts (GM)" className="bg-[var(--surface-2)]">
       {SOUNDFONT_OPTIONS.map((w) => (
-        <option key={w} value={w} className="bg-[#161920]">
+        <option key={w} value={w} className="bg-[var(--surface-2)]">
           {w}
         </option>
       ))}
     </optgroup>
-    <optgroup label="Wavetables" className="bg-[#161920]">
+    <optgroup label="Wavetables" className="bg-[var(--surface-2)]">
       {WAVETABLE_OPTIONS.map((w) => (
-        <option key={w} value={w} className="bg-[#161920]">
+        <option key={w} value={w} className="bg-[var(--surface-2)]">
           {w}
         </option>
       ))}
@@ -121,7 +121,7 @@ const LfoEditor: React.FC<{ mod: ParamMod; onChange: (mod: ParamMod) => void }> 
       className={numInputClass}
     >
       {LFO_SHAPES.map((sh) => (
-        <option key={sh} value={sh} className="bg-[#161920]">
+        <option key={sh} value={sh} className="bg-[var(--surface-2)]">
           {sh}
         </option>
       ))}
@@ -423,7 +423,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                   className="nodrag nowheel studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] text-zinc-200 focus:outline-none focus:border-amber-400/70"
                 >
                   {BANK_OPTIONS.map((b) => (
-                    <option key={b.value} value={b.value} className="bg-[#161920]">
+                    <option key={b.value} value={b.value} className="bg-[var(--surface-2)]">
                       {b.label}
                     </option>
                   ))}
@@ -597,7 +597,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                   className="nodrag nowheel w-16 studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200"
                 >
                   {SCALE_ROOTS.map((r) => (
-                    <option key={r} value={r} className="bg-[#161920]">
+                    <option key={r} value={r} className="bg-[var(--surface-2)]">
                       {r}
                     </option>
                   ))}
@@ -608,7 +608,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                   className="nodrag nowheel flex-1 studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200"
                 >
                   {SCALE_MODES.map((m) => (
-                    <option key={m} value={m} className="bg-[#161920]">
+                    <option key={m} value={m} className="bg-[var(--surface-2)]">
                       {m}
                     </option>
                   ))}
@@ -919,10 +919,10 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                     onChange={(e) => setParam({ voicingMode: e.target.value as NodeParamValues['voicingMode'] }, true)}
                     className="nodrag nowheel studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70"
                   >
-                    <option value="above" className="bg-[#161920]">above</option>
-                    <option value="below" className="bg-[#161920]">below</option>
-                    <option value="duck" className="bg-[#161920]">duck</option>
-                    <option value="root" className="bg-[#161920]">root</option>
+                    <option value="above" className="bg-[var(--surface-2)]">above</option>
+                    <option value="below" className="bg-[var(--surface-2)]">below</option>
+                    <option value="duck" className="bg-[var(--surface-2)]">duck</option>
+                    <option value="root" className="bg-[var(--surface-2)]">root</option>
                   </select>
                 </div>
               ) : (
@@ -1002,11 +1002,11 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                   onChange={(e) => setParam({ condition: e.target.value as NodeParamValues['condition'] }, true)}
                   className="nodrag nowheel studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70"
                 >
-                  <option value="none" className="bg-[#161920]">no condition</option>
-                  <option value="every" className="bg-[#161920]">every N</option>
-                  <option value="sometimes" className="bg-[#161920]">sometimes</option>
-                  <option value="often" className="bg-[#161920]">often</option>
-                  <option value="rarely" className="bg-[#161920]">rarely</option>
+                  <option value="none" className="bg-[var(--surface-2)]">no condition</option>
+                  <option value="every" className="bg-[var(--surface-2)]">every N</option>
+                  <option value="sometimes" className="bg-[var(--surface-2)]">sometimes</option>
+                  <option value="often" className="bg-[var(--surface-2)]">often</option>
+                  <option value="rarely" className="bg-[var(--surface-2)]">rarely</option>
                 </select>
                 <select
                   aria-label="Action"
@@ -1014,11 +1014,11 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                   onChange={(e) => setParam({ action: e.target.value as NodeParamValues['action'] }, true)}
                   className="nodrag nowheel studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70"
                 >
-                  <option value="rev" className="bg-[#161920]">rev</option>
-                  <option value="fast2" className="bg-[#161920]">fast(2)</option>
-                  <option value="octave" className="bg-[#161920]">+octave</option>
-                  <option value="ply2" className="bg-[#161920]">ply(2)</option>
-                  <option value="jux" className="bg-[#161920]">jux(rev)</option>
+                  <option value="rev" className="bg-[var(--surface-2)]">rev</option>
+                  <option value="fast2" className="bg-[var(--surface-2)]">fast(2)</option>
+                  <option value="octave" className="bg-[var(--surface-2)]">+octave</option>
+                  <option value="ply2" className="bg-[var(--surface-2)]">ply(2)</option>
+                  <option value="jux" className="bg-[var(--surface-2)]">jux(rev)</option>
                 </select>
               </div>
               {p.condition === 'every' && (
@@ -1150,7 +1150,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                   className="nodrag nowheel studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70"
                 >
                   {VOWELS.map((v) => (
-                    <option key={v} value={v} className="bg-[#161920]">
+                    <option key={v} value={v} className="bg-[var(--surface-2)]">
                       {v || 'off'}
                     </option>
                   ))}
