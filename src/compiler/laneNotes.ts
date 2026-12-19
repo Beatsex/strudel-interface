@@ -1,0 +1,48 @@
+import type { DrumLane } from '../types/project';
+
+type StepMap<T> = Record<number, T> | undefined;
+
+const without = <T>(m: StepMap<T>, step: number): Record<number, T> => {
+  const { [step]: _drop, ...rest } = m ?? {};
+  return rest;
+};
+
+/** True when the lane carries any per-step pitch or length. */
+export function isTunedLane(lane: DrumLane): boolean {
+  return Object.keys(lane.pitch ?? {}).length > 0 || Object.keys(lane.length ?? {}).length > 0;
+}
+
+/** Remove a step together with its chance, pitch and length so a re-set step starts fresh. */
+export function withoutStep(lane: DrumLane, step: number): DrumLane {
+  return {
+    ...lane,
+    steps: lane.steps.filter((s) => s !== step),
+    chance: without(lane.chance, step),
+    pitch: without(lane.pitch, step),
+    length: without(lane.length, step),
+  };
+}
+
+/** Switch grid resolution: hits keep their pitch, lengths scale; chance is dropped as before. */
+export function remapLaneSteps(lane: DrumLane, from: 8 | 16, to: 8 | 16): DrumLane {
+  if (from === to) return lane;
+  const perBar = (s: number) => Math.floor(s / from) * to + Math.floor(((s % from) * to) / from);
+  const out: DrumLane = { ...lane, steps: [], chance: undefined, pitch: undefined, length: undefined };
+  const pitch: Record<number, string> = {};
+  const length: Record<number, number> = {};
+  const seen = new Set<number>();
+  // Iterating in order makes the later step win on a collision
+  for (const s of [...lane.steps].sort((a, b) => a - b)) {
+    const t = perBar(s);
+    seen.add(t);
+    delete pitch[t];
+    delete length[t];
+    if (lane.pitch?.[s] !== undefined) pitch[t] = lane.pitch[s];
+    const len = Math.max(1, Math.round(((lane.length?.[s] ?? 1) * to) / from));
+    if (len !== 1) length[t] = len;
+  }
+  out.steps = [...seen].sort((a, b) => a - b);
+  if (lane.pitch) out.pitch = pitch;
+  if (lane.length) out.length = length;
+  return out;
+}
