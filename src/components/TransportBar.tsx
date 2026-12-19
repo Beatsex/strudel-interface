@@ -15,6 +15,7 @@ import { PRESET_PROJECTS } from '../store/presets';
 import { useProjectStore } from '../store/useProjectStore';
 import { isValidProjectDocument } from '../types/project';
 import { ProjectsPopover } from './ProjectsPopover';
+import { MidiLearnButton } from './MidiLearnButton';
 import { SamplesPopover } from './SamplesPopover';
 
 interface TransportBarProps {
@@ -333,6 +334,8 @@ export const TransportBar: React.FC<TransportBarProps> = ({
 
         <ProjectsPopover />
         <SamplesPopover />
+
+        <MidiLearnButton />
 
         <button
           id="mixer-toggle-btn"

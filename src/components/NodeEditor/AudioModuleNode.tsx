@@ -99,6 +99,8 @@ const VoiceOptions: React.FC<{ withNone?: boolean }> = ({ withNone = true }) => 
 const VOWELS = ['', 'a', 'e', 'i', 'o', 'u', '<a e i o>'];
 
 interface ModContextValue {
+  /** Owning module, so its sliders get a stable MIDI learn id. */
+  nodeId: string;
   mods: Record<string, ParamMod>;
   setMod: (key: string, mod: ParamMod | undefined) => void;
 }
@@ -223,6 +225,7 @@ const SliderRow: React.FC<SliderRowProps> = ({
       </div>
       <input
         type="range"
+        data-midi-id={modCtx ? `node:${modCtx.nodeId}:${modKey ?? label}` : undefined}
         min={min}
         max={max}
         step={step}
@@ -277,6 +280,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
   };
 
   const modContext: ModContextValue = {
+    nodeId: patchNode.id,
     mods: p.mods ?? {},
     setMod: (key, mod) => {
       const next = { ...(p.mods ?? {}) };

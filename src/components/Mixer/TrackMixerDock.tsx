@@ -82,6 +82,7 @@ export const TrackMixerDock: React.FC = () => {
                 <span className="text-[9px] font-mono text-zinc-400 tabular-nums">{panLabel}</span>
                 <input
                   aria-label={`${track.name} pan`}
+                  data-midi-id={`mixer:${track.id}:pan`}
                   type="range"
                   min={0}
                   max={1}
@@ -109,6 +110,7 @@ export const TrackMixerDock: React.FC = () => {
                   </div>
                   <input
                     aria-label={`${track.name} gain`}
+                    data-midi-id={`mixer:${track.id}:gain`}
                     type="range"
                     min={0}
                     max={1.4}
