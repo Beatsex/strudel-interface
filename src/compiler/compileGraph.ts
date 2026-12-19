@@ -495,6 +495,8 @@ function applyNodeTransform(
 export interface GraphSourceReplacement {
   kind: 'drums' | 'melodic';
   mini: string;
+  /** Velocity layers from compileGridLayers; when given they replace `mini` as the source. */
+  layers?: Array<{ mini: string; velocity: number }>;
 }
 
 /**
@@ -529,17 +531,24 @@ export function compileTrackGraph(
   // Inherit primary source voice/bank when a Grid Clip replaces the source layer
   const buildSourceReplacementExpr = (): string => {
     if (!sourceReplacement || !sourceReplacement.mini.trim()) return 'silence';
-    const mini = escapeStr(sourceReplacement.mini.trim());
+    const fn = sourceReplacement.kind === 'drums' ? 's' : 'note';
+    const layers = sourceReplacement.layers;
+    const layerExpr = (l: { mini: string; velocity: number }) =>
+      `${fn}("${escapeStr(l.mini.trim())}")${l.velocity < 0.995 ? `.velocity(${fmtNum(l.velocity)})` : ''}`;
+    const base =
+      layers && layers.length > 0
+        ? layers.length === 1
+          ? layerExpr(layers[0])
+          : `stack(${layers.map(layerExpr).join(', ')})`
+        : `${fn}("${escapeStr(sourceReplacement.mini.trim())}")`;
     if (sourceReplacement.kind === 'drums') {
       const primaryDrum = track.nodes.find((n) => n.type === 'drumPattern');
       const bank = primaryDrum?.params.bank?.trim();
-      const base = `s("${mini}")`;
       return bank ? `${base}.bank('${escapeStr(bank)}')` : base;
     }
     const primaryNote = track.nodes.find((n) => n.type === 'notePattern');
     const hasSynthVoice = track.nodes.some((n) => n.type === 'synthVoice' && !n.bypassed);
     const synth = primaryNote?.params.synth?.trim();
-    const base = `note("${mini}")`;
     if (hasSynthVoice) return base;
     return synth && synth !== 'none' ? `${base}.s('${escapeStr(synth)}')` : `${base}.s('sawtooth')`;
   };

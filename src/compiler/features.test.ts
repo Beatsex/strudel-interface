@@ -303,3 +303,44 @@ describe('OTT squash', () => {
     expect(compileTrackGraph(chain(notes('c3'), ott(0)), 'clean').expression).not.toContain('compressor');
   });
 });
+
+describe('grid lane volume, mute and note velocity', () => {
+  it('plays quieter lanes as velocity layers and drops muted lanes', async () => {
+    const { compileGridLayers } = await import('./compileGrid');
+    const { createDefaultGrid } = await import('../types/project');
+    const grid = createDefaultGrid('drums');
+    grid.drumLanes = [
+      { id: 'a', sound: 'bd', steps: [0, 8] },
+      { id: 'b', sound: 'hh', steps: [2, 6], gain: 0.5 },
+      { id: 'c', sound: 'sd', steps: [4], muted: true },
+    ];
+    const layers = compileGridLayers(grid);
+    expect(layers).toEqual([
+      { mini: 'bd ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~ ~ ~', velocity: 1 },
+      { mini: '~ ~ hh ~ ~ ~ hh ~ ~ ~ ~ ~ ~ ~ ~ ~', velocity: 0.5 },
+    ]);
+    const track = {
+      id: 't',
+      name: 'Drums',
+      nodes: [
+        { id: 'd', type: 'drumPattern' as const, label: 'Drums', position: { x: 0, y: 0 }, params: { pattern: 'bd' } },
+        { id: 'out', type: 'trackOut' as const, label: 'Out', position: { x: 0, y: 0 }, params: {} },
+      ],
+      edges: [{ id: 'e', source: 'd', target: 'out' }],
+    };
+    const res = compileTrackGraph(track, 'clean', undefined, { kind: 'drums', mini: 'x', layers });
+    expect(res.expression).toContain('stack(s("bd');
+    expect(res.expression).toContain('.velocity(0.5)');
+  });
+
+  it('groups notes by velocity', async () => {
+    const { compileGridLayers } = await import('./compileGrid');
+    const { createDefaultGrid } = await import('../types/project');
+    const grid = createDefaultGrid('melodic');
+    grid.notes = [
+      { id: '1', pitch: 'c3', step: 0, length: 4 },
+      { id: '2', pitch: 'e3', step: 4, length: 4, velocity: 0.3 },
+    ];
+    expect(compileGridLayers(grid).map((l) => l.velocity)).toEqual([1, 0.3]);
+  });
+});

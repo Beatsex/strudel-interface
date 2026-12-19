@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useProjectStore } from '../../store/useProjectStore';
@@ -59,6 +59,13 @@ interface NoteDrag {
   moved: boolean;
 }
 
+type Tool = 'draw' | 'paint' | 'slice';
+const TOOLS: Array<{ id: Tool; label: string; hint: string }> = [
+  { id: 'draw', label: 'Draw', hint: 'Press to place a note, drag right to stretch it' },
+  { id: 'paint', label: 'Paint', hint: 'Drag across the grid to paint notes' },
+  { id: 'slice', label: 'Slice', hint: 'Click a note to cut it at that step' },
+];
+
 const newNoteId = () => `nt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 
 export const PianoRoll: React.FC<PianoRollProps> = ({
@@ -85,6 +92,16 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   const gridAreaRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<NoteDrag | null>(null);
   const rowsRef = useRef<HTMLDivElement | null>(null);
+  const [tool, setTool] = useState<Tool>('draw');
+  // FL-style: new notes take the length of the last note you drew, stretched or clicked
+  const lastLenRef = useRef(1);
+  const paintingRef = useRef(false);
+
+  useEffect(() => {
+    const stop = () => (paintingRef.current = false);
+    window.addEventListener('pointerup', stop);
+    return () => window.removeEventListener('pointerup', stop);
+  }, []);
 
   const auditionPitch = (pitch: string) => {
     void strudelEngine.audition({
@@ -176,13 +193,54 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     };
   };
 
-  // Press on an empty cell draws a note; dragging right stretches it in the same gesture
-  const beginDraw = (e: React.PointerEvent, pitch: string, localStep: number) => {
-    if (e.button !== 0) return;
-    const note: MelodicNote = { id: newNoteId(), pitch, step: barOffset + localStep, length: 1 };
+  const addNote = (pitch: string, localStep: number): MelodicNote | null => {
+    const step = barOffset + localStep;
+    const length = Math.max(1, Math.min(STEPS - localStep, lastLenRef.current));
+    if (grid.notes.some((n) => n.pitch === pitch && step < n.step + n.length && n.step < step + length)) return null;
+    const note: MelodicNote = { id: newNoteId(), pitch, step, length };
     updateClipGrid(track.id, clip.id, (prev) => ({ ...prev, notes: [...prev.notes, note] }));
     auditionPitch(pitch);
-    startDrag(e, 'resize', note);
+    return note;
+  };
+
+  // Draw: press places a note, dragging right stretches it in the same gesture. Paint: drag lays a run of notes.
+  const beginDraw = (e: React.PointerEvent, pitch: string, localStep: number) => {
+    if (e.button !== 0 || tool === 'slice') return;
+    if (tool === 'paint') {
+      paintingRef.current = true;
+      addNote(pitch, localStep);
+      return;
+    }
+    const note = addNote(pitch, localStep);
+    if (note) startDrag(e, 'resize', note);
+  };
+
+  const sliceNote = (e: React.PointerEvent, note: MelodicNote) => {
+    const rect = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
+    const at = barOffset + Math.round(((e.clientX - rect.left) / rect.width) * STEPS);
+    if (at <= note.step || at >= note.step + note.length) return;
+    updateClipGrid(track.id, clip.id, (prev) => ({
+      ...prev,
+      notes: prev.notes.flatMap((n) =>
+        n.id === note.id
+          ? [
+              { ...n, length: at - n.step },
+              { ...n, id: newNoteId(), step: at, length: n.step + n.length - at },
+            ]
+          : [n],
+      ),
+    }));
+  };
+
+  const setVelocityAt = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const step = barOffset + Math.floor(((e.clientX - rect.left) / rect.width) * STEPS);
+    const velocity = Math.round(Math.max(0.05, Math.min(1, 1 - (e.clientY - rect.top) / rect.height)) * 100) / 100;
+    if (!grid.notes.some((n) => n.step === step)) return;
+    updateClipGrid(track.id, clip.id, (prev) => ({
+      ...prev,
+      notes: prev.notes.map((n) => (n.step === step ? { ...n, velocity } : n)),
+    }));
   };
 
   const onDragMove = (e: React.PointerEvent) => {
@@ -212,11 +270,12 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     }));
   };
 
-  const endDrag = (e: React.PointerEvent) => {
+  const endDrag = () => {
     const drag = dragRef.current;
     dragRef.current = null;
-    // A press on a note that never moved is a click: remove the note
-    if (drag?.mode === 'move' && !drag.moved && e.type === 'pointerup') handleDeleteNote(drag.noteId);
+    // Stretching or clicking a note picks up its length for the next one
+    const note = drag && grid.notes.find((n) => n.id === drag.noteId);
+    if (note && (drag.mode === 'resize' || !drag.moved)) lastLenRef.current = note.length;
   };
 
   const miniPreview = useMemo(() => compileGridToMini(grid), [grid]);
@@ -246,6 +305,23 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
       {/* Toolbar */}
       <div className="shrink-0 px-3 py-1.5 bg-[var(--surface-1)] border-b border-transparent flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-3">
+          <div role="radiogroup" aria-label="Piano roll tool" className="flex items-center studio-well rounded p-0.5">
+            {TOOLS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="radio"
+                aria-checked={tool === t.id}
+                title={t.hint}
+                onClick={() => setTool(t.id)}
+                className={`px-2 py-0.5 rounded text-[10px] font-semibold cursor-pointer transition-colors ${
+                  tool === t.id ? 'bg-amber-400 text-zinc-950' : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
           {/* Octave range control */}
           <div className="flex items-center gap-1">
             <span className="text-[10px] font-semibold text-zinc-400">
@@ -319,7 +395,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
             {miniPreview ? `note("${miniPreview}")` : 'empty'}
           </code>
           <span className="text-[10px] text-zinc-500 hidden xl:inline">
-            Drag on empty cells to draw · Drag a note to move · Click a note to remove
+            {TOOLS.find((t) => t.id === tool)?.hint}. Right-click a note to delete it.
           </span>
           <button
             type="button"
@@ -332,7 +408,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
       </div>
 
       {/* Piano Roll Grid */}
-      <div className="flex-1 overflow-auto">
+      <div className="screen flex-1 overflow-auto">
         <div className="min-w-[580px] flex flex-col">
           {/* Sticky step numbers header */}
           <div className="sticky top-0 z-20 flex bg-[var(--surface-1)] border-b border-transparent">
@@ -392,7 +468,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                     className={`w-14 shrink-0 border-r border-transparent px-2 flex items-center justify-between font-mono text-[10px] cursor-pointer transition-colors hover:bg-amber-500/20 hover:text-white ${
                       row.isBlack
                         ? 'bg-[var(--pr-key-black,#0e1015)] text-zinc-500'
-                        : 'bg-[var(--pr-key-white,#1c2028)] text-zinc-200'
+                        : 'bg-[var(--pr-key-white,#1c2028)] text-[var(--pr-key-ink,var(--color-zinc-200))]'
                     } ${!inScale ? 'opacity-45' : ''}`}
                   >
                     <span>{row.label}</span>
@@ -431,6 +507,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                             type="button"
                             aria-label={`${row.label} step ${stepIdx + 1}`}
                             onPointerDown={(e) => beginDraw(e, row.pitch, stepIdx)}
+                            onPointerEnter={() => paintingRef.current && addNote(row.pitch, stepIdx)}
                             // keyboard activation only (detail 0); pointer presses draw via onPointerDown
                             onClick={(e) => e.detail === 0 && handleCellClick(row.pitch, stepIdx)}
                             className={`h-full border-r cursor-pointer touch-none transition-colors hover:bg-amber-400/12 ${
@@ -456,15 +533,24 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                       return (
                         <div
                           key={note.id}
-                          onPointerDown={(e) => e.button === 0 && startDrag(e, 'move', note)}
+                          onPointerDown={(e) => {
+                            if (e.button !== 0) return;
+                            if (tool === 'slice') sliceNote(e, note);
+                            else startDrag(e, 'move', note);
+                          }}
+                          onContextMenu={(e) => {
+                            e.preventDefault();
+                            handleDeleteNote(note.id);
+                          }}
                           style={{
+                            opacity: 0.45 + 0.55 * (note.velocity ?? 1),
                             left: `calc(${leftPct}% + 1px)`,
                             width: `calc(${widthPct}% - 2px)`,
                             backgroundColor: track.color,
                             boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.32)',
                           }}
-                          title={`${row.label} · step ${localStep + 1} (${note.length} st) — drag to move, click to remove, drag right edge to resize`}
-                          className={`absolute top-0.5 bottom-0.5 rounded-[3px] border flex items-center justify-between px-1.5 text-[10px] font-mono font-bold text-zinc-950 cursor-grab active:cursor-grabbing touch-none z-10 overflow-hidden ${
+                          title={`${row.label}, step ${localStep + 1}, ${note.length} steps, velocity ${Math.round((note.velocity ?? 1) * 100)}%. Drag to move, right-click to delete, drag the right edge to resize.`}
+                          className={`absolute top-0.5 bottom-0.5 rounded-[3px] border flex items-center justify-between px-1.5 text-[10px] font-mono font-bold text-zinc-950 touch-none z-10 overflow-hidden ${tool === 'slice' ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'} ${
                             isSounding ? 'border-white' : 'border-black/30'
                           }`}
                         >
@@ -488,6 +574,35 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                 </div>
               );
             })}
+          </div>
+
+          {/* Velocity lane: drag up or down over a note's start step */}
+          <div className="sticky bottom-0 z-20 flex h-16 bg-[var(--surface-1)] border-t border-white/10">
+            <div className="w-14 shrink-0 px-2 py-1 text-[10px] text-zinc-500">Velocity</div>
+            <div
+              role="group"
+              aria-label="Note velocity. Drag over a note's start to set it."
+              className="flex-1 relative cursor-ns-resize touch-none"
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                setVelocityAt(e);
+              }}
+              onPointerMove={(e) => e.buttons === 1 && setVelocityAt(e)}
+            >
+              {grid.notes
+                .filter((n) => n.step >= barOffset && n.step < barOffset + STEPS)
+                .map((n) => (
+                  <div
+                    key={n.id}
+                    className="absolute bottom-1 w-[3px] -ml-px pointer-events-none"
+                    style={{
+                      left: `calc(${((n.step - barOffset + 0.5) / STEPS) * 100}%)`,
+                      height: `calc(${(n.velocity ?? 1) * 100}% - 8px)`,
+                      backgroundColor: track.color,
+                    }}
+                  />
+                ))}
+            </div>
           </div>
         </div>
       </div>

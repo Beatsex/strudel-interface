@@ -156,6 +156,122 @@ html[data-theme='vellum'] .studio-module {
   box-shadow: 0 0 0 1px rgba(31, 30, 29, 0.6);
 }
 
+/*
+ * Patch Panel: brushed-aluminium chrome around dark inset screens (arrangement lanes, step grid,
+ * piano roll, patcher, value wells). Colour comes from the track cables; yellow marks play and the playhead.
+ * Chrome variables sit on <html> and on module faceplates; screens re-scope them dark.
+ */
+html[data-theme='panel'],
+html[data-theme='panel'] .react-flow .studio-module {
+  --font-sans: 'Barlow Semi Condensed', 'Inter', -apple-system, sans-serif;
+  --surface-0: #b9beb7;
+  --surface-1: #c5c9c3;
+  --surface-2: #d2d6cf;
+  --surface-3: #dde0da;
+  --surface-well: #1e2328;
+  --canvas: #1e2328;
+  --canvas-dots: #2c333a;
+  --border-subtle: rgba(28, 31, 27, 0.12);
+  --border-default: rgba(28, 31, 27, 0.24);
+  --border-strong: rgba(28, 31, 27, 0.5);
+  --text-primary: #1c1f1b;
+  --text-secondary: #343932;
+  --text-muted: #464b43;
+  --color-white: #1c1f1b;
+  --color-black: #ffffff;
+  --color-zinc-100: #1c1f1b;
+  --color-zinc-200: #242823;
+  --color-zinc-300: #30352e;
+  --color-zinc-400: #3a3f38;
+  --color-zinc-500: #444941;
+  --color-zinc-600: #5e635b;
+  --color-amber-100: #5c4100;
+  --color-amber-200: #5c4100;
+  --color-amber-300: #6b4c00;
+  --color-amber-400: #f0b92b;
+  --color-amber-500: #f0b92b;
+  --color-amber-600: #c99511;
+  --color-emerald-200: #0d5c3c;
+  --color-emerald-300: #0f6b45;
+  --color-sky-200: #15507a;
+  --color-sky-300: #185c8a;
+  --color-rose-200: #8c1c1c;
+  --color-rose-300: #9a2020;
+  --color-rose-400: #a82424;
+  --led-off: #8f948c;
+  color: var(--text-primary);
+}
+
+html[data-theme='panel'] :is(.screen, .studio-well, .react-flow) {
+  --surface-0: #1e2328;
+  --surface-1: #232931;
+  --surface-2: #2a3139;
+  --surface-3: #333b44;
+  --surface-well: #171b1f;
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-default: rgba(255, 255, 255, 0.11);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --text-primary: #e6ebee;
+  --text-secondary: #c9d1d6;
+  --text-muted: #9aa4ab;
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-zinc-100: #e6ebee;
+  --color-zinc-200: #c9d1d6;
+  --color-zinc-300: #b4bdc3;
+  --color-zinc-400: #a3adb4;
+  --color-zinc-500: #96a1a9;
+  --color-zinc-600: #66717a;
+  --color-amber-100: #fbe3a3;
+  --color-amber-200: #f7d57c;
+  --color-amber-300: #f0b92b;
+  --color-emerald-200: #a7f3d0;
+  --color-emerald-300: #6ee7b7;
+  --color-sky-200: #bae6fd;
+  --color-sky-300: #7dd3fc;
+  --color-rose-200: #fecdd3;
+  --color-rose-300: #fda4af;
+  --color-rose-400: #fb7185;
+  --pr-key-black: #2a3139;
+  --pr-key-white: #c5c9c3;
+  --pr-key-ink: #1c1f1b;
+  --pr-out: #1a1e22;
+  --pr-black: #1e2328;
+  --pr-black-alt: #222830;
+  --pr-white: #262c32;
+  --pr-white-alt: #2a3138;
+  --step-off: #2c333a;
+  --step-off-alt: #3a424a;
+  --led-off: #3a424a;
+  color: var(--text-primary);
+}
+
+html[data-theme='panel'] .react-flow {
+  --xy-edge-stroke-default: #e0614f;
+  --xy-edge-stroke-selected-default: #f0b92b;
+  --xy-connectionline-stroke-default: #f0b92b;
+}
+
+html[data-theme='panel'] .react-flow__edge-path {
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+html[data-theme='panel'] .react-flow__handle {
+  width: 13px;
+  height: 13px;
+  background: #c5c9c3;
+  border-color: #1e2328;
+}
+
+html[data-theme='panel'] .react-flow .studio-module {
+  box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.7);
+}
+
+html[data-theme='panel'] ::-webkit-scrollbar-thumb {
+  background: #8f948c;
+}
+
 @layer base {
   :root {
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;

@@ -1,6 +1,6 @@
 import { detectTrackGridKind, type ProjectDocument, type TimelineClip, type Track } from '../types/project';
 import { compileTrackGraph, controlsInCode, escapeStr, type CompileMode } from './compileGraph';
-import { compileGridToMini } from './compileGrid';
+import { compileGridLayers, compileGridToMini } from './compileGrid';
 
 export interface CompiledTrackResult {
   trackId: string;
@@ -56,7 +56,7 @@ function compileClipExpression(
     if (!clip.grid) return { expression: 'silence', hasCycle: false };
     const mini = compileGridToMini(clip.grid);
     if (!mini) return { expression: 'silence', hasCycle: false };
-    const res = compileTrackGraph(track, mode, undefined, { kind: clip.grid.kind, mini });
+    const res = compileTrackGraph(track, mode, undefined, { kind: clip.grid.kind, mini, layers: compileGridLayers(clip.grid) });
     for (const w of res.warnings) {
       if (!warnings.includes(w)) warnings.push(w);
     }
