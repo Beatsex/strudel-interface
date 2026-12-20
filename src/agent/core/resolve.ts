@@ -1,4 +1,4 @@
-import type { ProjectDocument, TimelineClip, Track } from '../../types/project';
+import type { ClipGrid, DrumLane, ProjectDocument, TimelineClip, Track } from '../../types/project';
 import { failResult, type Candidate, type OperationResult } from './result';
 
 export type Resolved<T> = { found: T } | { failed: OperationResult };
@@ -48,4 +48,16 @@ export function resolveClip(project: ProjectDocument, ref: string): Resolved<{ t
     return { failed: { ...hit.failed, error: { ...error, candidates } } };
   }
   return { found: { track: hit.found.track, clip: hit.found.clip } };
+}
+
+/** A Lane of a drum Grid by id or by its sound (`sd`, `hh|oh`). */
+export function resolveLane(grid: ClipGrid, ref: string): Resolved<DrumLane> {
+  const byId = grid.drumLanes.find((l) => l.id === ref);
+  if (byId) return { found: byId };
+  const key = ref.trim().toLowerCase();
+  const matches = grid.drumLanes.filter((l) => l.sound.trim().toLowerCase() === key);
+  const candidates = (lanes: DrumLane[]) => lanes.map((l) => ({ id: l.id, name: l.sound }));
+  if (matches.length === 1) return { found: matches[0] };
+  if (matches.length > 1) return { failed: failResult(`Lane "${ref}" is ambiguous`, candidates(matches)) };
+  return { failed: failResult(`No lane "${ref}"`, candidates(grid.drumLanes)) };
 }
