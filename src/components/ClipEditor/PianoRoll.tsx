@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, ChevronUp, Minus, Plus } from 'lucide-react';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { noteMidi } from '../../compiler/clipPreview';
 import { useHintStore } from '../../store/useHintStore';
@@ -23,6 +23,7 @@ import {
   splitAtBars,
 } from './rollMath';
 import { loadChordPrefs, saveChordPrefs } from './chordPrefs';
+import { loadZoom, saveZoom, stepZoom } from '../Timeline/timelineZoom';
 
 interface PianoRollProps {
   track: Track;
@@ -50,7 +51,14 @@ const STEPS = 16;
 const VISIBLE_OCTAVES = 3;
 const MIN_BASE_OCTAVE = 1;
 const MAX_BASE_OCTAVE = 4; // C4..B6
-const ROW_HEIGHT = 24; // matches h-6 on pitch rows
+/** Pitch row heights in px (view zoom, kept in localStorage); 24 is the classic h-6 row. */
+const ROW_HEIGHTS: readonly number[] = [16, 20, 24, 32, 40];
+const DEFAULT_ROW_HEIGHT = 24;
+const ROW_HEIGHT_KEY = 'patchcycle.rollRowHeight.v1';
+/** Key and note labels need at least this much row height. */
+const MIN_LABEL_ROW_HEIGHT = 20;
+/** Wheel delta collected before one step: a mouse notch (~100) steps at once, a trackpad pinch needs a few events. */
+const WHEEL_STEP_DELTA = 40;
 
 const NOTE_NAMES = ['c', 'c#', 'd', 'eb', 'e', 'f', 'f#', 'g', 'ab', 'a', 'bb', 'b'] as const;
 const BLACK_KEY_INDEXES = new Set([1, 3, 6, 8, 10]);
@@ -165,6 +173,48 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   const lastVelRef = useRef<{ step: number; velocity: number } | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [marquee, setMarquee] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
+  const [rowHeight, setRowHeight] = useState(() => loadZoom(ROW_HEIGHT_KEY, DEFAULT_ROW_HEIGHT, ROW_HEIGHTS));
+  const showLabels = rowHeight >= MIN_LABEL_ROW_HEIGHT;
+  const rowHeightRef = useRef(rowHeight);
+  // scrollTop to apply once the new row height has rendered
+  const pendingScrollTopRef = useRef<number | null>(null);
+  useEffect(() => saveZoom(ROW_HEIGHT_KEY, rowHeight), [rowHeight]);
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (el && pendingScrollTopRef.current !== null) el.scrollTop = pendingScrollTopRef.current;
+    pendingScrollTopRef.current = null;
+  }, [rowHeight]);
+  /** Step the row height, keeping the pitch at `anchorY` (px from the scroller's top; default: its middle) in place. */
+  const stepRowHeight = useRef((direction: 1 | -1, anchorY?: number) => {
+    const el = scrollRef.current;
+    const current = rowHeightRef.current;
+    const next = stepZoom(current, direction, ROW_HEIGHTS);
+    if (next === current) return;
+    if (el) {
+      const y = anchorY ?? el.clientHeight / 2;
+      const top = pendingScrollTopRef.current ?? el.scrollTop;
+      pendingScrollTopRef.current = Math.max(0, ((top + y) * next) / current - y);
+    }
+    rowHeightRef.current = next;
+    setRowHeight(next);
+  }).current;
+  // Ctrl/Cmd + wheel over the grid changes the row height; a plain wheel still scrolls
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    let acc = 0;
+    const onWheel = (e: WheelEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      acc += e.deltaY;
+      if (Math.abs(acc) < WHEEL_STEP_DELTA) return;
+      const direction = acc < 0 ? 1 : -1;
+      acc = 0;
+      stepRowHeight(direction, e.clientY - el.getBoundingClientRect().top);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [stepRowHeight]);
 
   // Low notes (drum lanes sit on c2) render at the bottom of the rows: bring the lowest into view on open.
   // Rows run high to low pitch, so the last note in DOM order is the lowest. Only this scroller moves.
@@ -535,7 +585,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     const drag = dragRef.current;
     if (!drag) return;
     const dSteps = Math.round((e.clientX - drag.startX) / drag.stepWidth);
-    const dRows = Math.round((e.clientY - drag.startY) / ROW_HEIGHT);
+    const dRows = Math.round((e.clientY - drag.startY) / rowHeight);
     if (drag.group) {
       if (dSteps === 0 && dRows === 0 && !drag.moved) return;
       drag.moved = true;
@@ -782,6 +832,28 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                 <ChevronUp className="w-3 h-3" />
               </button>
             </div>
+            <div className="flex items-center studio-well border border-transparent rounded px-1 py-0.5 gap-1">
+              <button
+                type="button"
+                title="Row height −"
+                aria-label="Row height −"
+                disabled={rowHeight <= ROW_HEIGHTS[0]}
+                onClick={() => stepRowHeight(-1)}
+                className="p-0.5 rounded text-zinc-300 hover:bg-white/10 disabled:opacity-35 cursor-pointer"
+              >
+                <Minus className="w-3 h-3" />
+              </button>
+              <button
+                type="button"
+                title="Row height +"
+                aria-label="Row height +"
+                disabled={rowHeight >= ROW_HEIGHTS[ROW_HEIGHTS.length - 1]}
+                onClick={() => stepRowHeight(1)}
+                className="p-0.5 rounded text-zinc-300 hover:bg-white/10 disabled:opacity-35 cursor-pointer"
+              >
+                <Plus className="w-3 h-3" />
+              </button>
+            </div>
           </div>
 
           {/* Scale Highlight selector */}
@@ -905,7 +977,8 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
               return (
                 <div
                   key={row.pitch}
-                  className="flex h-6 border-b border-white/[0.045]"
+                  className="flex border-b border-white/[0.045]"
+                  style={{ height: rowHeight }}
                 >
                   {/* Piano key label (click to audition pitch) */}
                   <button
@@ -919,7 +992,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                         : 'bg-[var(--pr-key-white,#1c2028)] text-[var(--pr-key-ink,var(--color-zinc-200))]'
                     } ${!inScale ? 'opacity-45' : ''}`}
                   >
-                    <span>{row.label}</span>
+                    {showLabels && <span>{row.label}</span>}
                     {isRoot && (
                       <span
                         className="w-1.5 h-1.5 rounded-full bg-amber-400"
@@ -1037,9 +1110,11 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                             selected.has(note.id) ? 'border-amber-400 ring-2 ring-amber-400' : isSounding ? 'border-white' : 'border-black/30'
                           }`}
                         >
-                          <span className="truncate pointer-events-none">
-                            {row.label}
-                          </span>
+                          {showLabels && (
+                            <span className="truncate pointer-events-none">
+                              {row.label}
+                            </span>
+                          )}
                           {/* Right edge resize handle */}
                           <div
                             role="slider"
