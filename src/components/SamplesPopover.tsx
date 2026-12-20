@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { openFiles } from '../platform/openFile';
 import { useMenu } from './useMenu';
 import { Copy, FileAudio, Link2, Plus, Search, Trash2, Upload, Volume2, X } from 'lucide-react';
 import { filterSounds, type SampleSound } from '../engine/sampleCatalog';
@@ -155,7 +156,6 @@ export const SamplesPopover: React.FC = () => {
   const [urlInput, setUrlInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const audioFileRef = useRef<HTMLInputElement | null>(null);
 
   const handleAddUrl = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -174,8 +174,18 @@ export const SamplesPopover: React.FC = () => {
     }
   };
 
-  const handleUploadFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? []);
+  const handleUploadFiles = async () => {
+    let files: File[];
+    try {
+      files = await openFiles({
+        accept: 'audio/*',
+        multiple: true,
+        filters: [{ name: 'Audio', extensions: ['wav', 'mp3', 'ogg', 'flac', 'm4a', 'aac', 'aif', 'aiff', 'webm'] }],
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not open audio files');
+      return;
+    }
     if (files.length === 0) return;
     setBusy(true);
     setError(null);
@@ -199,7 +209,6 @@ export const SamplesPopover: React.FC = () => {
       setError(err instanceof Error ? err.message : 'Failed to load local audio file');
     } finally {
       setBusy(false);
-      e.target.value = '';
     }
   };
 
@@ -280,20 +289,12 @@ export const SamplesPopover: React.FC = () => {
             <button
               type="button"
               disabled={busy}
-              onClick={() => audioFileRef.current?.click()}
+              onClick={() => void handleUploadFiles()}
               className="studio-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded text-[11px] font-medium text-zinc-100 disabled:opacity-45 cursor-pointer shrink-0"
             >
               <Upload className="w-3 h-3 text-emerald-400" />
               Add Audio
             </button>
-            <input
-              ref={audioFileRef}
-              type="file"
-              accept="audio/*"
-              multiple
-              onChange={(e) => void handleUploadFiles(e)}
-              className="hidden"
-            />
           </div>
 
           {error && (

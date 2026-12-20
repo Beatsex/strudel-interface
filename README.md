@@ -87,6 +87,7 @@ Five colour themes, including the light Vellum. Switch with the theme menu above
 | `Ctrl/Cmd+B` (or `D`) | Duplicate the selected clip |
 | `Delete` | Delete the selected clip, module or cable |
 | `Ctrl/Cmd+S` | Save the project in this browser |
+| `Ctrl/Cmd+O` | Open a project from a file (native Open dialog in the desktop app) |
 | `Ctrl/Cmd+Shift+S` | Save the project to a file (native Save dialog in the desktop app) |
 | `Ctrl/Cmd+K` | Command palette (every action, searchable) |
 
@@ -110,7 +111,7 @@ Domain terms are in [GLOSSARY.md](GLOSSARY.md). Background research: [Strudel te
 
 ## Desktop app
 
-`src-tauri/` wraps the app in [Tauri](https://tauri.app). `npm run tauri:dev` runs it, `npm run tauri:build` bundles it. In the desktop app, saving a project file, the Strudel code or a WAV render opens the operating system's Save dialog; in a browser they download as before. Web MIDI is not available in every system webview (WebKit lacks it).
+`src-tauri/` wraps the app in [Tauri](https://tauri.app). `npm run tauri:dev` runs it, `npm run tauri:build` bundles it. In the desktop app, saving a project file, the Strudel code or a WAV render opens the operating system's Save dialog, and importing a project or local audio samples opens its Open dialog; in a browser they use downloads and file pickers as before. Web MIDI is not available in every system webview (WebKit lacks it).
 
 Built with React 19, TypeScript, Vite, Tailwind CSS 4, Zustand, React Flow and Strudel.
 

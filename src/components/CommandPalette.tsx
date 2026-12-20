@@ -5,6 +5,7 @@ import { type Command, filterCommands, formatShortcut, isTypingTarget, matchesSh
 import { PRESET_PROJECTS } from '../store/presets';
 import { strudelEngine } from '../engine/strudelEngine';
 import { saveCurrentProject } from './ProjectsPopover';
+import { openProjectFile } from '../platform/openProjectFile';
 import { saveProjectFile } from '../platform/saveProjectFile';
 import { THEMES, applyTheme } from '../theme';
 import { setTooltips, tooltipsEnabled } from '../tooltips';
@@ -79,6 +80,20 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
       label: 'Save project to file…',
       shortcut: 'Mod+Shift+S',
       run: () => void saveProjectFile(useProjectStore.getState().project).catch((err) => console.error('[saveFile] could not save project', err)),
+    },
+    {
+      id: 'project.openFile',
+      group: 'Project',
+      label: 'Open project from file…',
+      shortcut: 'Mod+O',
+      run: () =>
+        void openProjectFile()
+          .then((result) => {
+            if (!result) return;
+            if ('error' in result) alert(result.error);
+            else s().importProject(result.doc);
+          })
+          .catch((err) => console.error('[openFile] could not open project', err)),
     },
     { id: 'focus.patch', group: 'Focus', label: 'Focus patcher', shortcut: 'Alt+1', run: () => s().setBottomTab('patch') },
     { id: 'focus.clip', group: 'Focus', label: 'Focus clip editor', shortcut: 'Alt+2', run: () => s().setBottomTab('clip') },
