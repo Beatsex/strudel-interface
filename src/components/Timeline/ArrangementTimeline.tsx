@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Code2, Drum, Music, Plus, Trash2 } from 'lucide-react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Code2, Drum, Minus, Music, Plus, Trash2 } from 'lucide-react';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useTrackTelemetry } from '../../engine/useTrackTelemetry';
 import { formatDb, gainToFader } from '../../engine/units';
@@ -10,26 +10,41 @@ import type { TimelineClip, Track } from '../../types/project';
 import { ClipInspectorBar } from './ClipInspectorBar';
 import { useContextMenu } from '../ContextMenu';
 import { clipPreview } from '../../compiler/clipPreview';
+import {
+  BASE_BAR_WIDTH,
+  DEFAULT_ZOOM,
+  TIMELINE_ZOOM_EVENT,
+  ZOOM_STEPS,
+  fitZoom,
+  loadZoom,
+  rulerLabelEvery,
+  saveZoom,
+  stepZoom,
+  zoomAround,
+  type TimelineZoomAction,
+} from './timelineZoom';
 
-const BAR_WIDTH = 72;
+const ZOOM_STORAGE_KEY = 'patchcycle.timelineZoom.v1';
+/** Wheel delta collected before one zoom step: a mouse notch (~100) steps at once, a trackpad pinch needs a few events. */
+const WHEEL_STEP_DELTA = 40;
 
 /** Mini view of the notes or hits a clip plays, under its name like a DAW clip; `children` show when there are none. */
-const ClipPreview: React.FC<{ track: Track; clip: TimelineClip; children: React.ReactNode }> = ({ track, clip, children }) => {
+const ClipPreview: React.FC<{ track: Track; clip: TimelineClip; barWidth: number; children: React.ReactNode }> = ({ track, clip, barWidth, children }) => {
   const events = React.useMemo(
     () => clipPreview(track, clip),
     // Recompute only when what the clip plays changes, not when it moves
     [track.nodes, clip.mode, clip.patternOverride, clip.rawCode, clip.grid, clip.lengthBars],
   );
   if (events.length === 0) return <>{children}</>;
-  const w = clip.lengthBars * BAR_WIDTH;
+  const w = clip.lengthBars * barWidth;
   return (
     <div aria-hidden className="absolute inset-x-0 top-[20px] bottom-[3px] pointer-events-none">
     <svg className="w-full h-full block" viewBox={`0 0 ${w} 100`} preserveAspectRatio="none">
       {events.map((e, i) => (
         <rect
           key={i}
-          x={e.begin * BAR_WIDTH}
-          width={Math.max(2, (e.end - e.begin) * BAR_WIDTH - 1)}
+          x={e.begin * barWidth}
+          width={Math.max(2, (e.end - e.begin) * barWidth - 1)}
           y={(1 - e.row) * 80}
           height={20}
           rx={1}
@@ -164,19 +179,102 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
   const [dropTrackId, setDropTrackId] = useState<string | null>(null);
   const playheadRef = useRef<HTMLDivElement | null>(null);
 
-  const totalWidth = project.totalBars * BAR_WIDTH;
+  // Horizontal zoom: view-only, kept in localStorage (never in the project or undo history)
+  const [zoom, setZoom] = useState(() => loadZoom(ZOOM_STORAGE_KEY, DEFAULT_ZOOM, ZOOM_STEPS));
+  const barWidth = BASE_BAR_WIDTH * zoom;
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  // Latest zoom for the native listeners, updated as soon as a zoom is requested
+  const zoomRef = useRef(zoom);
+  // scrollLeft to apply once the zoomed width has rendered
+  const pendingScrollRef = useRef<number | null>(null);
+
+  useEffect(() => saveZoom(ZOOM_STORAGE_KEY, zoom), [zoom]);
+
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (el && pendingScrollRef.current !== null) el.scrollLeft = pendingScrollRef.current;
+    pendingScrollRef.current = null;
+  }, [zoom]);
+
+  /** Zoom to `nextZoom`, keeping the bar at `anchorPx` (relative to the visible area; default: its middle) in place. */
+  const zoomTo = useRef((nextZoom: number, anchorPx?: number) => {
+    const el = scrollRef.current;
+    const current = zoomRef.current;
+    if (!el || nextZoom === current) return;
+    const viewportWidth = el.clientWidth;
+    const r = zoomAround({
+      zoom: current,
+      nextZoom,
+      anchorPx: anchorPx ?? viewportWidth / 2,
+      scrollLeft: pendingScrollRef.current ?? el.scrollLeft,
+      totalBars: useProjectStore.getState().project.totalBars,
+      viewportWidth,
+    });
+    zoomRef.current = r.zoom;
+    pendingScrollRef.current = r.scrollLeft;
+    setZoom(r.zoom);
+  }).current;
+
+  const zoomFit = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const next = fitZoom(project.totalBars, el.clientWidth);
+    zoomRef.current = next;
+    if (next === zoom) {
+      el.scrollLeft = 0;
+      return;
+    }
+    pendingScrollRef.current = 0;
+    setZoom(next);
+  };
+  const zoomFitRef = useRef(zoomFit);
+  zoomFitRef.current = zoomFit;
+
+  // Ctrl/Cmd + wheel zooms around the pointer; needs a non-passive native listener to stop the browser zoom
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    let acc = 0;
+    const onWheel = (e: WheelEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      acc += e.deltaY;
+      if (Math.abs(acc) < WHEEL_STEP_DELTA) return;
+      const direction = acc < 0 ? 1 : -1;
+      acc = 0;
+      zoomTo(stepZoom(zoomRef.current, direction), e.clientX - el.getBoundingClientRect().left);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [zoomTo]);
+
+  // Keyboard and command palette (Ctrl/Cmd + = / - / 0, "Timeline: …") zoom around the middle
+  useEffect(() => {
+    const onZoom = (e: Event) => {
+      const action = (e as CustomEvent<TimelineZoomAction>).detail;
+      if (action === 'in') zoomTo(stepZoom(zoomRef.current, 1));
+      else if (action === 'out') zoomTo(stepZoom(zoomRef.current, -1));
+      else if (action === 'reset') zoomTo(DEFAULT_ZOOM);
+      else if (action === 'fit') zoomFitRef.current();
+    };
+    window.addEventListener(TIMELINE_ZOOM_EVENT, onZoom);
+    return () => window.removeEventListener(TIMELINE_ZOOM_EVENT, onZoom);
+  }, [zoomTo]);
+
+  const totalWidth = project.totalBars * barWidth;
   const effectiveStart = project.loopEnabled ? project.loopStart : 0;
+  const labelEvery = rulerLabelEvery(zoom);
 
   // Move the playhead needle imperatively at 60fps without re-rendering timeline clips
   useEffect(() => {
     const setPos = (cycle: number) => {
       if (!playheadRef.current) return;
       const bar = effectiveStart + (loopLength > 0 ? cycle % loopLength : 0);
-      playheadRef.current.style.transform = `translateX(${bar * BAR_WIDTH}px)`;
+      playheadRef.current.style.transform = `translateX(${bar * barWidth}px)`;
     };
     setPos(0);
     return strudelEngine.subscribeTelemetry((frame) => setPos(frame.cycle));
-  }, [effectiveStart, loopLength]);
+  }, [effectiveStart, loopLength, barWidth]);
 
   useEffect(() => {
     const stop = () => (erasingRef.current = false);
@@ -198,7 +296,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
   const handlePointerMove = (e: React.PointerEvent) => {
     const drag = dragRef.current;
     if (!drag) return;
-    const deltaBars = Math.round((e.clientX - drag.startX) / BAR_WIDTH);
+    const deltaBars = Math.round((e.clientX - drag.startX) / barWidth);
 
     if (drag.kind === 'move') {
       const nextStart = Math.max(
@@ -228,7 +326,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
   const scrubTo = (e: React.PointerEvent<HTMLDivElement>) => {
     const x = e.clientX - e.currentTarget.getBoundingClientRect().left;
     const beats = Math.max(1, project.beatsPerCycle);
-    const bar = Math.floor((x / BAR_WIDTH) * beats) / beats;
+    const bar = Math.floor((x / barWidth) * beats) / beats;
     const windowEnd = project.loopEnabled ? project.loopEnd : project.totalBars;
     const clamped = Math.min(Math.max(bar, effectiveStart), windowEnd - 1 / beats);
     strudelEngine.seek(clamped - effectiveStart);
@@ -240,7 +338,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
 
   const handleLaneDoubleClick = (track: Track, e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const clickedBar = Math.floor((e.clientX - rect.left) / BAR_WIDTH);
+    const clickedBar = Math.floor((e.clientX - rect.left) / barWidth);
     addClip(track.id, clickedBar, 2);
   };
 
@@ -250,7 +348,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
     setDropTrackId(null);
     if (!name || !track.nodes.some((n) => n.type === 'drumPattern')) return;
     e.preventDefault();
-    const bar = Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left) / BAR_WIDTH);
+    const bar = Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left) / barWidth);
     addClip(track.id, bar, 1);
     const clipId = useProjectStore.getState().selectedClipId;
     if (!clipId) return;
@@ -265,8 +363,8 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
 
   const renderClip = (track: Track, clip: TimelineClip) => {
     const isSelected = selectedTrackId === track.id && selectedClipId === clip.id;
-    const left = clip.startBar * BAR_WIDTH;
-    const width = Math.max(BAR_WIDTH - 4, clip.lengthBars * BAR_WIDTH - 4);
+    const left = clip.startBar * barWidth;
+    const width = Math.max(barWidth - 4, clip.lengthBars * barWidth - 4);
 
     const gridHits = clip.grid
       ? clip.grid.kind === 'drums'
@@ -372,7 +470,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
         </div>
 
         {/* Bottom: drawn notes, or a text summary when there is nothing to draw */}
-        <ClipPreview track={track} clip={clip}>
+        <ClipPreview track={track} clip={clip} barWidth={barWidth}>
         <div className="text-[10px] font-mono text-zinc-400 truncate">
           {clip.mode === 'code'
             ? clip.rawCode || 'raw strudel...'
@@ -419,6 +517,40 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
           {/* Ruler corner */}
           <div className="h-7 px-2.5 border-b border-transparent flex items-center justify-between text-[10px] font-semibold text-zinc-400">
             <span>Arrangement</span>
+            <div className="flex items-center gap-0.5">
+              <button
+                type="button"
+                onClick={() => zoomTo(stepZoom(zoom, -1))}
+                disabled={zoom === ZOOM_STEPS[0]}
+                title="Zoom out"
+                aria-label="Zoom out"
+                className="studio-btn w-5 h-5 rounded flex items-center justify-center text-zinc-400 hover:text-zinc-100 disabled:opacity-40 cursor-pointer disabled:cursor-default"
+              >
+                <Minus className="w-3 h-3" />
+              </button>
+              <span className="w-9 text-center font-mono text-zinc-400 tabular-nums" aria-live="polite">
+                {Math.round(zoom * 100)}%
+              </span>
+              <button
+                type="button"
+                onClick={() => zoomTo(stepZoom(zoom, 1))}
+                disabled={zoom === ZOOM_STEPS[ZOOM_STEPS.length - 1]}
+                title="Zoom in"
+                aria-label="Zoom in"
+                className="studio-btn w-5 h-5 rounded flex items-center justify-center text-zinc-400 hover:text-zinc-100 disabled:opacity-40 cursor-pointer disabled:cursor-default"
+              >
+                <Plus className="w-3 h-3" />
+              </button>
+              <button
+                type="button"
+                onClick={zoomFit}
+                title="Fit"
+                aria-label="Fit"
+                className="studio-btn h-5 px-1.5 ml-0.5 rounded text-[10px] font-medium text-zinc-400 hover:text-zinc-100 cursor-pointer"
+              >
+                Fit
+              </button>
+            </div>
             <span className="font-mono text-zinc-500 tabular-nums">{project.tracks.length} {project.tracks.length === 1 ? 'track' : 'tracks'}</span>
           </div>
 
@@ -570,7 +702,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
         </div>
 
         {/* Right Scrollable Arrangement Grid */}
-        <div className="screen flex-1 overflow-x-auto relative bg-[var(--surface-well)]">
+        <div ref={scrollRef} className="screen flex-1 overflow-x-auto relative bg-[var(--surface-well)]">
           <div style={{ width: totalWidth }} className="relative">
             {/* Bar Ruler + Draggable Loop Bracket; click or drag on it to move the playhead */}
             <div
@@ -587,14 +719,14 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
               {Array.from({ length: project.totalBars }, (_, barIdx) => (
                 <div
                   key={barIdx}
-                  style={{ width: BAR_WIDTH }}
+                  style={{ width: barWidth }}
                   className={`border-r px-1.5 pt-1 text-[10px] font-mono shrink-0 tabular-nums ${
                     (barIdx + 1) % 4 === 0
                       ? 'border-transparent text-zinc-300'
                       : 'border-transparent text-zinc-500'
                   }`}
                 >
-                  {barIdx + 1}
+                  {barIdx % labelEvery === 0 ? barIdx + 1 : null}
                 </div>
               ))}
 
@@ -602,8 +734,8 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
               {project.loopEnabled && (
                 <div
                   style={{
-                    left: project.loopStart * BAR_WIDTH,
-                    width: (project.loopEnd - project.loopStart) * BAR_WIDTH,
+                    left: project.loopStart * barWidth,
+                    width: (project.loopEnd - project.loopStart) * barWidth,
                   }}
                   className="absolute top-0 bottom-0 bg-amber-500/12 border-t-2 border-amber-400 pointer-events-none"
                 >
@@ -646,15 +778,15 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                 <>
                   {project.loopStart > 0 && (
                     <div
-                      style={{ left: 0, width: project.loopStart * BAR_WIDTH }}
+                      style={{ left: 0, width: project.loopStart * barWidth }}
                       className="absolute top-0 bottom-0 bg-black/45 pointer-events-none z-10"
                     />
                   )}
                   {project.loopEnd < project.totalBars && (
                     <div
                       style={{
-                        left: project.loopEnd * BAR_WIDTH,
-                        width: (project.totalBars - project.loopEnd) * BAR_WIDTH,
+                        left: project.loopEnd * barWidth,
+                        width: (project.totalBars - project.loopEnd) * barWidth,
                       }}
                       className="absolute top-0 bottom-0 bg-black/45 pointer-events-none z-10"
                     />
@@ -682,7 +814,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                         e.preventDefault();
                         return;
                       }
-                      const bar = Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left) / BAR_WIDTH);
+                      const bar = Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left) / barWidth);
                       contextMenu.open(e, [
                         { label: `Add clip at bar ${bar + 1}`, run: () => addClip(track.id, bar, 2) },
                         { label: `Play from bar ${bar + 1}`, run: () => strudelEngine.seek(bar - effectiveStart) },
@@ -698,7 +830,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                     {Array.from({ length: project.totalBars }, (_, barIdx) => (
                       <div
                         key={barIdx}
-                        style={{ width: BAR_WIDTH }}
+                        style={{ width: barWidth }}
                         className={`h-full border-r shrink-0 ${
                           (barIdx + 1) % 4 === 0 ? 'border-transparent' : 'border-white/[0.045]'
                         } ${Math.floor(barIdx / 4) % 2 === 1 ? 'bg-white/[0.014]' : ''}`}
@@ -722,7 +854,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
               {/* Live Playhead Needle */}
               <div
                 ref={playheadRef}
-                style={{ transform: `translateX(${effectiveStart * BAR_WIDTH}px)` }}
+                style={{ transform: `translateX(${effectiveStart * barWidth}px)` }}
                 className={`absolute top-0 bottom-0 w-[1.5px] z-20 pointer-events-none ${
                   isPlaying ? 'bg-amber-400' : 'bg-zinc-600/60'
                 }`}

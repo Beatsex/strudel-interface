@@ -17,7 +17,8 @@ const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(naviga
 
 export function matchesShortcut(e: KeyLike, combo: string): boolean {
   const parts = combo.split('+');
-  const key = parts[parts.length - 1];
+  // "Mod++" names the plus key itself
+  const key = combo === '+' || combo.endsWith('++') ? '+' : parts[parts.length - 1];
   if (parts.includes('Alt')) {
     // Alt combos match the physical key: Option+digit types symbols on a Mac, and AltGr (Ctrl+Alt) is not Alt.
     if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey !== parts.includes('Shift')) return false;

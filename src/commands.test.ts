@@ -33,6 +33,15 @@ describe('matchesShortcut', () => {
     expect(matchesShortcut(key('[', { ctrlKey: true, altKey: true }), '[')).toBe(true);
     expect(matchesShortcut(key('k', { ctrlKey: true, altKey: true }), 'Mod+K')).toBe(false);
   });
+
+  it('matches Mod with =, - and + (zoom keys)', () => {
+    expect(matchesShortcut(key('=', { ctrlKey: true }), 'Mod+=')).toBe(true);
+    expect(matchesShortcut(key('-', { metaKey: true }), 'Mod+-')).toBe(true);
+    expect(matchesShortcut(key('+', { ctrlKey: true }), 'Mod++')).toBe(true);
+    expect(matchesShortcut(key('+', { ctrlKey: true, shiftKey: true }), 'Mod++')).toBe(true);
+    expect(matchesShortcut(key('+'), 'Mod++')).toBe(false);
+    expect(matchesShortcut(key('=', { ctrlKey: true }), 'Mod++')).toBe(false);
+  });
 });
 
 describe('filterCommands', () => {

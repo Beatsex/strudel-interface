@@ -97,3 +97,7 @@ export function saveZoom(
     // view preference only; ignore quota / privacy-mode errors
   }
 }
+
+/** Window event the command palette dispatches to zoom the timeline; `detail` is a TimelineZoomAction. */
+export const TIMELINE_ZOOM_EVENT = 'patchcycle:timeline-zoom';
+export type TimelineZoomAction = 'in' | 'out' | 'fit' | 'reset';

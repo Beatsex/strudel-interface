@@ -12,6 +12,7 @@ import { setTooltips, tooltipsEnabled } from '../tooltips';
 import { useProjectStore } from '../store/useProjectStore';
 import { useViewStore } from '../store/useViewStore';
 import { NODE_TEMPLATES, type PatchNodeType } from '../types/project';
+import { TIMELINE_ZOOM_EVENT, type TimelineZoomAction } from './Timeline/timelineZoom';
 
 interface CommandPaletteProps {
   isPlaying: boolean;
@@ -32,6 +33,8 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
     const next = project.tracks[i + delta];
     if (next) selectTrack(next.id);
   };
+  const zoomTimeline = (action: TimelineZoomAction) =>
+    window.dispatchEvent(new CustomEvent<TimelineZoomAction>(TIMELINE_ZOOM_EVENT, { detail: action }));
 
   return [
     { id: 'transport.toggle', group: 'Transport', label: isPlaying ? 'Stop' : 'Play', shortcut: 'Space', run: () => (isPlaying ? onStop() : void onPlay()) },
@@ -106,6 +109,11 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
     { id: 'view.fl.patch', group: 'View', label: 'Show patcher', shortcut: 'F5', run: () => s().setBottomTab('patch') },
     { id: 'view.fl.steps', group: 'View', label: 'Show step sequencer / piano roll', shortcut: 'F6', keys: ['F7'], run: () => s().setBottomTab('clip') },
     { id: 'view.fl.mixer', group: 'View', label: 'Toggle mixer', shortcut: 'F9', run: () => s().toggleMixer() },
+    // Mod++ covers layouts with a separate plus key (e.g. German); Mod+= is the US key
+    { id: 'timeline.zoomIn', group: 'Timeline', label: 'Zoom in', shortcut: 'Mod+=', keys: ['Mod++'], run: () => zoomTimeline('in') },
+    { id: 'timeline.zoomOut', group: 'Timeline', label: 'Zoom out', shortcut: 'Mod+-', run: () => zoomTimeline('out') },
+    { id: 'timeline.zoomReset', group: 'Timeline', label: 'Reset zoom', shortcut: 'Mod+0', run: () => zoomTimeline('reset') },
+    { id: 'timeline.fit', group: 'Timeline', label: 'Fit', run: () => zoomTimeline('fit') },
     ...(Object.keys(NODE_TEMPLATES) as PatchNodeType[]).map((type) => ({
       id: `module.add.${type}`,
       group: 'Module',
