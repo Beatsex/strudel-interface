@@ -94,6 +94,8 @@
 - Messen: Dauer für 8 Takte, Klang hörbar korrekt (WAV am Ende von Menschen angehört), Samples-Laden (Netz oder Cache).
 - Ergebnis in den Plan zurückschreiben; (b) nur wählen, wenn es sauber läuft, sonst (a).
 
+**Prototyp-Ergebnis (2026-12-20, Branch `prototype/agent-render`, Commit `57c6f21`):** Beide Wege klingen gleich (Preset Midnight Electro, 8 Takte: Bänder auf 0,6 dB gleich, Hüllkurven-Korrelation 0,98). (a) Chromium: 2 s Laden + 9,5 s Rendern, braucht Playwright, Browser und eine laufende Vorschau der App. (b) Node: 1 s + 34 s (etwa 2× Echtzeit), braucht `node-web-audio-api`, DOM-Platzhalter für `window`/`document`, ein `close()` für `OfflineAudioContext` und `process.exit`. Wahl: siehe Entscheidung unten.
+
 **Danach:** Operation `render(project, { cycles?; out })` → WAV-Datei, `analysis.json`, `spectrogram.png`; Messwerte im `summary` (z. B. „Bassdrum −9 dB unter Hats, Clipping 0, Stille ab Takt 5“). In CLI und MCP verfügbar. Tests: Analysefunktionen mit synthetischen Signalen (Sinus, Stille, Clipping, Klicks im Tempo); Rauchtest des Renderns separat markiert (braucht Browser/Netz).
 
 ## Bewusst nicht in diesem Plan
