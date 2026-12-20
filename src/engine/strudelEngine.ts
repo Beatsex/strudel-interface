@@ -372,6 +372,8 @@ class StrudelEngine {
     token: string;
     synth?: string;
     bank?: string;
+    /** Pitch for a drums-kind preview: a tuned drum lane plays its sample or synth at this note. */
+    note?: string;
     orbit?: number;
     /** Extra superdough params (e.g. fmi, detune) so the preview sounds like the module. */
     extra?: Record<string, unknown>;
@@ -387,6 +389,7 @@ class StrudelEngine {
     if (params.kind === 'drums') {
       value = { s: token, gain: 0.8, orbit };
       if (params.bank?.trim()) value.bank = params.bank.trim();
+      if (params.note?.trim()) value.note = params.note.trim();
       duration = 0.35;
     } else {
       const synth = params.synth?.trim();

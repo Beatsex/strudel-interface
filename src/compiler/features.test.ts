@@ -357,6 +357,21 @@ describe('tuned drum lanes', () => {
     expect('note' in layers[0]).toBe(false);
   });
 
+  it('compiles a synth lane (oscillator sound) like any tuned lane', async () => {
+    const grid: ClipGrid = {
+      kind: 'drums',
+      bars: 1,
+      stepsPerBar: 16,
+      notes: [],
+      drumLanes: [{ id: 'l', sound: 'sawtooth', steps: [0, 4, 8], pitch: { 4: 'g1', 8: 'c2' }, length: { 0: 4 } }],
+    };
+    const { compileGridLayers } = await import('./compileGrid');
+    const [layer] = compileGridLayers(grid);
+    expect(layer.mini).toBe('sawtooth@4 sawtooth ~ ~ ~ sawtooth ~ ~ ~ ~ ~ ~ ~');
+    expect(layer.note).toBe('c2@4 g1 ~ ~ ~ c2 ~ ~ ~ ~ ~ ~ ~');
+    expect(layer.clip).toBe(true);
+  });
+
   it('compiles a tuned lane as s(...).note(...) of the same shape', async () => {
     const { compileGridLayers } = await import('./compileGrid');
     const { createDefaultGrid } = await import('../types/project');

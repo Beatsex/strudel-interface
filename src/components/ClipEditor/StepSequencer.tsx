@@ -3,7 +3,7 @@ import { Piano, Plus, Trash2, Volume2 } from 'lucide-react';
 import { remapLaneSteps, withoutStep } from '../../compiler/laneNotes';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useProjectStore } from '../../store/useProjectStore';
-import type { ClipGrid, TimelineClip, Track } from '../../types/project';
+import { LANE_SYNTHS, type ClipGrid, type TimelineClip, type Track } from '../../types/project';
 import { useHintStore } from '../../store/useHintStore';
 import { hintProps } from '../../tooltips';
 import { droppedSample, isSampleDrag } from '../Browser/dnd';
@@ -201,14 +201,18 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
     }));
   };
 
-  const handleAddLane = (sound = 'rim') => {
+  const handleAddLane = (sound = 'rim'): string => {
+    const id = `lane_${Date.now().toString(36)}`;
     updateClipGrid(track.id, clip.id, (prev) => ({
       ...prev,
-      drumLanes: [
-        ...prev.drumLanes,
-        { id: `lane_${Date.now().toString(36)}`, sound, steps: [] },
-      ],
+      drumLanes: [...prev.drumLanes, { id, sound, steps: [] }],
     }));
+    return id;
+  };
+
+  /** A lane on a synth oscillator, opened straight in the piano roll where its notes are drawn. */
+  const handleAddSynthLane = (waveform: string) => {
+    onOpenLane(handleAddLane(waveform));
   };
 
   /** Drag handlers for a browser sample: onto a lane replaces its sound, onto empty space adds a lane. */
@@ -297,6 +301,20 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
             <Plus className="w-3 h-3 text-amber-400" />
             Add Lane
           </button>
+          <select
+            aria-label="Add synth lane"
+            value=""
+            onChange={(e) => e.target.value && handleAddSynthLane(e.target.value)}
+            {...hintProps('Add a synth lane', { shortcut: 'Pick a waveform; the lane opens in the piano roll' })}
+            className="studio-well border border-white/12 text-[10px] text-zinc-200 rounded px-1.5 py-1 focus:outline-none focus:border-amber-400/70 cursor-pointer"
+          >
+            <option value="">+ Synth lane</option>
+            {LANE_SYNTHS.map((w) => (
+              <option key={w} value={w} className="bg-[var(--surface-2)] text-zinc-100">
+                {w}
+              </option>
+            ))}
+          </select>
           <button
             type="button"
             onClick={handleClear}

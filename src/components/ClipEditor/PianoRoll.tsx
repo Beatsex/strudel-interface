@@ -21,6 +21,8 @@ interface PianoRollProps {
   preview?: string;
   /** Faint notes of other tracks in the visible bar; nothing when undefined. */
   ghosts?: GhostNote[];
+  /** Preview pitches with this drum-bank sound instead of the track's synth (drum lanes). */
+  auditionSound?: { token: string; bank?: string };
 }
 
 const STEPS = 16;
@@ -94,6 +96,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   defaultOctave = 2,
   preview,
   ghosts,
+  auditionSound,
 }) => {
   const barOffset = activeBar * STEPS;
 
@@ -149,6 +152,10 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   }, []);
 
   const auditionPitch = (pitch: string) => {
+    if (auditionSound) {
+      void strudelEngine.audition({ kind: 'drums', ...auditionSound, note: pitch, orbit: track.orbit });
+      return;
+    }
     void strudelEngine.audition({
       kind: 'melodic',
       token: pitch,

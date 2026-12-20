@@ -75,6 +75,11 @@ export const LanePianoRoll: React.FC<LanePianoRollProps> = ({ track, clipId, lan
       activeStep={activeStep === null ? null : activeStep * factor}
       ghosts={ghosts}
       showVelocity={false}
+      auditionSound={{
+        // A random-choice lane ("hh|oh") previews its first alternative
+        token: lane.sound.split('|')[0].trim(),
+        bank: track.nodes.find((n) => n.type === 'drumPattern')?.params.bank,
+      }}
       defaultOctave={1}
     />
   );

@@ -220,6 +220,9 @@ export interface ClipGrid {
   notes: MelodicNote[];
 }
 
+/** Waveforms offered by "Synth lane": superdough oscillators play the lane's note, so the roll's pitches are what you hear. */
+export const LANE_SYNTHS = ['sawtooth', 'square', 'triangle', 'sine', 'supersaw'] as const;
+
 export const DEFAULT_DRUM_SOUNDS = ['sbd', 'sd', 'cp', 'hh', 'oh'] as const;
 
 export function createDefaultGrid(kind: GridKind): ClipGrid {

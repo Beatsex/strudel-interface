@@ -22,7 +22,7 @@ No install, no account.
 
 **Patch.** Each track is a small patch of modules: sources (notes, drums, chords, synth voice, sampler, raw code), pattern transforms (speed, euclid, scale, groove, variation, time window for zoom, loop and step), and effects (filter with an optional ladder model, envelope, delay, reverb, drive, colour, sidechain duck, OTT squash). Any knob can be modulated by an LFO. Drag a cable end to another port to rewire it, or onto empty canvas to unplug it. Modules have a preview button. The Synth Voice has pulse width with PWM, vibrato, a pitch envelope, noise and FM envelope, and starting sounds like *Wide pad*, *Zap bass*, *PWM strings* or *FM bell*.
 
-**Edit clips.** A drum step sequencer with probability, random choice, repeats, and per-lane volume and mute. Open a drum lane in the piano roll to tune its hits. The piano roll has Draw, Paint, Slice and Select tools, a velocity lane, scale highlighting and 1, 2 or 4 bar loops. Double-click a clip and it opens straight in the editor.
+**Edit clips.** A drum step sequencer with probability, random choice, repeats, and per-lane volume and mute. Open a drum lane in the piano roll to tune its hits, or add a synth lane (sawtooth, square, triangle, sine, supersaw) to play a short synth line inside a drum clip; the roll previews notes with the lane's own sound. The piano roll has Draw, Paint, Slice and Select tools, a velocity lane, scale highlighting and 1, 2 or 4 bar loops. Double-click a clip and it opens straight in the editor.
 
 ![Step sequencer editing a drum clip](docs/screenshots/clip-editor.png)
 
