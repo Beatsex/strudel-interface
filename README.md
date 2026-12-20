@@ -26,6 +26,8 @@ No install, no account.
 
 ![Step sequencer editing a drum clip](docs/screenshots/clip-editor.png)
 
+![Piano roll on a synth lane with a chord progression stamped across one bar](docs/screenshots/piano-roll.png)
+
 **Mix.** Faders read in dB with 0 dB at unity and +6 dB of headroom, plus pan, mute, solo and level meters. Envelope times show in ms or s. Faders and knobs respond to MIDI learn, and changes apply while the music plays.
 
 **Find sounds.** Browse and search the 1,350 sounds in the default sample packs, preview them, and copy their names. Add your own audio files or any Strudel sample pack (`github:user/repo` or a `strudel.json` URL).
@@ -126,6 +128,8 @@ Command line:
 npm run agent -- project new beat.json --name Night
 npm run agent -- track add beat.json --name Beat --kind drums
 npm run agent -- clip add beat.json --track Beat --start 5 --length 1 --grid drums
+npm run agent -- clip set beat.json --clip Beat@1 --grid drums --name Groove   # turn the starter clip into a grid
+npm run agent -- clip remove beat.json --clip Beat@5
 npm run agent -- lane set-step beat.json --clip Beat@5 --lane sd --step 5
 npm run agent -- lane set-pitch beat.json --clip Beat@5 --lane sbd --step 9 --pitch eb2 --length 4 --text
 npm run agent -- help

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isValidProjectDocument, type ProjectDocument } from '../../types/project';
-import { clipAdd, laneAdd, laneSetPitch, laneSetStep, projectNew, trackAdd } from './operations';
+import { clipAdd, clipRemove, clipSet, laneAdd, laneSetPitch, laneSetStep, projectNew, trackAdd } from './operations';
 import type { Applied } from './result';
 
 /** Run Operations in a row, failing the test on the first one that fails. */
@@ -118,5 +118,71 @@ describe('agent operations: clips and lanes', () => {
     expect(project.totalBars).toBe(23);
     expect(result.warnings.join()).toContain('outside the loop');
     expect(project.tracks[0].clips.at(-1)!.grid).toMatchObject({ kind: 'melodic', bars: 4 });
+  });
+
+  describe('clip set and clip remove', () => {
+    const fresh = () => trackAdd(projectNew().project, { name: 'Beat', kind: 'drums' }).project;
+
+    it("turns a new track's starter clip into a grid you can edit, without a second clip", () => {
+      const { project, result } = run(
+        fresh(),
+        (p) => clipSet(p, { clip: 'Beat@1', grid: 'drums', name: 'Groove' }),
+        (p) => laneSetStep(p, { clip: 'Groove', lane: 'sd', step: 5 }),
+      );
+      expect(result.code).toContain('~ ~ ~ ~ sd');
+      const track = project.tracks.find((t) => t.name === 'Beat')!;
+      expect(track.clips).toHaveLength(1);
+      expect(track.clips[0]).toMatchObject({ name: 'Groove', mode: 'grid', startBar: 0, lengthBars: 4 });
+      expect(isValidProjectDocument(project)).toBe(true);
+    });
+
+    it('moves and resizes, refusing an overlap with the other clips and naming them', () => {
+      const two = run(beat(), (p) => clipAdd(p, { track: 'Beat', startBar: 9, lengthBars: 1, grid: 'drums' })).project;
+      const moved = clipSet(two, { clip: 'Beat@9', startBar: 6, lengthBars: 2 });
+      expect(moved.result.ok).toBe(true);
+      expect(moved.result.summary).toContain('moved to bar 6, 2 bars long');
+      const clash = clipSet(two, { clip: 'Beat@9', startBar: 5 });
+      expect(clash.result.ok).toBe(false);
+      expect(clash.result.error!.candidates!.map((c) => c.name)).toEqual(['Beat@5 Clip 2']);
+      expect(clash.project).toBe(two);
+    });
+
+    it('keeps the same kind of grid, replaces a different one, and can switch to code or the patch', () => {
+      const withHit = run(beat(), (p) => laneSetStep(p, { clip: 'Beat@5', lane: 'sd', step: 5 })).project;
+      const same = clipSet(withHit, { clip: 'Beat@5', grid: 'drums' });
+      expect(same.result.summary).toContain('still a drums grid');
+      expect(same.result.code).toContain('sd');
+      const other = clipSet(withHit, { clip: 'Beat@5', grid: 'melodic' });
+      expect(other.result.summary).toContain('now an empty melodic grid');
+      const code = clipSet(withHit, { clip: 'Beat@5', code: 's("bd*4")' });
+      expect(code.result.code).toContain('bd*4');
+      expect(clipSet(code.project, { clip: 'Beat@5', patch: true }).result.summary).toContain("plays the track's patch");
+    });
+
+    it('grows the project when a clip is moved past its end, and warns when it leaves the loop', () => {
+      const { project, result } = clipSet(beat(), { clip: 'Beat@5', startBar: 20 });
+      expect(project.totalBars).toBeGreaterThanOrEqual(20);
+      expect(result.warnings.join(' ')).toContain('outside the loop');
+    });
+
+    it('rejects an empty change, several contents at once and bad numbers', () => {
+      const p = beat();
+      expect(clipSet(p, { clip: 'Beat@5' }).result.error!.message).toContain('Nothing to change');
+      expect(clipSet(p, { clip: 'Beat@5', grid: 'drums', code: 'x' }).result.error!.message).toContain('not several');
+      expect(clipSet(p, { clip: 'Beat@5', startBar: 0 }).result.ok).toBe(false);
+      expect(clipSet(p, { clip: 'Beat@5', lengthBars: 1.5 }).result.ok).toBe(false);
+      expect(clipSet(p, { clip: 'Beat@5', name: '  ' }).result.ok).toBe(false);
+      expect(clipSet(p, { clip: 'Nope@1', name: 'x' }).result.error!.candidates?.length).toBeGreaterThan(0);
+    });
+
+    it('removes a clip and says what is left; an unknown clip lists the candidates', () => {
+      const { project, result } = clipRemove(beat(), { clip: 'Beat@5' });
+      expect(result.summary).toContain('Removed clip Beat@5');
+      expect(result.summary).toContain('1 clip left');
+      expect(project.tracks.find((t) => t.name === 'Beat')!.clips.map((c) => c.startBar)).toEqual([0]);
+      const missing = clipRemove(beat(), { clip: 'Beat@7' });
+      expect(missing.result.ok).toBe(false);
+      expect(missing.result.error!.candidates).toHaveLength(2);
+    });
   });
 });

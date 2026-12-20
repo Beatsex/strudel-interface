@@ -3,6 +3,8 @@ import type { NewTrackKind } from '../store/newTrack';
 import type { GridKind, ProjectDocument } from '../types/project';
 import {
   clipAdd,
+  clipRemove,
+  clipSet,
   laneAdd,
   laneSetPitch,
   laneSetStep,
@@ -133,6 +135,37 @@ export const OPERATIONS: OperationSpec[] = [
         code: a.code as string | undefined,
         name: a.name as string | undefined,
       }),
+  },
+  {
+    name: 'clip set',
+    description: 'Rename, move, resize or re-content a clip (new content replaces the old, except the same kind of grid)',
+    params: [
+      clip,
+      { name: 'name', type: 'string', description: 'New name' },
+      { name: 'start', type: 'number', description: 'New first bar, from 1' },
+      { name: 'length', type: 'number', description: 'New length in bars' },
+      { name: 'grid', type: 'string', oneOf: ['drums', 'melodic'], description: 'Make it an empty step grid of this kind' },
+      { name: 'code', type: 'string', description: 'Make it a code clip with this Strudel code' },
+      { name: 'patch', type: 'boolean', description: 'Make it play the track’s patch' },
+    ],
+    changes: true,
+    run: (p, a) =>
+      clipSet(p, {
+        clip: str(a, 'clip'),
+        name: a.name as string | undefined,
+        startBar: a.start as number | undefined,
+        lengthBars: a.length as number | undefined,
+        grid: a.grid as GridKind | undefined,
+        code: a.code as string | undefined,
+        patch: a.patch === true ? true : undefined,
+      }),
+  },
+  {
+    name: 'clip remove',
+    description: 'Remove a clip from its track',
+    params: [clip],
+    changes: true,
+    run: (p, a) => clipRemove(p, { clip: str(a, 'clip') }),
   },
   {
     name: 'lane add',

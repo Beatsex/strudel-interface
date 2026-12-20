@@ -149,7 +149,7 @@ export function clipAdd(
   if (opts.grid && opts.code !== undefined) return { project, result: failResult('Give a grid or code, not both') };
   const start = opts.startBar - 1;
   const end = start + opts.lengthBars;
-  const overlap = track.found.clips.filter((c) => c.startBar < end && start < c.startBar + c.lengthBars);
+  const overlap = overlapping(track.found, start, end);
   if (overlap.length) {
     return {
       project,
@@ -189,6 +189,107 @@ export function clipAdd(
       code,
       warnings,
     }),
+  };
+}
+
+/** Clips of a Track that bars `start`..`end` (0-based, end exclusive) would overlap, leaving out one Clip. */
+function overlapping(track: Track, start: number, end: number, except?: string) {
+  return track.clips.filter((c) => c.id !== except && c.startBar < end && start < c.startBar + c.lengthBars);
+}
+
+/**
+ * Change a Clip: rename it, move it (`startBar`), resize it (`lengthBars`), or give it other content
+ * (a `grid` of a kind, `code`, or `patch` to play the Track's Patch). New content replaces the old,
+ * except that asking for the kind of grid the Clip already has keeps it.
+ */
+export function clipSet(
+  project: ProjectDocument,
+  opts: { clip: string; name?: string; startBar?: number; lengthBars?: number; grid?: GridKind; code?: string; patch?: boolean },
+): Applied {
+  const hit = resolveClip(project, opts.clip);
+  if ('failed' in hit) return { project, result: hit.failed };
+  const { track, clip } = hit.found;
+  const contents = [opts.grid !== undefined, opts.code !== undefined, opts.patch === true].filter(Boolean).length;
+  if (contents > 1) return { project, result: failResult('Give one of grid, code or patch, not several') };
+  const changes = [opts.name, opts.startBar, opts.lengthBars].filter((v) => v !== undefined).length + contents;
+  if (!changes) return { project, result: failResult('Nothing to change: give name, start, length, grid, code or patch') };
+  if (opts.startBar !== undefined && (!Number.isInteger(opts.startBar) || opts.startBar < 1)) return { project, result: failResult('start counts from 1') };
+  if (opts.lengthBars !== undefined && (!Number.isInteger(opts.lengthBars) || opts.lengthBars < 1)) return { project, result: failResult('length must be 1 or more') };
+  if (opts.name !== undefined && !opts.name.trim()) return { project, result: failResult('name must not be empty') };
+
+  const start = opts.startBar !== undefined ? opts.startBar - 1 : clip.startBar;
+  const length = opts.lengthBars ?? clip.lengthBars;
+  const end = start + length;
+  const clash = overlapping(track, start, end, clip.id);
+  if (clash.length) {
+    return {
+      project,
+      result: failResult(
+        `Bars ${start + 1}-${end} overlap a clip on ${track.name}`,
+        clash.map((c) => ({ id: c.id, name: `${track.name}@${c.startBar + 1} ${c.name}` })),
+      ),
+    };
+  }
+
+  const said: string[] = [];
+  const next: TimelineClip = { ...clip, startBar: start, lengthBars: length };
+  if (opts.name !== undefined) {
+    next.name = opts.name.trim();
+    said.push(`renamed to "${next.name}"`);
+  }
+  if (start !== clip.startBar) said.push(`moved to bar ${start + 1}`);
+  if (length !== clip.lengthBars) said.push(`${length} bar${length === 1 ? '' : 's'} long`);
+  if (opts.grid !== undefined) {
+    if (!(clip.mode === 'grid' && clip.grid?.kind === opts.grid)) {
+      next.grid = { ...createDefaultGrid(opts.grid), bars: gridBarsFor(length) };
+      said.push(`now an empty ${opts.grid} grid`);
+    } else said.push(`still a ${opts.grid} grid`);
+    next.mode = 'grid';
+  } else if (opts.code !== undefined) {
+    next.mode = 'code';
+    next.rawCode = opts.code;
+    said.push('now code');
+  } else if (opts.patch) {
+    next.mode = 'track';
+    said.push("now plays the track's patch");
+  }
+
+  const moved: ProjectDocument = {
+    ...project,
+    totalBars: Math.max(project.totalBars, end),
+    tracks: project.tracks.map((t) =>
+      t.id === track.id
+        ? { ...t, clips: t.clips.map((c) => (c.id === clip.id ? next : c)).sort((a, b) => a.startBar - b.startBar) }
+        : t,
+    ),
+  };
+  const { code, warnings } = trackCode(moved, track.id);
+  if (moved.loopEnabled && (end <= moved.loopStart || start >= moved.loopEnd)) {
+    warnings.push(`Bars ${start + 1}-${end} are outside the loop (bars ${moved.loopStart + 1}-${moved.loopEnd}); the clip is silent while the loop is on`);
+  }
+  return {
+    project: moved,
+    result: okResult(`Clip ${track.name}@${start + 1} "${next.name}": ${said.join(', ')}`, { code, warnings }),
+  };
+}
+
+/** Remove a Clip from its Track. The project keeps its length. */
+export function clipRemove(project: ProjectDocument, opts: { clip: string }): Applied {
+  const hit = resolveClip(project, opts.clip);
+  if ('failed' in hit) return { project, result: hit.failed };
+  const { track, clip } = hit.found;
+  const next: ProjectDocument = {
+    ...project,
+    tracks: project.tracks.map((t) => (t.id === track.id ? { ...t, clips: t.clips.filter((c) => c.id !== clip.id) } : t)),
+  };
+  const { code, warnings } = trackCode(next, track.id);
+  const left = track.clips.length - 1;
+  return {
+    project: next,
+    result: okResult(
+      `Removed clip ${track.name}@${clip.startBar + 1} "${clip.name}" (bars ${clip.startBar + 1}-${clip.startBar + clip.lengthBars}); ${track.name} has ${left} clip${left === 1 ? '' : 's'} left`,
+      { code, warnings },
+    ),
   };
 }
 
