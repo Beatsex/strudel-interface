@@ -1,9 +1,7 @@
-import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { ProjectDocument } from '../types/project';
-import { readProject, writeProject } from './file';
-import { checkArgs, OPERATIONS, type OperationSpec } from './registry';
-import type { Applied, OperationResult } from './core/result';
+import type { OperationResult } from './core/result';
+import { executeOperation } from './execute';
+import { OPERATIONS, type OperationSpec } from './registry';
 
 export interface CliIo {
   out: (text: string) => void;
@@ -53,9 +51,9 @@ export const HELP = [
   ...OPERATIONS.map(usage),
 ].join('\n');
 
-function print(io: CliIo, result: OperationResult, text: boolean, extra: Record<string, unknown> = {}): void {
+function print(io: CliIo, result: OperationResult, text: boolean, output: Record<string, unknown>): void {
   if (!text) {
-    io.out(JSON.stringify({ ...result, ...extra }, null, 2));
+    io.out(JSON.stringify(output, null, 2));
     return;
   }
   const lines = [result.ok ? result.summary : `Error: ${result.summary}`];
@@ -91,40 +89,15 @@ export function runCli(argv: string[], io: CliIo): number {
   const path = resolve(io.cwd, file);
   const opFlags: Record<string, unknown> = { ...flags };
   for (const g of GLOBAL_FLAGS) delete opFlags[g];
-  const checked = checkArgs(spec, opFlags);
-  if ('error' in checked) {
-    io.err(`${checked.error}\n\nUsage:\n${usage(spec)}`);
+  const run = executeOperation(spec, path, opFlags, {
+    dryRun: flags['dry-run'] === true,
+    force: flags.force === true,
+    includeProject: flags.json === true,
+  });
+  if (run.kind === 'usage') {
+    io.err(`${run.message.replace('pass force', 'pass --force')}\n\nUsage:\n${usage(spec)}`);
     return 2;
   }
-
-  let project: ProjectDocument | undefined;
-  if (spec.creates) {
-    if (existsSync(path) && flags.force !== true) {
-      io.err(`${file} exists; pass --force to overwrite it`);
-      return 2;
-    }
-  } else {
-    const read = readProject(path);
-    if ('error' in read) {
-      io.err(read.error);
-      return 2;
-    }
-    project = read.project;
-  }
-
-  const outcome = spec.run(project as ProjectDocument, checked.args);
-  const applied: Applied | null = 'project' in outcome ? outcome : null;
-  const result = applied ? applied.result : (outcome as OperationResult);
-  if (applied && result.ok && spec.changes && flags['dry-run'] !== true) {
-    const written = writeProject(path, applied.project);
-    if (written.error) {
-      print(io, { ...result, ok: false, error: { message: written.error } }, text);
-      return 1;
-    }
-  }
-  const extra: Record<string, unknown> = {};
-  if (flags['dry-run'] === true && spec.changes) extra.dryRun = true;
-  if (flags.json === true && project) extra.project = project;
-  print(io, result, text, extra);
-  return result.ok ? 0 : 1;
+  print(io, run.result, text, run.output);
+  return run.result.ok ? 0 : 1;
 }

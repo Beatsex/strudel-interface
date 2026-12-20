@@ -116,6 +116,31 @@ Domain terms are in [GLOSSARY.md](GLOSSARY.md). Background research: [Strudel te
 
 Built with React 19, TypeScript, Vite, Tailwind CSS 4, Zustand, React Flow and Strudel.
 
+## Agent access
+
+Agents (and scripts) can build and edit **projects** without the browser, through named **operations** on a project JSON file, the same format the app exports and opens. Every operation prints a JSON result: `ok`, a readable `summary`, the compiled Strudel `code` of what changed, parser `warnings`, and on failure an `error` with `candidates` when a name was ambiguous or unknown.
+
+Command line:
+
+```sh
+npm run agent -- project new beat.json --name Night
+npm run agent -- track add beat.json --name Beat --kind drums
+npm run agent -- clip add beat.json --track Beat --start 5 --length 1 --grid drums
+npm run agent -- lane set-step beat.json --clip Beat@5 --lane sd --step 5
+npm run agent -- lane set-pitch beat.json --clip Beat@5 --lane sbd --step 9 --pitch eb2 --length 4 --text
+npm run agent -- help
+```
+
+Clips are named `Track@bar` (bars count from 1) or by name, lanes by their sound. `--dry-run` shows the result without writing; a file is only written when the result is a valid project. Exit codes: 0 done, 1 the operation failed, 2 the call was wrong.
+
+MCP: `npm run agent:mcp` serves the same operations as tools (`project_new`, `lane_set_step`, …) over stdio. With Claude Code, from this folder:
+
+```sh
+claude mcp add patchcycle -- npm run --silent --prefix "$PWD" agent:mcp
+```
+
+File paths are relative to the folder the server was started from. To listen to the result, open the file in the app (Import).
+
 ## Run locally
 
 ```bash
