@@ -9,6 +9,7 @@ import {
   lowestAtOrAbove,
   parseProgression,
   progressionChords,
+  progressionSlices,
   rampVelocities,
   scaleChordTones,
 } from './rollMath';
@@ -129,22 +130,62 @@ describe('chord progressions', () => {
   const major = [0, 2, 4, 5, 7, 9, 11];
   it('parses roman numerals and digits, ignoring case and separators', () => {
     expect(parseProgression('I vi IV V', 7)).toEqual({
-      steps: [0, 5, 3, 4].map((degree) => ({ degree, seventh: false })),
+      steps: [0, 5, 3, 4].map((degree) => ({ degree, seventh: false, weight: 1 })),
     });
     expect(parseProgression('ii7, V7 - I', 7)).toEqual({
       steps: [
-        { degree: 1, seventh: true },
-        { degree: 4, seventh: true },
-        { degree: 0, seventh: false },
+        { degree: 1, seventh: true, weight: 1 },
+        { degree: 4, seventh: true, weight: 1 },
+        { degree: 0, seventh: false, weight: 1 },
       ],
     });
     expect(parseProgression('1 6 4 5', 7)).toEqual(parseProgression('i vi iv v', 7));
+  });
+  it('reads a *n suffix as a relative chord length', () => {
+    expect(parseProgression('vi*3 V7*2 I', 7)).toEqual({
+      steps: [
+        { degree: 5, seventh: false, weight: 3 },
+        { degree: 4, seventh: true, weight: 2 },
+        { degree: 0, seventh: false, weight: 1 },
+      ],
+    });
+    expect(parseProgression('I*8', 7)).toEqual({ steps: [{ degree: 0, seventh: false, weight: 8 }] });
+  });
+  it('rejects lengths outside 1-8 and names the token', () => {
+    for (const bad of ['I*0', 'V*9', 'vi*1.5', 'I*']) {
+      const result = parseProgression(`IV ${bad}`, 7);
+      expect(result).toHaveProperty('error');
+      expect((result as { error: string }).error).toContain(`"${bad}"`);
+    }
   });
   it('rejects unknown tokens, empty input, too many chords and degrees outside the scale', () => {
     expect(parseProgression('I bVII', 7)).toHaveProperty('error');
     expect(parseProgression('   ', 7)).toHaveProperty('error');
     expect(parseProgression(Array(17).fill('I').join(' '), 7)).toHaveProperty('error');
     expect(parseProgression('I VI', 5)).toHaveProperty('error');
+  });
+  it('slices a bar by cumulative weight, matching equal slices when weights are equal', () => {
+    const w = (...weights: number[]) => weights.map((weight) => ({ weight }));
+    expect(progressionSlices(w(1, 1, 1), 16)).toEqual([
+      { from: 0, to: 5 },
+      { from: 5, to: 11 },
+      { from: 11, to: 16 },
+    ]);
+    expect(progressionSlices(w(1, 1, 1, 1), 16)).toEqual([
+      { from: 0, to: 4 },
+      { from: 4, to: 8 },
+      { from: 8, to: 12 },
+      { from: 12, to: 16 },
+    ]);
+    expect(progressionSlices(w(2, 1, 1), 16)).toEqual([
+      { from: 0, to: 8 },
+      { from: 8, to: 12 },
+      { from: 12, to: 16 },
+    ]);
+  });
+  it('returns null when a weighted slice would get no step', () => {
+    expect(progressionSlices(Array(17).fill({ weight: 1 }), 16)).toBeNull();
+    expect(progressionSlices([{ weight: 1 }, ...Array(15).fill({ weight: 8 })], 16)).toBeNull();
   });
   it('stacks diatonic chords on the tonic', () => {
     const parsed = parseProgression('I V vi IV', 7);
