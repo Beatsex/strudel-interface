@@ -348,8 +348,7 @@ export function isValidProjectDocument(value: unknown): value is ProjectDocument
     typeof doc.loopStart !== 'number' ||
     typeof doc.loopEnd !== 'number' ||
     typeof doc.loopEnabled !== 'boolean' ||
-    !Array.isArray(doc.tracks) ||
-    doc.tracks.length === 0
+    !Array.isArray(doc.tracks)
   ) {
     return false;
   }

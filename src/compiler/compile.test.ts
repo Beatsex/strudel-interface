@@ -6,7 +6,7 @@ import { orderDspChain } from './dspOrder';
 import { compileGridToMini } from './compileGrid';
 import { buildStrudelUrl, compileProject } from './compileProject';
 import { extractClipSourcePattern, isLosslessGrid, seedGridFromPattern } from './seedGrid';
-import { clonePreset, PRESET_PROJECTS } from '../store/presets';
+import { clonePreset, emptyProject, PRESET_PROJECTS } from '../store/presets';
 import { useProjectStore } from '../store/useProjectStore';
 import {
   createDefaultGrid,
@@ -426,6 +426,8 @@ describe('safety, eject parity & store graph mutations', () => {
     expect(isValidProjectDocument(clonePreset('midnight-electro'))).toBe(true);
     expect(isValidProjectDocument({ tracks: [{}] })).toBe(false);
     expect(isValidProjectDocument(null)).toBe(false);
+    // The app makes blank projects itself ("New project"), so an exported one must open again
+    expect(isValidProjectDocument(emptyProject())).toBe(true);
   });
 
   it('escapes single quotes and newlines safely and warns on overlapping clips', () => {
