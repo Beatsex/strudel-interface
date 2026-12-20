@@ -1,5 +1,5 @@
 import type { ClipGrid, DrumLane, MelodicNote } from '../types/project';
-import { isTunedLane } from './laneNotes';
+import { isTunedLane, stepLength, stepPitch } from './lane';
 
 /** Mini-notation token for a lane sound; `hh|oh` becomes a random choice `[hh|oh]`. */
 function laneToken(sound: string): string {
@@ -188,12 +188,12 @@ function tunedBar(lane: DrumLane, token: string, barIndex: number, stepsPerBar: 
       note.push('~');
     }
     const next = hits[h + 1] ?? start + stepsPerBar;
-    const len = Math.max(1, Math.min(next - step, start + stepsPerBar - step, Math.round(lane.length?.[step] ?? 1)));
+    const len = Math.max(1, Math.min(next - step, start + stepsPerBar - step, Math.round(stepLength(lane, step))));
     const chance = lane.chance?.[step];
     const drop = chance !== undefined && chance < 0.999 ? `?${Math.round((1 - Math.max(0, chance)) * 100) / 100}` : '';
     const at = len === 1 ? '' : `@${len}`;
     mini.push(`${token}${drop}${at}`);
-    const pitch = lane.pitch?.[step] ?? 'c2';
+    const pitch = stepPitch(lane, step);
     note.push(`${pitch.includes(',') ? `[${pitch}]` : pitch}${at}`);
     cursor = step + len;
   }

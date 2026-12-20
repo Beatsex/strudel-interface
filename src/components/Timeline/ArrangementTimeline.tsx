@@ -429,20 +429,14 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
           width,
           top: 5,
           height: ROW_HEIGHT - 10,
-          backgroundImage: `linear-gradient(90deg, ${track.color}22 0%, ${track.color}0a 55%, transparent 100%)`,
+          backgroundColor: `color-mix(in srgb, ${track.color} 16%, var(--surface-2))`,
         }}
-        className={`absolute rounded-[5px] border bg-[var(--surface-2)] flex flex-col justify-between pl-2.5 pr-2 py-1 cursor-grab active:cursor-grabbing select-none overflow-hidden group transition-colors ${
+        className={`absolute rounded-[5px] border flex flex-col justify-between px-2 py-1 cursor-grab active:cursor-grabbing select-none overflow-hidden group transition-colors ${
           isSelected
             ? 'border-white/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
             : 'border-transparent hover:border-white/25'
         }`}
       >
-        {/* Crisp left hardware track-color bar */}
-        <div
-          className="absolute left-0 top-0 bottom-0 w-[3px]"
-          style={{ backgroundColor: track.color }}
-        />
-
         {/* Top strip */}
         <div className="flex items-center justify-between gap-1 min-w-0">
           <span className="text-[11px] font-semibold text-zinc-100 truncate">
@@ -475,7 +469,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
           {clip.mode === 'code'
             ? clip.rawCode || 'raw strudel...'
             : clip.mode === 'grid'
-              ? `${gridHits} ${clip.grid?.kind === 'melodic' ? 'notes' : 'hits'} · ${clip.grid?.bars ?? 1}B`
+              ? `${gridHits} ${clip.grid?.kind === 'melodic' ? 'notes' : 'hits'}, ${clip.grid?.bars ?? 1}B`
               : clip.mode === 'pattern'
                 ? `"${clip.patternOverride}"`
                 : `${clip.lengthBars} bar${clip.lengthBars > 1 ? 's' : ''}`}
@@ -572,16 +566,14 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                     { label: 'Delete track', danger: true, run: () => deleteTrack(track.id) },
                   ]);
                 }}
-                style={{ height: ROW_HEIGHT }}
+                style={{
+                  height: ROW_HEIGHT,
+                  backgroundColor: isSelected ? `color-mix(in srgb, ${track.color} 14%, transparent)` : undefined,
+                }}
                 className={`relative px-2.5 border-b border-transparent flex items-center gap-2 cursor-pointer transition-colors ${
-                  isSelected ? 'bg-white/[0.065]' : 'hover:bg-white/[0.03]'
+                  isSelected ? '' : 'hover:bg-white/[0.03]'
                 } ${isDimmed ? 'opacity-50' : ''}`}
               >
-                {/* Left selection color bar */}
-                <div
-                  className="absolute left-0 top-0 bottom-0 w-[3px]"
-                  style={{ backgroundColor: isSelected ? track.color : `${track.color}55` }}
-                />
 
                 {/* Activity LED */}
                 <TrackActivityDot trackId={track.id} color={track.color} />
@@ -846,8 +838,12 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
               {/* Hint row matching add-track bar */}
               <div className="h-[34px] px-3 flex items-center gap-2 text-[10px] text-zinc-500">
                 <Plus className="w-3 h-3" />
-                <span>
-                  Double-click a lane to add a clip · Double-click a clip to edit it · Right-click or right-drag deletes clips · Drag a clip's right edge to resize it · Drop a sample on a drum lane
+                <span className="flex gap-x-4 min-w-0 overflow-hidden whitespace-nowrap">
+                  <span>Double-click a lane to add a clip</span>
+                  <span>Double-click a clip to edit it</span>
+                  <span>Right-click or right-drag deletes clips</span>
+                  <span>Drag a clip's right edge to resize it</span>
+                  <span>Drop a sample on a drum lane</span>
                 </span>
               </div>
 

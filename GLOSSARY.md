@@ -4,12 +4,16 @@ A browser-based DAW and modular pattern environment powered by Strudel.
 
 ## Language
 
+**Project**:
+One song: its **Tracks**, **Clips**, tempo and loop, saved as a single JSON file that the app exports and opens.
+_Avoid_: Song, session, document
+
 **Arrangement**:
 The multi-track bar/cycle timeline and active loop window that sequences **Clips** across time.
 _Avoid_: Timeline, song
 
 **Track**:
-A horizontal lane in an **Arrangement** owning one **Patch**, one mixer strip/orbit, and zero or more **Clips**.
+A horizontal strip in an **Arrangement** owning one **Patch**, one mixer strip/orbit, and zero or more **Clips**.
 _Avoid_: Channel, lane
 
 **Clip**:
@@ -28,10 +32,18 @@ _Avoid_: Node, device
 Structured note or drum-step data owned by a **Clip** that compiles one-way into Strudel mini-notation.
 _Avoid_: Sequence data, MIDI clip
 
+**Lane**:
+One sound row of a drum **Grid**: the steps where that sound plays, with optional per-step chance, pitch and length. A **Lane** on a pitched instrument (oscillator, soundfont, wavetable) can hold chords.
+_Avoid_: Channel, row, Track
+
 **Step Sequencer**:
-The drum-oriented editor view for a **Grid**, arranged as sound lanes across quantized steps per bar.
+The drum-oriented editor view for a **Grid**, arranged as **Lanes** across quantized steps per bar.
 _Avoid_: Drum machine, beat grid
 
 **Piano Roll**:
 The pitch-oriented editor view for a **Grid**, arranged as chromatic note rows with variable step durations.
 _Avoid_: Note editor, melody grid
+
+**Operation**:
+A named, validated change to or query of a **Project** that an agent runs from the command line or over MCP.
+_Avoid_: Command, Tool

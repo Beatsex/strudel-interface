@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Piano, Plus, Trash2, Volume2 } from 'lucide-react';
-import { remapLaneSteps, withoutStep } from '../../compiler/laneNotes';
+import { clearBar, firstSound, remapLaneSteps, setStep, updateLane } from '../../compiler/lane';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useProjectStore } from '../../store/useProjectStore';
 import { LANE_SYNTHS, type ClipGrid, type TimelineClip, type Track } from '../../types/project';
@@ -110,7 +110,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
     void strudelEngine.audition({
       kind: 'drums',
       // A random-choice lane ("hh|oh") auditions its first alternative
-      token: sound.split('|')[0].trim(),
+      token: firstSound(sound),
       bank: primaryDrumBank,
       orbit: track.orbit,
     });
@@ -118,35 +118,22 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
 
   const setCell = (laneId: string, localStepIdx: number, mode: 'add' | 'remove') => {
     const absStep = barOffset + localStepIdx;
-    updateClipGrid(track.id, clip.id, (prev) => ({
-      ...prev,
-      drumLanes: prev.drumLanes.map((lane) => {
-        if (lane.id !== laneId) return lane;
-        const has = lane.steps.includes(absStep);
-        if (mode === 'add' && !has) {
-          return { ...lane, steps: [...lane.steps, absStep].sort((a, b) => a - b) };
-        }
-        if (mode === 'remove' && has) return withoutStep(lane, absStep);
-        return lane;
-      }),
-    }));
+    updateClipGrid(track.id, clip.id, (prev) => updateLane(prev, laneId, (lane) => setStep(lane, absStep, mode === 'add')));
   };
 
   /** Alt+click an active step to cycle its play chance: 100% → 75% → 50% → 25% (mini-notation `?`). */
   const cycleChance = (laneId: string, localStepIdx: number) => {
     const absStep = barOffset + localStepIdx;
-    updateClipGrid(track.id, clip.id, (prev) => ({
-      ...prev,
-      drumLanes: prev.drumLanes.map((lane) => {
-        if (lane.id !== laneId || !lane.steps.includes(absStep)) return lane;
-        const current = lane.chance?.[absStep] ?? 1;
-        const next = nextChance(current);
+    updateClipGrid(track.id, clip.id, (prev) =>
+      updateLane(prev, laneId, (lane) => {
+        if (!lane.steps.includes(absStep)) return lane;
+        const next = nextChance(lane.chance?.[absStep] ?? 1);
         const chance = { ...(lane.chance ?? {}) };
         if (next >= 1) delete chance[absStep];
         else chance[absStep] = next;
         return { ...lane, chance };
       }),
-    }));
+    );
   };
 
   /**
@@ -167,9 +154,9 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
         cycleChance(laneId, stepIdx);
         // The pointer stays on the pad, so refresh the hint bar ourselves
         useHintStore.getState().setHint({
-          label: `${lane?.sound ?? ''} · step ${stepIdx + 1}`,
+          label: `${lane?.sound ?? ''}, step ${stepIdx + 1}`,
           value: `${Math.round(next * 100)}% chance`,
-          shortcut: 'Drag = paint · Right-drag = erase · Alt+click = chance',
+          shortcut: 'Drag to paint, right-drag to erase, Alt+click for chance',
           tone: 'active',
         });
       }
@@ -188,17 +175,11 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
   };
 
   const handleRenameLane = (laneId: string, sound: string) => {
-    updateClipGrid(track.id, clip.id, (prev) => ({
-      ...prev,
-      drumLanes: prev.drumLanes.map((l) => (l.id === laneId ? { ...l, sound } : l)),
-    }));
+    updateClipGrid(track.id, clip.id, (prev) => updateLane(prev, laneId, (l) => ({ ...l, sound })));
   };
 
   const patchLane = (laneId: string, patch: Partial<ClipGrid['drumLanes'][number]>) => {
-    updateClipGrid(track.id, clip.id, (prev) => ({
-      ...prev,
-      drumLanes: prev.drumLanes.map((l) => (l.id === laneId ? { ...l, ...patch } : l)),
-    }));
+    updateClipGrid(track.id, clip.id, (prev) => updateLane(prev, laneId, (l) => ({ ...l, ...patch })));
   };
 
   const handleAddLane = (sound = 'rim'): string => {
@@ -253,12 +234,9 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
   };
 
   const handleClear = () => {
-    const barEnd = barOffset + stepsPerBar;
     updateClipGrid(track.id, clip.id, (prev) => ({
       ...prev,
-      drumLanes: prev.drumLanes.map((l) =>
-        l.steps.filter((s) => s >= barOffset && s < barEnd).reduce(withoutStep, l),
-      ),
+      drumLanes: prev.drumLanes.map((l) => clearBar(l, activeBar, stepsPerBar)),
     }));
   };
 
@@ -452,9 +430,9 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                     const isPlayhead = activeStep === stepIdx;
                     const beatAlt = Math.floor(stepIdx / beatGroupSize) % 2 === 1;
                     const groupStart = stepIdx > 0 && stepIdx % beatGroupSize === 0;
-                    const stepHint = hintProps(`${lane.sound} · step ${stepIdx + 1}`, {
+                    const stepHint = hintProps(`${lane.sound}, step ${stepIdx + 1}`, {
                       value: isActive ? `${Math.round(chance * 100)}% chance` : 'off',
-                      shortcut: 'Drag = paint · Right-drag = erase · Alt+click = chance',
+                      shortcut: 'Drag to paint, right-drag to erase, Alt+click for chance',
                       tone: isActive ? 'active' : 'default',
                     });
 

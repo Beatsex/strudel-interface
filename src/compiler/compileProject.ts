@@ -14,6 +14,8 @@ export interface CompiledProjectResult {
   cleanCode: string;
   runtimeCode: string;
   tracks: CompiledTrackResult[];
+  /** Per-track expressions as exported (no UI gain/pan hooks or analyzers). */
+  cleanTracks: CompiledTrackResult[];
   warnings: string[];
   loopLength: number;
 }
@@ -394,6 +396,7 @@ export function compileProject(project: ProjectDocument): CompiledProjectResult 
     cleanCode: clean.code,
     runtimeCode: runtime.code,
     tracks: runtime.tracks,
+    cleanTracks: clean.tracks,
     warnings: runtime.warnings,
     loopLength: runtime.loopLength,
   };

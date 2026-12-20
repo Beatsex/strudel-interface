@@ -26,6 +26,8 @@ No install, no account.
 
 ![Step sequencer editing a drum clip](docs/screenshots/clip-editor.png)
 
+![Piano roll on a synth lane with a chord progression stamped across one bar](docs/screenshots/piano-roll.png)
+
 **Mix.** Faders read in dB with 0 dB at unity and +6 dB of headroom, plus pan, mute, solo and level meters. Envelope times show in ms or s. Faders and knobs respond to MIDI learn, and changes apply while the music plays.
 
 **Find sounds.** Browse and search the 1,350 sounds in the default sample packs, preview them, and copy their names. Add your own audio files or any Strudel sample pack (`github:user/repo` or a `strudel.json` URL).
@@ -115,6 +117,44 @@ Domain terms are in [GLOSSARY.md](GLOSSARY.md). Background research: [Strudel te
 `src-tauri/` wraps the app in [Tauri](https://tauri.app). `npm run tauri:dev` runs it, `npm run tauri:build` bundles it. In the desktop app, saving a project file, the Strudel code or a WAV render opens the operating system's Save dialog, and importing a project or local audio samples opens its Open dialog; in a browser they use downloads and file pickers as before. System webviews built on WebKit (macOS, Linux) have no Web MIDI, so the desktop app ships a bridge: `src/platform/webMidiBridge.ts` provides `navigator.requestMIDIAccess` on top of the `midir` crate in `src-tauri/src/midi.rs`. MIDI learn and Strudel's `.midi()` outputs use it unchanged; on Windows the webview's own Web MIDI is used. Linux builds need ALSA headers (`libasound2-dev`).
 
 Built with React 19, TypeScript, Vite, Tailwind CSS 4, Zustand, React Flow and Strudel.
+
+## Agent access
+
+Agents (and scripts) can build and edit **projects** without the browser, through named **operations** on a project JSON file, the same format the app exports and opens. Every operation prints a JSON result: `ok`, a readable `summary`, the compiled Strudel `code` of what changed, parser `warnings`, and on failure an `error` with `candidates` when a name was ambiguous or unknown.
+
+Command line:
+
+```sh
+npm run agent -- project new beat.json --name Night
+npm run agent -- track add beat.json --name Beat --kind drums
+npm run agent -- clip add beat.json --track Beat --start 5 --length 1 --grid drums
+npm run agent -- clip set beat.json --clip Beat@1 --grid drums --name Groove   # turn the starter clip into a grid
+npm run agent -- clip remove beat.json --clip Beat@5
+npm run agent -- lane set-step beat.json --clip Beat@5 --lane sd --step 5
+npm run agent -- lane set-pitch beat.json --clip Beat@5 --lane sbd --step 9 --pitch eb2 --length 4 --text
+npm run agent -- help
+```
+
+Clips are named `Track@bar` (bars count from 1) or by name, lanes by their sound. `--dry-run` shows the result without writing; a file is only written when the result is a valid project. Exit codes: 0 done, 1 the operation failed, 2 the call was wrong.
+
+MCP: `npm run agent:mcp` serves the same operations as tools (`project_new`, `lane_set_step`, …) over stdio. With Claude Code, from this folder:
+
+```sh
+claude mcp add patchcycle -- npm run --silent --prefix "$PWD" agent:mcp
+```
+
+File paths are relative to the folder the server was started from.
+
+**Hearing the result.** An agent cannot listen to audio, so `render` measures it instead:
+
+```sh
+npm run agent -- render beat.json --text          # about twice the length of the music
+npm run agent -- render beat.json --tracks        # also each track alone (slow)
+```
+
+It renders the loop offline in Node (`node-web-audio-api` stands in for WebAudio; sample packs are fetched on first use) and writes `<name>.wav`, `<name>-spectrogram.png` and `<name>-analysis.json` to `<name>-render/` next to the project, or to `--out`. The result reads out peak and RMS level, loudness (LUFS), clipped samples, silent stretches (with the bar where they start), the balance between low, mid and high energy, and how many hits sit on the 16th-note grid. The spectrogram runs time left to right and frequency bottom to top, so a model that can see images can look at it. Patterns with `?` or `a|b` choices sound a little different on every render. `npm run test:render` renders a real loop as a smoke test.
+
+To listen yourself, open the project file in the app (Import).
 
 ## Run locally
 
