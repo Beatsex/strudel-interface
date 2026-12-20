@@ -17,7 +17,15 @@ const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(naviga
 
 export function matchesShortcut(e: KeyLike, combo: string): boolean {
   const parts = combo.split('+');
-  const key = parts[parts.length - 1];
+  // "Mod++" names the plus key itself
+  const key = combo === '+' || combo.endsWith('++') ? '+' : parts[parts.length - 1];
+  if (parts.includes('Alt')) {
+    // Alt combos match the physical key: Option+digit types symbols on a Mac, and AltGr (Ctrl+Alt) is not Alt.
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey !== parts.includes('Shift')) return false;
+    if (/^[0-9]$/.test(key)) return e.code === `Digit${key}`;
+    if (/^[a-z]$/i.test(key)) return e.code === `Key${key.toUpperCase()}`;
+    return e.key === key;
+  }
   const wantMod = parts.includes('Mod');
   // AltGr arrives as Ctrl+Alt; on e.g. German layouts it is needed to type [ and ].
   const altGr = e.ctrlKey && e.altKey && !e.metaKey && key.length === 1 && !/[a-z0-9]/i.test(key);
@@ -32,7 +40,7 @@ export function matchesShortcut(e: KeyLike, combo: string): boolean {
 }
 
 export function formatShortcut(combo: string): string {
-  return combo.replace('Mod+', IS_MAC ? '⌘' : 'Ctrl+').replace('ArrowLeft', '←').replace('ArrowRight', '→');
+  return combo.replace('Mod+', IS_MAC ? '⌘' : 'Ctrl+').replace('Alt+', IS_MAC ? '⌥' : 'Alt+').replace('ArrowLeft', '←').replace('ArrowRight', '→');
 }
 
 /** Every query word must appear in "group label" (case-insensitive). */

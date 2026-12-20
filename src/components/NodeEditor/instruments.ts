@@ -1,4 +1,4 @@
-import type { NodeParamValues } from '../../types/project';
+import { NODE_TEMPLATES, type NodeParamValues, type PatchNode, type PatchNodeType } from '../../types/project';
 
 const SYNTH_NAMES: Record<string, string> = {
   sbd: 'Synth kick',
@@ -47,3 +47,19 @@ export const SYNTH_SOUNDS: { label: string; params: Partial<NodeParamValues> }[]
   { label: 'PWM strings', params: { waveform: 'pulse', detune: 0, fm: 0, partials: '', pw: 0.5, pwrate: 0.4, pwsweep: 0.3 } },
   { label: 'Pluck bell', params: { waveform: 'sine', detune: 0, fm: 5, fmh: 2, fmdecay: 0.3, fmsustain: 0.1, partials: '' } },
 ].map((s) => sound(s.label, s.params));
+
+/** Effects superdough applies once per note, so a second one in the same chain overwrites the first. */
+const SINGLE_USE_FX: PatchNodeType[] = ['filter', 'envelope', 'delay', 'reverb', 'drive', 'color', 'ott'];
+
+/** The active module that a new `type` would duplicate (a high-pass next to a low-pass does not), if any. */
+export function duplicateFx(nodes: PatchNode[], type: PatchNodeType): PatchNode | undefined {
+  if (!SINGLE_USE_FX.includes(type)) return undefined;
+  const wanted = NODE_TEMPLATES[type].defaultParams.filterType ?? 'lpf';
+  return nodes.find(
+    (n) => n.type === type && !n.bypassed && (type !== 'filter' || (n.params.filterType ?? 'lpf') === wanted),
+  );
+}
+
+export function duplicateFxNotice(existing: PatchNode, type: PatchNodeType): string {
+  return `"${existing.label}" is already in this patch. Superdough applies each ${NODE_TEMPLATES[type].label.toLowerCase()} once per note, so a second one overwrites the first. The new module was added anyway; bypass or delete one.`;
+}

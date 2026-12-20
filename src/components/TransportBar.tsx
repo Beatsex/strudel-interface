@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { openProjectFile } from '../platform/openProjectFile';
+import { saveProjectFile } from '../platform/saveProjectFile';
 import {
   Code2,
   Download,
@@ -16,7 +18,6 @@ import { strudelEngine } from '../engine/strudelEngine';
 import { UndoRedoButtons } from './UndoRedoButtons';
 import { PRESET_PROJECTS } from '../store/presets';
 import { useProjectStore } from '../store/useProjectStore';
-import { isValidProjectDocument } from '../types/project';
 import { ProjectsPopover } from './ProjectsPopover';
 import { MidiLearnButton } from './MidiLearnButton';
 import { SamplesPopover } from './SamplesPopover';
@@ -51,7 +52,6 @@ export const TransportBar: React.FC<TransportBarProps> = ({
   const toggleMixer = useProjectStore((s) => s.toggleMixer);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
 
   const effectiveStart = project.loopEnabled ? project.loopStart : 0;
@@ -118,34 +118,21 @@ export const TransportBar: React.FC<TransportBarProps> = ({
   }, [effectiveStart, loopLength, project.beatsPerCycle]);
 
   const handleExportJson = () => {
-    const blob = new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'project'}.patchcycle.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    saveProjectFile(project).catch(() => setImportError('Could not save project file'));
   };
 
-  const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed: unknown = JSON.parse(String(reader.result));
-        if (!isValidProjectDocument(parsed)) {
-          setImportError('Invalid PatchCycle JSON file');
+  const handleImportJson = () => {
+    openProjectFile()
+      .then((result) => {
+        if (!result) return;
+        if ('error' in result) {
+          setImportError(result.error);
           return;
         }
         setImportError(null);
-        importProject(parsed);
-      } catch {
-        setImportError('Could not parse JSON file');
-      }
-    };
-    reader.readAsText(file);
-    e.target.value = '';
+        importProject(result.doc);
+      })
+      .catch(() => setImportError('Could not open project file'));
   };
 
   return (
@@ -207,19 +194,12 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           <button
             id="import-json-btn"
             type="button"
-            onClick={() => fileInputRef.current?.click()}
+            onClick={handleImportJson}
             title="Import project JSON"
             className="studio-btn p-1.5 rounded text-zinc-300 hover:text-white cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" />
           </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,application/json"
-            onChange={handleImportJson}
-            className="hidden"
-          />
           {importError && (
             <button
               type="button"

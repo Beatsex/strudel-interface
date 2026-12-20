@@ -18,11 +18,11 @@ No install, no account.
 
 ## What you can do
 
-**Arrange.** Tracks and clips on a bar grid with a draggable loop range. Each clip draws its notes or drum hits, so you can read the song at a glance. Double-click a lane to add a clip, drag its right edge to resize it. Click or drag on the bar ruler to move the playhead, even while playing. A Live tab turns the same clips into a scene launcher with next-bar quantised launches.
+**Arrange.** Tracks and clips on a bar grid with a draggable loop range. Each clip draws its notes or drum hits, so you can read the song at a glance. Double-click a lane to add a clip, drag its right edge to resize it. Click or drag on the bar ruler to move the playhead, even while playing. Ctrl/Cmd + mouse wheel zooms the timeline around the pointer (or use the − / + buttons and `Ctrl/Cmd + =`, `-`, `0`), and *Fit* shows all bars at once. A Live tab turns the same clips into a scene launcher with next-bar quantised launches.
 
 **Patch.** Each track is a small patch of modules: sources (notes, drums, chords, synth voice, sampler, raw code), pattern transforms (speed, euclid, scale, groove, variation, time window for zoom, loop and step), and effects (filter with an optional ladder model, envelope, delay, reverb, drive, colour, sidechain duck, OTT squash). Any knob can be modulated by an LFO. Drag a cable end to another port to rewire it, or onto empty canvas to unplug it. Modules have a preview button. The Synth Voice has pulse width with PWM, vibrato, a pitch envelope, noise and FM envelope, and starting sounds like *Wide pad*, *Zap bass*, *PWM strings* or *FM bell*.
 
-**Edit clips.** A drum step sequencer with probability, random choice, repeats, and per-lane volume and mute. Open a drum lane in the piano roll to tune its hits. The piano roll has Draw, Paint, Slice and Select tools, a velocity lane, scale highlighting and 1, 2 or 4 bar loops. Double-click a clip and it opens straight in the editor.
+**Edit clips.** A drum step sequencer with probability, random choice, repeats, and per-lane volume and mute. Open a drum lane in the piano roll to tune its hits, or add a synth lane (sawtooth, square, triangle, sine, supersaw) to play a short synth line inside a drum clip (stack notes on one step for a chord, which shares one length); the roll previews notes with the lane's own sound. The piano roll has Draw, Paint, Slice and Select tools, a velocity lane, scale highlighting and 1, 2 or 4 bar loops. Ctrl/Cmd + mouse wheel over the grid (or the − / + buttons next to *Range*) changes the row height. Double-click a clip and it opens straight in the editor.
 
 ![Step sequencer editing a drum clip](docs/screenshots/clip-editor.png)
 
@@ -87,9 +87,12 @@ Five colour themes, including the light Vellum. Switch with the theme menu above
 | `Ctrl/Cmd+B` (or `D`) | Duplicate the selected clip |
 | `Delete` | Delete the selected clip, module or cable |
 | `Ctrl/Cmd+S` | Save the project in this browser |
+| `Ctrl/Cmd+O` | Open a project from a file (native Open dialog in the desktop app) |
+| `Ctrl/Cmd+Shift+S` | Save the project to a file (native Save dialog in the desktop app) |
 | `Ctrl/Cmd+K` | Command palette (every action, searchable) |
+| `Ctrl/Cmd+=` / `-` / `0` | Zoom the timeline in / out / back to 100% |
 
-FL Studio users also get `F5` (patcher), `F6` / `F7` (step sequencer / piano roll) and `F9` (mixer). In the piano roll, `P` / `B` / `E` / `C` pick the Draw, Paint, Select and Slice tools.
+FL Studio users also get `F5` (patcher), `F6` / `F7` (step sequencer / piano roll) and `F9` (mixer). In the piano roll, `P` / `B` / `E` / `C` / `K` pick the Draw, Paint, Select, Slice and Chord tools. The Chord tool stamps a major, minor, seventh, sus, diminished, augmented or power chord on the pitch you press; drag right to stretch the whole chord. With a Scale highlight set, the picker also offers *Scale triad* and *Scale 7th*, which stack the scale's own notes: pressing the 2nd degree of C major stamps D minor, and a pitch outside the scale stamps nothing. The inversion picker next to it (root position, 1st, 2nd, and 3rd for four-note chords) moves the lowest tones up an octave; near the top of the roll the whole chord drops an octave instead, so the voicing stays intact. With a Scale highlight set, a progression field appears too: type `I V vi IV`, `ii7 V7 I` or `1 6 4 5` (case is ignored, a trailing `7` makes a seventh, `*2` to `*8` gives a chord a longer share: `I*2 V vi IV`) and press *Stamp bar* or Enter to lay the diatonic chords across the visible bar in equal (or weighted) slices, using the chosen inversion, starting on the octave picked in the *Root* menu (the lowest by default); in a clip of several bars, the *Span* menu spreads the progression over all bars instead (*Stamp clip*; a chord that crosses a bar line is struck again at it); the *Replace* checkbox next to the button (on by default) first clears the bar, as one undo step: notes starting in it are removed, and a note that starts earlier is shortened to end at the bar start. Untick it to stamp on top of what is there instead, leaving tones that already sound alone. The chord type, inversion and progression settings are remembered between sessions.
 
 Panel dividers can be dragged, or focused and moved with the arrow keys; double-click resets them.
 
@@ -106,6 +109,10 @@ src/
 ```
 
 Domain terms are in [GLOSSARY.md](GLOSSARY.md). Background research: [Strudel technical notes](docs/research/strudel.md) and [Strudel architecture, in German](docs/research/strudel-architektur-de.md).
+
+## Desktop app
+
+`src-tauri/` wraps the app in [Tauri](https://tauri.app). `npm run tauri:dev` runs it, `npm run tauri:build` bundles it. In the desktop app, saving a project file, the Strudel code or a WAV render opens the operating system's Save dialog, and importing a project or local audio samples opens its Open dialog; in a browser they use downloads and file pickers as before. System webviews built on WebKit (macOS, Linux) have no Web MIDI, so the desktop app ships a bridge: `src/platform/webMidiBridge.ts` provides `navigator.requestMIDIAccess` on top of the `midir` crate in `src-tauri/src/midi.rs`. MIDI learn and Strudel's `.midi()` outputs use it unchanged; on Windows the webview's own Web MIDI is used. Linux builds need ALSA headers (`libasound2-dev`).
 
 Built with React 19, TypeScript, Vite, Tailwind CSS 4, Zustand, React Flow and Strudel.
 

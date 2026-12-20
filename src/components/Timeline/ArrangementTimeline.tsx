@@ -1,33 +1,50 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ChevronsUpDown, Code2, Drum, Music, Plus, Trash2 } from 'lucide-react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Code2, Drum, Minus, Music, Plus, Trash2 } from 'lucide-react';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useTrackTelemetry } from '../../engine/useTrackTelemetry';
 import { formatDb, gainToFader } from '../../engine/units';
+import { droppedSample, isSampleDrag } from '../Browser/dnd';
+import { Knob } from '../ui/Knob';
 import { useProjectStore } from '../../store/useProjectStore';
 import type { TimelineClip, Track } from '../../types/project';
 import { ClipInspectorBar } from './ClipInspectorBar';
 import { useContextMenu } from '../ContextMenu';
 import { clipPreview } from '../../compiler/clipPreview';
+import {
+  BASE_BAR_WIDTH,
+  DEFAULT_ZOOM,
+  TIMELINE_ZOOM_EVENT,
+  ZOOM_STEPS,
+  fitZoom,
+  loadZoom,
+  rulerLabelEvery,
+  saveZoom,
+  stepZoom,
+  zoomAround,
+  type TimelineZoomAction,
+} from './timelineZoom';
 
-const BAR_WIDTH = 72;
+const ZOOM_STORAGE_KEY = 'patchcycle.timelineZoom.v1';
+/** Wheel delta collected before one zoom step: a mouse notch (~100) steps at once, a trackpad pinch needs a few events. */
+const WHEEL_STEP_DELTA = 40;
 
 /** Mini view of the notes or hits a clip plays, under its name like a DAW clip; `children` show when there are none. */
-const ClipPreview: React.FC<{ track: Track; clip: TimelineClip; children: React.ReactNode }> = ({ track, clip, children }) => {
+const ClipPreview: React.FC<{ track: Track; clip: TimelineClip; barWidth: number; children: React.ReactNode }> = ({ track, clip, barWidth, children }) => {
   const events = React.useMemo(
     () => clipPreview(track, clip),
     // Recompute only when what the clip plays changes, not when it moves
     [track.nodes, clip.mode, clip.patternOverride, clip.rawCode, clip.grid, clip.lengthBars],
   );
   if (events.length === 0) return <>{children}</>;
-  const w = clip.lengthBars * BAR_WIDTH;
+  const w = clip.lengthBars * barWidth;
   return (
     <div aria-hidden className="absolute inset-x-0 top-[20px] bottom-[3px] pointer-events-none">
     <svg className="w-full h-full block" viewBox={`0 0 ${w} 100`} preserveAspectRatio="none">
       {events.map((e, i) => (
         <rect
           key={i}
-          x={e.begin * BAR_WIDTH}
-          width={Math.max(2, (e.end - e.begin) * BAR_WIDTH - 1)}
+          x={e.begin * barWidth}
+          width={Math.max(2, (e.end - e.begin) * barWidth - 1)}
           y={(1 - e.row) * 80}
           height={20}
           rx={1}
@@ -96,48 +113,40 @@ type DragState =
       origEnd: number;
     };
 
-/** Track volume as a dB field: drag up/down (0.5 dB per 4 px), arrow keys, double-click for 0 dB. */
-const TrackGainField: React.FC<{ gain: number; name: string; onChange: (gain: number) => void }> = ({ gain, name, onChange }) => {
-  const drag = useRef<{ y: number; db: number } | null>(null);
-  const db = gain > 0 ? 20 * Math.log10(gain) : -60;
-  // the mixer fader tops out at +6 dB (gain 2)
-  const setDb = (d: number) => onChange(d <= -59.5 ? 0 : Math.min(2, 10 ** (Math.round(d * 10) / 200)));
-  return (
-    <div
-      role="slider"
-      tabIndex={0}
-      aria-label={`${name} volume`}
-      aria-valuemin={-60}
-      aria-valuemax={6}
-      aria-valuenow={Math.round(db * 10) / 10}
-      aria-valuetext={formatDb(gain)}
-      title="Volume. Drag up or down, double-click for 0 dB."
-      onClick={(e) => e.stopPropagation()}
-      onPointerDown={(e) => {
-        e.stopPropagation();
-        e.currentTarget.setPointerCapture(e.pointerId);
-        drag.current = { y: e.clientY, db };
-      }}
-      onPointerMove={(e) => drag.current && setDb(Math.max(-60, drag.current.db + (drag.current.y - e.clientY) / 8))}
-      onPointerUp={() => (drag.current = null)}
-      onDoubleClick={(e) => {
-        e.stopPropagation();
-        setDb(0);
-      }}
-      onKeyDown={(e) => {
-        const d = e.key === 'ArrowUp' ? 0.5 : e.key === 'ArrowDown' ? -0.5 : 0;
-        if (d) {
-          e.preventDefault();
-          setDb(Math.max(-60, db + d));
-        }
-      }}
-      className="w-[66px] h-6 px-1 rounded studio-well flex items-center justify-between font-mono text-[10px] tabular-nums text-zinc-300 cursor-ns-resize touch-none hover:text-zinc-100 focus-visible:outline-2 focus-visible:outline-amber-400"
-    >
-      <ChevronsUpDown aria-hidden className="w-2.5 h-2.5 shrink-0 text-zinc-500" />
-      {formatDb(gain)}
-    </div>
-  );
+/** Track volume as a knob in dB (the mixer fader's range, -60 to +6): gain 0 sits at the bottom. */
+const MIN_DB = -60;
+const dbOf = (gain: number) => (gain > 0 ? Math.max(MIN_DB, 20 * Math.log10(gain)) : MIN_DB);
+const gainOf = (db: number) => (db <= MIN_DB + 0.5 ? 0 : Math.min(2, 10 ** (Math.round(db * 10) / 200)));
+const formatPan = (pan: number) => {
+  const pct = Math.round(Math.abs(pan - 0.5) * 200);
+  return pct === 0 ? 'C' : `${pan < 0.5 ? 'L' : 'R'}${pct}`;
 };
+
+const TrackKnobs: React.FC<{ track: Track; onChange: (patch: { gain?: number; pan?: number }) => void }> = ({ track, onChange }) => (
+  <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+    <Knob
+      label={`${track.name} volume`}
+      size={24}
+      min={MIN_DB}
+      max={6}
+      step={0.5}
+      defaultValue={0}
+      value={dbOf(track.mixer.gain)}
+      format={() => formatDb(track.mixer.gain)}
+      onChange={(db) => onChange({ gain: gainOf(db) })}
+    />
+    <Knob
+      label={`${track.name} pan`}
+      size={24}
+      min={0}
+      max={1}
+      defaultValue={0.5}
+      value={track.mixer.pan}
+      format={formatPan}
+      onChange={(pan) => onChange({ pan: Math.round(pan * 100) / 100 })}
+    />
+  </div>
+);
 
 export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
   isPlaying,
@@ -162,21 +171,116 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
 
   const [editingTrackId, setEditingTrackId] = useState<string | null>(null);
   const dragRef = useRef<DragState | null>(null);
+  // Right button held: every clip the pointer passes over is deleted (Ctrl+Z restores)
+  const erasingRef = useRef(false);
+  // The contextmenu event after a delete lands on the lane the clip left: swallow it
+  const lastEraseRef = useRef(0);
+  // Drum track lane a browser sample is hovering over
+  const [dropTrackId, setDropTrackId] = useState<string | null>(null);
   const playheadRef = useRef<HTMLDivElement | null>(null);
 
-  const totalWidth = project.totalBars * BAR_WIDTH;
+  // Horizontal zoom: view-only, kept in localStorage (never in the project or undo history)
+  const [zoom, setZoom] = useState(() => loadZoom(ZOOM_STORAGE_KEY, DEFAULT_ZOOM, ZOOM_STEPS));
+  const barWidth = BASE_BAR_WIDTH * zoom;
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  // Latest zoom for the native listeners, updated as soon as a zoom is requested
+  const zoomRef = useRef(zoom);
+  // scrollLeft to apply once the zoomed width has rendered
+  const pendingScrollRef = useRef<number | null>(null);
+
+  useEffect(() => saveZoom(ZOOM_STORAGE_KEY, zoom), [zoom]);
+
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (el && pendingScrollRef.current !== null) el.scrollLeft = pendingScrollRef.current;
+    pendingScrollRef.current = null;
+  }, [zoom]);
+
+  /** Zoom to `nextZoom`, keeping the bar at `anchorPx` (relative to the visible area; default: its middle) in place. */
+  const zoomTo = useRef((nextZoom: number, anchorPx?: number) => {
+    const el = scrollRef.current;
+    const current = zoomRef.current;
+    if (!el || nextZoom === current) return;
+    const viewportWidth = el.clientWidth;
+    const r = zoomAround({
+      zoom: current,
+      nextZoom,
+      anchorPx: anchorPx ?? viewportWidth / 2,
+      scrollLeft: pendingScrollRef.current ?? el.scrollLeft,
+      totalBars: useProjectStore.getState().project.totalBars,
+      viewportWidth,
+    });
+    zoomRef.current = r.zoom;
+    pendingScrollRef.current = r.scrollLeft;
+    setZoom(r.zoom);
+  }).current;
+
+  const zoomFit = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const next = fitZoom(project.totalBars, el.clientWidth);
+    zoomRef.current = next;
+    if (next === zoom) {
+      el.scrollLeft = 0;
+      return;
+    }
+    pendingScrollRef.current = 0;
+    setZoom(next);
+  };
+  const zoomFitRef = useRef(zoomFit);
+  zoomFitRef.current = zoomFit;
+
+  // Ctrl/Cmd + wheel zooms around the pointer; needs a non-passive native listener to stop the browser zoom
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    let acc = 0;
+    const onWheel = (e: WheelEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      acc += e.deltaY;
+      if (Math.abs(acc) < WHEEL_STEP_DELTA) return;
+      const direction = acc < 0 ? 1 : -1;
+      acc = 0;
+      zoomTo(stepZoom(zoomRef.current, direction), e.clientX - el.getBoundingClientRect().left);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [zoomTo]);
+
+  // Keyboard and command palette (Ctrl/Cmd + = / - / 0, "Timeline: …") zoom around the middle
+  useEffect(() => {
+    const onZoom = (e: Event) => {
+      const action = (e as CustomEvent<TimelineZoomAction>).detail;
+      if (action === 'in') zoomTo(stepZoom(zoomRef.current, 1));
+      else if (action === 'out') zoomTo(stepZoom(zoomRef.current, -1));
+      else if (action === 'reset') zoomTo(DEFAULT_ZOOM);
+      else if (action === 'fit') zoomFitRef.current();
+    };
+    window.addEventListener(TIMELINE_ZOOM_EVENT, onZoom);
+    return () => window.removeEventListener(TIMELINE_ZOOM_EVENT, onZoom);
+  }, [zoomTo]);
+
+  const totalWidth = project.totalBars * barWidth;
   const effectiveStart = project.loopEnabled ? project.loopStart : 0;
+  const labelEvery = rulerLabelEvery(zoom);
 
   // Move the playhead needle imperatively at 60fps without re-rendering timeline clips
   useEffect(() => {
     const setPos = (cycle: number) => {
       if (!playheadRef.current) return;
       const bar = effectiveStart + (loopLength > 0 ? cycle % loopLength : 0);
-      playheadRef.current.style.transform = `translateX(${bar * BAR_WIDTH}px)`;
+      playheadRef.current.style.transform = `translateX(${bar * barWidth}px)`;
     };
     setPos(0);
     return strudelEngine.subscribeTelemetry((frame) => setPos(frame.cycle));
-  }, [effectiveStart, loopLength]);
+  }, [effectiveStart, loopLength, barWidth]);
+
+  useEffect(() => {
+    const stop = () => (erasingRef.current = false);
+    window.addEventListener('pointerup', stop);
+    return () => window.removeEventListener('pointerup', stop);
+  }, []);
 
   const hasSolo = project.tracks.some((t) => t.mixer.solo);
 
@@ -192,7 +296,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
   const handlePointerMove = (e: React.PointerEvent) => {
     const drag = dragRef.current;
     if (!drag) return;
-    const deltaBars = Math.round((e.clientX - drag.startX) / BAR_WIDTH);
+    const deltaBars = Math.round((e.clientX - drag.startX) / barWidth);
 
     if (drag.kind === 'move') {
       const nextStart = Math.max(
@@ -222,7 +326,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
   const scrubTo = (e: React.PointerEvent<HTMLDivElement>) => {
     const x = e.clientX - e.currentTarget.getBoundingClientRect().left;
     const beats = Math.max(1, project.beatsPerCycle);
-    const bar = Math.floor((x / BAR_WIDTH) * beats) / beats;
+    const bar = Math.floor((x / barWidth) * beats) / beats;
     const windowEnd = project.loopEnabled ? project.loopEnd : project.totalBars;
     const clamped = Math.min(Math.max(bar, effectiveStart), windowEnd - 1 / beats);
     strudelEngine.seek(clamped - effectiveStart);
@@ -234,14 +338,33 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
 
   const handleLaneDoubleClick = (track: Track, e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const clickedBar = Math.floor((e.clientX - rect.left) / BAR_WIDTH);
+    const clickedBar = Math.floor((e.clientX - rect.left) / barWidth);
     addClip(track.id, clickedBar, 2);
+  };
+
+  /** A browser sample dropped on a drum track becomes a one-bar grid clip with that sound as its lane. */
+  const dropSample = (track: Track, e: React.DragEvent<HTMLDivElement>) => {
+    const name = droppedSample(e);
+    setDropTrackId(null);
+    if (!name || !track.nodes.some((n) => n.type === 'drumPattern')) return;
+    e.preventDefault();
+    const bar = Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left) / barWidth);
+    addClip(track.id, bar, 1);
+    const clipId = useProjectStore.getState().selectedClipId;
+    if (!clipId) return;
+    updateClip(track.id, clipId, { name });
+    useProjectStore.getState().updateClipGrid(track.id, clipId, (g) => ({
+      ...g,
+      kind: 'drums',
+      drumLanes: [{ id: `lane_${Date.now().toString(36)}`, sound: name, steps: [0] }],
+    }));
+    void strudelEngine.audition({ kind: 'drums', token: name, orbit: track.orbit });
   };
 
   const renderClip = (track: Track, clip: TimelineClip) => {
     const isSelected = selectedTrackId === track.id && selectedClipId === clip.id;
-    const left = clip.startBar * BAR_WIDTH;
-    const width = Math.max(BAR_WIDTH - 4, clip.lengthBars * BAR_WIDTH - 4);
+    const left = clip.startBar * barWidth;
+    const width = Math.max(barWidth - 4, clip.lengthBars * barWidth - 4);
 
     const gridHits = clip.grid
       ? clip.grid.kind === 'drums'
@@ -253,6 +376,16 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
       <div
         key={clip.id}
         onPointerDown={(e) => {
+          if (e.button === 2) {
+            // Right button deletes at once; dragging on keeps deleting. Shift leaves it to the clip menu.
+            e.stopPropagation();
+            if (e.shiftKey) return;
+            erasingRef.current = true;
+            lastEraseRef.current = performance.now();
+            deleteClip(track.id, clip.id);
+            return;
+          }
+          if (e.button !== 0) return;
           selectClip(track.id, clip.id);
           beginPointerDrag(e, {
             kind: 'move',
@@ -267,7 +400,20 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
           e.stopPropagation();
           openClipEditor(track.id, clip.id);
         }}
+        onPointerEnter={(e) => {
+          if (e.buttons === 0) erasingRef.current = false;
+          else if (erasingRef.current) {
+            lastEraseRef.current = performance.now();
+            deleteClip(track.id, clip.id);
+          }
+        }}
         onContextMenu={(e) => {
+          // Shift+Right-Click keeps the clip menu; a plain right click already deleted
+          if (!e.shiftKey) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+          }
           selectClip(track.id, clip.id);
           contextMenu.open(e, [
             { label: 'Edit clip', run: () => openClipEditor(track.id, clip.id) },
@@ -324,7 +470,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
         </div>
 
         {/* Bottom: drawn notes, or a text summary when there is nothing to draw */}
-        <ClipPreview track={track} clip={clip}>
+        <ClipPreview track={track} clip={clip} barWidth={barWidth}>
         <div className="text-[10px] font-mono text-zinc-400 truncate">
           {clip.mode === 'code'
             ? clip.rawCode || 'raw strudel...'
@@ -339,6 +485,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
         {/* Right resize handle */}
         <div
           onPointerDown={(e) => {
+            if (e.button !== 0) return;
             selectClip(track.id, clip.id);
             beginPointerDrag(e, {
               kind: 'resize',
@@ -370,6 +517,40 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
           {/* Ruler corner */}
           <div className="h-7 px-2.5 border-b border-transparent flex items-center justify-between text-[10px] font-semibold text-zinc-400">
             <span>Arrangement</span>
+            <div className="flex items-center gap-0.5">
+              <button
+                type="button"
+                onClick={() => zoomTo(stepZoom(zoom, -1))}
+                disabled={zoom === ZOOM_STEPS[0]}
+                title="Zoom out"
+                aria-label="Zoom out"
+                className="studio-btn w-5 h-5 rounded flex items-center justify-center text-zinc-400 hover:text-zinc-100 disabled:opacity-40 cursor-pointer disabled:cursor-default"
+              >
+                <Minus className="w-3 h-3" />
+              </button>
+              <span className="w-9 text-center font-mono text-zinc-400 tabular-nums" aria-live="polite">
+                {Math.round(zoom * 100)}%
+              </span>
+              <button
+                type="button"
+                onClick={() => zoomTo(stepZoom(zoom, 1))}
+                disabled={zoom === ZOOM_STEPS[ZOOM_STEPS.length - 1]}
+                title="Zoom in"
+                aria-label="Zoom in"
+                className="studio-btn w-5 h-5 rounded flex items-center justify-center text-zinc-400 hover:text-zinc-100 disabled:opacity-40 cursor-pointer disabled:cursor-default"
+              >
+                <Plus className="w-3 h-3" />
+              </button>
+              <button
+                type="button"
+                onClick={zoomFit}
+                title="Fit"
+                aria-label="Fit"
+                className="studio-btn h-5 px-1.5 ml-0.5 rounded text-[10px] font-medium text-zinc-400 hover:text-zinc-100 cursor-pointer"
+              >
+                Fit
+              </button>
+            </div>
             <span className="font-mono text-zinc-500 tabular-nums">{project.tracks.length} {project.tracks.length === 1 ? 'track' : 'tracks'}</span>
           </div>
 
@@ -469,11 +650,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                   >
                     S
                   </button>
-                  <TrackGainField
-                    gain={track.mixer.gain}
-                    name={track.name}
-                    onChange={(gain) => updateTrackMixer(track.id, { gain })}
-                  />
+                  <TrackKnobs track={track} onChange={(patch) => updateTrackMixer(track.id, patch)} />
                   {project.tracks.length > 1 && (
                     <button
                       type="button"
@@ -525,7 +702,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
         </div>
 
         {/* Right Scrollable Arrangement Grid */}
-        <div className="screen flex-1 overflow-x-auto relative bg-[var(--surface-well)]">
+        <div ref={scrollRef} className="screen flex-1 overflow-x-auto relative bg-[var(--surface-well)]">
           <div style={{ width: totalWidth }} className="relative">
             {/* Bar Ruler + Draggable Loop Bracket; click or drag on it to move the playhead */}
             <div
@@ -542,14 +719,14 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
               {Array.from({ length: project.totalBars }, (_, barIdx) => (
                 <div
                   key={barIdx}
-                  style={{ width: BAR_WIDTH }}
+                  style={{ width: barWidth }}
                   className={`border-r px-1.5 pt-1 text-[10px] font-mono shrink-0 tabular-nums ${
                     (barIdx + 1) % 4 === 0
                       ? 'border-transparent text-zinc-300'
                       : 'border-transparent text-zinc-500'
                   }`}
                 >
-                  {barIdx + 1}
+                  {barIdx % labelEvery === 0 ? barIdx + 1 : null}
                 </div>
               ))}
 
@@ -557,8 +734,8 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
               {project.loopEnabled && (
                 <div
                   style={{
-                    left: project.loopStart * BAR_WIDTH,
-                    width: (project.loopEnd - project.loopStart) * BAR_WIDTH,
+                    left: project.loopStart * barWidth,
+                    width: (project.loopEnd - project.loopStart) * barWidth,
                   }}
                   className="absolute top-0 bottom-0 bg-amber-500/12 border-t-2 border-amber-400 pointer-events-none"
                 >
@@ -601,15 +778,15 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                 <>
                   {project.loopStart > 0 && (
                     <div
-                      style={{ left: 0, width: project.loopStart * BAR_WIDTH }}
+                      style={{ left: 0, width: project.loopStart * barWidth }}
                       className="absolute top-0 bottom-0 bg-black/45 pointer-events-none z-10"
                     />
                   )}
                   {project.loopEnd < project.totalBars && (
                     <div
                       style={{
-                        left: project.loopEnd * BAR_WIDTH,
-                        width: (project.totalBars - project.loopEnd) * BAR_WIDTH,
+                        left: project.loopEnd * barWidth,
+                        width: (project.totalBars - project.loopEnd) * barWidth,
                       }}
                       className="absolute top-0 bottom-0 bg-black/45 pointer-events-none z-10"
                     />
@@ -624,8 +801,20 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                     key={track.id}
                     onClick={() => selectTrack(track.id)}
                     onDoubleClick={(e) => handleLaneDoubleClick(track, e)}
+                    onDragOver={(e) => {
+                      if (!isSampleDrag(e) || !track.nodes.some((n) => n.type === 'drumPattern')) return;
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = 'copy';
+                      setDropTrackId(track.id);
+                    }}
+                    onDragLeave={() => setDropTrackId((cur) => (cur === track.id ? null : cur))}
+                    onDrop={(e) => dropSample(track, e)}
                     onContextMenu={(e) => {
-                      const bar = Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left) / BAR_WIDTH);
+                      if (erasingRef.current || performance.now() - lastEraseRef.current < 500) {
+                        e.preventDefault();
+                        return;
+                      }
+                      const bar = Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left) / barWidth);
                       contextMenu.open(e, [
                         { label: `Add clip at bar ${bar + 1}`, run: () => addClip(track.id, bar, 2) },
                         { label: `Play from bar ${bar + 1}`, run: () => strudelEngine.seek(bar - effectiveStart) },
@@ -634,14 +823,14 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                     style={{ height: ROW_HEIGHT }}
                     title="Double-click an empty bar to add a clip"
                     className={`relative border-b border-transparent flex ${
-                      isSelected ? 'bg-white/[0.03]' : 'bg-transparent'
+                      dropTrackId === track.id ? 'bg-amber-400/10 ring-1 ring-inset ring-amber-400/60' : isSelected ? 'bg-white/[0.03]' : 'bg-transparent'
                     }`}
                   >
                     {/* Vertical bar grid lines with subtle 4-bar phrase shading */}
                     {Array.from({ length: project.totalBars }, (_, barIdx) => (
                       <div
                         key={barIdx}
-                        style={{ width: BAR_WIDTH }}
+                        style={{ width: barWidth }}
                         className={`h-full border-r shrink-0 ${
                           (barIdx + 1) % 4 === 0 ? 'border-transparent' : 'border-white/[0.045]'
                         } ${Math.floor(barIdx / 4) % 2 === 1 ? 'bg-white/[0.014]' : ''}`}
@@ -658,14 +847,14 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
               <div className="h-[34px] px-3 flex items-center gap-2 text-[10px] text-zinc-500">
                 <Plus className="w-3 h-3" />
                 <span>
-                  Double-click a lane to add a clip · Double-click a clip to edit it · Drag a clip's right edge to resize it
+                  Double-click a lane to add a clip · Double-click a clip to edit it · Right-click or right-drag deletes clips · Drag a clip's right edge to resize it · Drop a sample on a drum lane
                 </span>
               </div>
 
               {/* Live Playhead Needle */}
               <div
                 ref={playheadRef}
-                style={{ transform: `translateX(${effectiveStart * BAR_WIDTH}px)` }}
+                style={{ transform: `translateX(${effectiveStart * barWidth}px)` }}
                 className={`absolute top-0 bottom-0 w-[1.5px] z-20 pointer-events-none ${
                   isPlaying ? 'bg-amber-400' : 'bg-zinc-600/60'
                 }`}

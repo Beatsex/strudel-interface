@@ -1,8 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { openFiles } from '../platform/openFile';
 import { useMenu } from './useMenu';
 import { Copy, FileAudio, Link2, Plus, Search, Trash2, Upload, Volume2, X } from 'lucide-react';
 import { filterSounds, type SampleSound } from '../engine/sampleCatalog';
 import { strudelEngine } from '../engine/strudelEngine';
+import { startSampleDrag } from './Browser/dnd';
 import { useProjectStore } from '../store/useProjectStore';
 import { sanitizeSampleName, type CustomSampleSource } from '../types/project';
 
@@ -10,8 +12,11 @@ const EMPTY_SAMPLES: CustomSampleSource[] = [];
 // shortcut: renders the first matches only, add list virtualization if people need to scroll thousands
 const MAX_RESULTS = 120;
 
-/** Searchable list of every loaded sound, with preview and copy-name. */
-const SampleBrowser: React.FC = () => {
+/**
+ * Searchable list of every loaded sound, with preview and copy-name. Rows can be dragged out.
+ * `dock`: fills its panel, and one click on a row auditions it.
+ */
+export const SampleBrowser: React.FC<{ dock?: boolean }> = ({ dock = false }) => {
   const [sounds, setSounds] = useState<SampleSound[]>(() => strudelEngine.listSampleSounds());
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
@@ -75,7 +80,7 @@ const SampleBrowser: React.FC = () => {
   }
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className={`flex flex-col gap-1.5 ${dock ? 'flex-1 min-h-0' : ''}`}>
       <label htmlFor="sample-search-input" className="text-[10px] font-semibold text-zinc-400">
         Browse {sounds.length.toLocaleString()} sounds
       </label>
@@ -90,14 +95,24 @@ const SampleBrowser: React.FC = () => {
           className="w-full studio-well border border-white/12 rounded pl-7 pr-2 py-1.5 text-[11px] text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-amber-400/70"
         />
       </div>
-      <ul className="max-h-64 overflow-y-auto flex flex-col" aria-label="Sounds">
+      <ul className={`overflow-y-auto flex flex-col ${dock ? 'flex-1 min-h-0' : 'max-h-64'}`} aria-label="Sounds">
         {matches.slice(0, MAX_RESULTS).map((snd) => (
-          <li key={snd.name} className="group flex items-center gap-1.5 px-1 py-0.5 rounded hover:bg-white/[0.04]">
+          <li
+            key={snd.name}
+            draggable
+            onDragStart={(e) => startSampleDrag(e, snd.name)}
+            onClick={dock ? () => void strudelEngine.audition({ kind: 'drums', token: snd.name }) : undefined}
+            title={dock ? 'Click to audition, drag onto a step sequencer lane or a drum track' : 'Drag onto a step sequencer lane'}
+            className={`group flex items-center gap-1.5 px-1 py-0.5 rounded hover:bg-white/[0.04] ${dock ? 'cursor-pointer active:bg-white/[0.08]' : ''}`}
+          >
             <button
               type="button"
               aria-label={`Preview ${snd.name}`}
               title="Preview"
-              onClick={() => void strudelEngine.audition({ kind: 'drums', token: snd.name })}
+              onClick={(e) => {
+                e.stopPropagation();
+                void strudelEngine.audition({ kind: 'drums', token: snd.name });
+              }}
               className="p-1.5 rounded text-zinc-400 hover:text-amber-300 hover:bg-white/[0.06] cursor-pointer shrink-0"
             >
               <Volume2 className="w-3.5 h-3.5" />
@@ -112,7 +127,10 @@ const SampleBrowser: React.FC = () => {
               type="button"
               aria-label={`Copy name ${snd.name}`}
               title="Copy name"
-              onClick={() => void copyName(snd.name)}
+              onClick={(e) => {
+                e.stopPropagation();
+                void copyName(snd.name);
+              }}
               className="p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] cursor-pointer shrink-0"
             >
               <Copy className="w-3.5 h-3.5" />
@@ -138,7 +156,6 @@ export const SamplesPopover: React.FC = () => {
   const [urlInput, setUrlInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const audioFileRef = useRef<HTMLInputElement | null>(null);
 
   const handleAddUrl = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -157,8 +174,18 @@ export const SamplesPopover: React.FC = () => {
     }
   };
 
-  const handleUploadFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? []);
+  const handleUploadFiles = async () => {
+    let files: File[];
+    try {
+      files = await openFiles({
+        accept: 'audio/*',
+        multiple: true,
+        filters: [{ name: 'Audio', extensions: ['wav', 'mp3', 'ogg', 'flac', 'm4a', 'aac', 'aif', 'aiff', 'webm'] }],
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not open audio files');
+      return;
+    }
     if (files.length === 0) return;
     setBusy(true);
     setError(null);
@@ -182,7 +209,6 @@ export const SamplesPopover: React.FC = () => {
       setError(err instanceof Error ? err.message : 'Failed to load local audio file');
     } finally {
       setBusy(false);
-      e.target.value = '';
     }
   };
 
@@ -263,20 +289,12 @@ export const SamplesPopover: React.FC = () => {
             <button
               type="button"
               disabled={busy}
-              onClick={() => audioFileRef.current?.click()}
+              onClick={() => void handleUploadFiles()}
               className="studio-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded text-[11px] font-medium text-zinc-100 disabled:opacity-45 cursor-pointer shrink-0"
             >
               <Upload className="w-3 h-3 text-emerald-400" />
               Add Audio
             </button>
-            <input
-              ref={audioFileRef}
-              type="file"
-              accept="audio/*"
-              multiple
-              onChange={(e) => void handleUploadFiles(e)}
-              className="hidden"
-            />
           </div>
 
           {error && (

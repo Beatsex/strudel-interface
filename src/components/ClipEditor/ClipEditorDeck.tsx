@@ -1,13 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CopyPlus, FileCode2, Grid3X3, Plus } from 'lucide-react';
+import { CopyPlus, FileCode2, Ghost, Grid3X3, Plus } from 'lucide-react';
 import { compileGridToMini } from '../../compiler/compileGrid';
 import { duplicateLaneBar, isTunedLane } from '../../compiler/laneNotes';
 import { extractClipSourcePattern, isLosslessGrid, seedGridFromPattern } from '../../compiler/seedGrid';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useProjectStore } from '../../store/useProjectStore';
+import { useViewStore } from '../../store/useViewStore';
+import { hintProps } from '../../tooltips';
 import { createDefaultGrid, detectTrackGridKind, type ClipGrid, type GridKind } from '../../types/project';
 import { LanePianoRoll } from './LanePianoRoll';
 import { PianoRoll } from './PianoRoll';
+import { ghostNotesFor } from './rollMath';
 import { StepSequencer } from './StepSequencer';
 
 interface ClipEditorDeckProps {
@@ -37,6 +40,8 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
   const updateClip = useProjectStore((s) => s.updateClip);
   const updateClipGrid = useProjectStore((s) => s.updateClipGrid);
 
+  const showGhostNotes = useViewStore((s) => s.showGhostNotes);
+  const toggleGhostNotes = useViewStore((s) => s.toggleGhostNotes);
   const [activeBar, setActiveBar] = useState(0);
   const [openLaneId, setOpenLaneId] = useState<string | null>(null);
   const [playPos, setPlayPos] = useState<{ bar: number | null; step: number | null }>({
@@ -151,6 +156,11 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
 
   const openLane =
     clip.mode === 'grid' && grid?.kind === 'drums' ? grid.drumLanes.find((l) => l.id === openLaneId) : undefined;
+
+  // After the early return, so no hook: this is a cheap scan of a handful of clips
+  const ghosts = showGhostNotes && (grid?.kind === 'melodic' || openLane)
+    ? ghostNotesFor(project.tracks, track.id, clip, safeActiveBar)
+    : undefined;
 
   const playingGridBar = playPos.bar;
   const activeStep = playPos.step;
@@ -349,6 +359,18 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
 
         {clip.mode === 'grid' && grid ? (
           <div className="flex items-center gap-2">
+            {(grid.kind === 'melodic' || openLane) && (
+              <button
+                type="button"
+                aria-pressed={showGhostNotes}
+                onClick={toggleGhostNotes}
+                {...hintProps('Ghost notes: the other tracks behind this clip', { value: showGhostNotes ? 'on' : 'off', shortcut: 'Alt+V' })}
+                className={`studio-btn flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium cursor-pointer ${showGhostNotes ? 'text-amber-300' : 'text-zinc-400 hover:text-zinc-200'}`}
+              >
+                <Ghost className="w-3 h-3" />
+                <span>Ghost</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={handleEjectToPattern}
@@ -430,19 +452,23 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
         <PianoRoll
           key={clip.id}
           track={track}
+          ghosts={ghosts}
           notes={grid.notes}
           onChangeNotes={(fn) => updateClipGrid(track.id, clip.id, (g) => ({ ...g, notes: fn(g.notes) }))}
           preview={gridMini}
           activeBar={safeActiveBar}
+          bars={grid.bars}
           activeStep={activeStep}
         />
       ) : openLane ? (
         <LanePianoRoll
           key={`${clip.id}:${openLane.id}`}
           track={track}
+          ghosts={ghosts}
           clipId={clip.id}
           lane={openLane}
           stepsPerBar={grid.stepsPerBar}
+          bars={grid.bars}
           activeBar={safeActiveBar}
           activeStep={activeStep}
         />

@@ -104,6 +104,8 @@ declare module '@strudel/webaudio' {
   export function samples(src: string | Record<string, unknown>, baseUrl?: string): Promise<void>;
   export function aliasBank(src: string | Record<string, string>): Promise<void>;
   export function getAnalyserById(id: string | number, fftSize?: number): AnalyserNode | undefined;
+  /** Master output chain of superdough; `destinationGain` is replaced whenever global effects reset. */
+  export function getSuperdoughAudioController(): { output: { destinationGain: AudioNode | null } };
   export function getAnalyzerData(type: 'time' | 'frequency', id: string | number): Float32Array | undefined;
   export const soundMap: {
     get: () => Record<string, unknown>;

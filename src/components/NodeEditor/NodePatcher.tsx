@@ -24,6 +24,7 @@ import { useProjectStore } from '../../store/useProjectStore';
 import { NODE_TEMPLATES, type PatchNodeType } from '../../types/project';
 import { AudioModuleNode, type AudioNodeData } from './AudioModuleNode';
 import { PresetBrowser } from './PresetBrowser';
+import { duplicateFx, duplicateFxNotice } from './instruments';
 import { useContextMenu } from '../ContextMenu';
 
 interface NodePatcherProps {
@@ -96,6 +97,20 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
   const paneRef = useRef<HTMLDivElement | null>(null);
 
   const track = project.tracks.find((t) => t.id === selectedTrackId) ?? project.tracks[0];
+
+  // Adding a second single-use effect still works, but says what will happen instead of staying silent
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 9000);
+    return () => clearTimeout(t);
+  }, [notice]);
+  const addChecked = (type: PatchNodeType, at?: { x: number; y: number }) => {
+    const existing = track ? duplicateFx(track.nodes, type) : undefined;
+    setNotice(existing ? duplicateFxNotice(existing, type) : null);
+    if (at) addNode(track.id, type, at);
+    else addNode(track.id, type);
+  };
 
   // Close Add Module menu on outside click
   useEffect(() => {
@@ -282,7 +297,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
               <button
                 key={t}
                 type="button"
-                onClick={() => addNode(track.id, t)}
+                onClick={() => addChecked(t)}
                 title={`Add ${NODE_TEMPLATES[t].label}: ${NODE_TEMPLATES[t].shortDesc}`}
                 className="studio-btn px-2 py-1 rounded text-[10px] font-medium text-zinc-300 hover:text-white cursor-pointer"
               >
@@ -329,14 +344,18 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
                           key={t}
                           type="button"
                           onClick={() => {
-                            addNode(track.id, t);
+                            addChecked(t);
                             setMenuOpen(false);
                           }}
                           title={NODE_TEMPLATES[t].shortDesc}
                           className="w-full text-left px-2 py-1 rounded text-[11px] text-zinc-200 hover:bg-white/10 hover:text-white transition-colors cursor-pointer flex items-center justify-between gap-1"
                         >
                           <span className="truncate">{NODE_TEMPLATES[t].label}</span>
-                          <Plus className="w-3 h-3 text-zinc-500 shrink-0" />
+                          {duplicateFx(track.nodes, t) ? (
+                            <span className="text-[9px] text-amber-300 shrink-0">in patch</span>
+                          ) : (
+                            <Plus className="w-3 h-3 text-zinc-500 shrink-0" />
+                          )}
                         </button>
                       ))}
                     </div>
@@ -347,6 +366,24 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
           </div>
         </div>
       </div>
+
+      {notice && (
+        <div
+          role="status"
+          className="shrink-0 flex items-start gap-2 px-3 py-1.5 text-[11px] bg-amber-500/10 text-amber-200 border-y border-amber-400/30"
+        >
+          <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+          <span className="flex-1">{notice}</span>
+          <button
+            type="button"
+            aria-label="Dismiss"
+            onClick={() => setNotice(null)}
+            className="shrink-0 text-amber-300 hover:text-white cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* React Flow Interactive Patch Canvas */}
       <div ref={paneRef} className="flex-1 min-h-0 relative">
@@ -379,7 +416,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
               e as React.MouseEvent,
               (['filter', 'envelope', 'delay', 'reverb', 'drive', 'synthVoice', 'notePattern', 'drumPattern'] as PatchNodeType[]).map((type) => ({
                 label: `Add ${NODE_TEMPLATES[type].label}`,
-                run: () => addNode(track.id, type, at),
+                run: () => addChecked(type, at),
               })),
             );
           }}

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { type HintTone, useHintStore } from './store/useHintStore';
 
 const KEY = 'patchcycle.tooltips';
 const EVENT = 'patchcycle:tooltipschange';
@@ -26,4 +27,18 @@ export function useTooltips(): boolean {
     window.addEventListener(EVENT, cb);
     return () => window.removeEventListener(EVENT, cb);
   }, tooltipsEnabled);
+}
+
+export interface HintOptions {
+  value?: string;
+  shortcut?: string;
+  tone?: HintTone;
+}
+
+/** Spread onto any element: hovering it shows `label` (and value / shortcut) in the hint bar. */
+export function hintProps(label: string, opts: HintOptions = {}) {
+  return {
+    onPointerEnter: () => useHintStore.getState().setHint({ label, ...opts }),
+    onPointerLeave: () => useHintStore.getState().clearHint(),
+  };
 }

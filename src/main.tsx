@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import { useProjectStore } from './store/useProjectStore';
 import { decodeShareCode, readAutosave, readShareCodeFromUrl, writeAutosave } from './store/persistence';
+import { installWebMidiBridge } from './platform/webMidiBridge';
 import { restoreTheme } from './theme';
 import './index.css';
 
@@ -26,6 +27,8 @@ useProjectStore.subscribe((state, prev) => {
   clearTimeout(autosaveTimer);
   autosaveTimer = setTimeout(() => writeAutosave(useProjectStore.getState().project), 500);
 });
+
+installWebMidiBridge();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

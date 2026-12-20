@@ -5,10 +5,14 @@ import { type Command, filterCommands, formatShortcut, isTypingTarget, matchesSh
 import { PRESET_PROJECTS } from '../store/presets';
 import { strudelEngine } from '../engine/strudelEngine';
 import { saveCurrentProject } from './ProjectsPopover';
+import { openProjectFile } from '../platform/openProjectFile';
+import { saveProjectFile } from '../platform/saveProjectFile';
 import { THEMES, applyTheme } from '../theme';
 import { setTooltips, tooltipsEnabled } from '../tooltips';
 import { useProjectStore } from '../store/useProjectStore';
+import { useViewStore } from '../store/useViewStore';
 import { NODE_TEMPLATES, type PatchNodeType } from '../types/project';
+import { TIMELINE_ZOOM_EVENT, type TimelineZoomAction } from './Timeline/timelineZoom';
 
 interface CommandPaletteProps {
   isPlaying: boolean;
@@ -29,6 +33,8 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
     const next = project.tracks[i + delta];
     if (next) selectTrack(next.id);
   };
+  const zoomTimeline = (action: TimelineZoomAction) =>
+    window.dispatchEvent(new CustomEvent<TimelineZoomAction>(TIMELINE_ZOOM_EVENT, { detail: action }));
 
   return [
     { id: 'transport.toggle', group: 'Transport', label: isPlaying ? 'Stop' : 'Play', shortcut: 'Space', run: () => (isPlaying ? onStop() : void onPlay()) },
@@ -71,9 +77,43 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
       },
     },
     { id: 'project.save', group: 'Project', label: 'Save project in this browser', shortcut: 'Mod+S', run: () => saveCurrentProject() },
+    {
+      id: 'project.saveFile',
+      group: 'Project',
+      label: 'Save project to file…',
+      shortcut: 'Mod+Shift+S',
+      run: () => void saveProjectFile(useProjectStore.getState().project).catch((err) => console.error('[saveFile] could not save project', err)),
+    },
+    {
+      id: 'project.openFile',
+      group: 'Project',
+      label: 'Open project from file…',
+      shortcut: 'Mod+O',
+      run: () =>
+        void openProjectFile()
+          .then((result) => {
+            if (!result) return;
+            if ('error' in result) alert(result.error);
+            else s().importProject(result.doc);
+          })
+          .catch((err) => console.error('[openFile] could not open project', err)),
+    },
+    { id: 'focus.patch', group: 'Focus', label: 'Focus patcher', shortcut: 'Alt+1', run: () => s().setBottomTab('patch') },
+    { id: 'focus.clip', group: 'Focus', label: 'Focus clip editor', shortcut: 'Alt+2', run: () => s().setBottomTab('clip') },
+    { id: 'focus.live', group: 'Focus', label: 'Focus live launcher', shortcut: 'Alt+3', run: () => s().setBottomTab('live') },
+    { id: 'focus.mixer', group: 'Focus', label: 'Toggle mixer', shortcut: 'Alt+4', run: () => s().toggleMixer() },
+    { id: 'focus.code', group: 'Focus', label: 'Toggle Strudel code panel', shortcut: 'Alt+5', run: () => s().toggleCodeInspector() },
+    { id: 'view.meters', group: 'View', label: 'Toggle MiniMeters', shortcut: 'Alt+M', run: () => useViewStore.getState().toggleMiniMeters() },
+    { id: 'view.browser', group: 'View', label: 'Toggle browser dock', shortcut: 'Alt+B', run: () => useViewStore.getState().toggleBrowser() },
+    { id: 'view.ghost', group: 'View', label: 'Toggle ghost notes in the piano roll', shortcut: 'Alt+V', run: () => useViewStore.getState().toggleGhostNotes() },
     { id: 'view.fl.patch', group: 'View', label: 'Show patcher', shortcut: 'F5', run: () => s().setBottomTab('patch') },
     { id: 'view.fl.steps', group: 'View', label: 'Show step sequencer / piano roll', shortcut: 'F6', keys: ['F7'], run: () => s().setBottomTab('clip') },
     { id: 'view.fl.mixer', group: 'View', label: 'Toggle mixer', shortcut: 'F9', run: () => s().toggleMixer() },
+    // Mod++ covers layouts with a separate plus key (e.g. German); Mod+= is the US key
+    { id: 'timeline.zoomIn', group: 'Timeline', label: 'Zoom in', shortcut: 'Mod+=', keys: ['Mod++'], run: () => zoomTimeline('in') },
+    { id: 'timeline.zoomOut', group: 'Timeline', label: 'Zoom out', shortcut: 'Mod+-', run: () => zoomTimeline('out') },
+    { id: 'timeline.zoomReset', group: 'Timeline', label: 'Reset zoom', shortcut: 'Mod+0', run: () => zoomTimeline('reset') },
+    { id: 'timeline.fit', group: 'Timeline', label: 'Fit', run: () => zoomTimeline('fit') },
     ...(Object.keys(NODE_TEMPLATES) as PatchNodeType[]).map((type) => ({
       id: `module.add.${type}`,
       group: 'Module',

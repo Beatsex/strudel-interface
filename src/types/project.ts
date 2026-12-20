@@ -37,6 +37,8 @@ export interface ParamMod {
   rate: number;
   min: number;
   max: number;
+  /** Step the LFO into this many values per cycle (`.segment(n)`); left out = read once per event. */
+  seg?: number;
 }
 
 export interface NodeParamValues {
@@ -91,6 +93,8 @@ export interface NodeParamValues {
   filterType?: 'lpf' | 'hpf' | 'bpf';
   /** Analog-style ladder model for the low-pass (`.ftype('ladder')`). */
   ladder?: boolean;
+  /** Low-pass model (`.ftype()`); takes over from `ladder` when set. */
+  ftype?: '12db' | 'ladder' | '24db';
   cutoff?: number;
   resonance?: number;
   envDepth?: number;
@@ -215,6 +219,9 @@ export interface ClipGrid {
   drumLanes: DrumLane[];
   notes: MelodicNote[];
 }
+
+/** Waveforms offered by "Synth lane": superdough oscillators play the lane's note, so the roll's pitches are what you hear. */
+export const LANE_SYNTHS = ['sawtooth', 'square', 'triangle', 'sine', 'supersaw'] as const;
 
 export const DEFAULT_DRUM_SOUNDS = ['sbd', 'sd', 'cp', 'hh', 'oh'] as const;
 

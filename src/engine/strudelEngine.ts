@@ -1,4 +1,5 @@
 import * as strudelCore from '@strudel/core';
+import { saveFile } from '../platform/saveFile';
 import { evalScope, ref, repl, type StrudelHap, type StrudelReplInstance, type StrudelReplState } from '@strudel/core';
 import * as strudelDraw from '@strudel/draw';
 import * as strudelMini from '@strudel/mini';
@@ -9,6 +10,7 @@ import {
   aliasBank,
   getAnalyzerData,
   getAudioContext,
+  getSuperdoughAudioController,
   initAudio,
   registerSynthSounds,
   registerZZFXSounds,
@@ -19,7 +21,7 @@ import {
   webaudioOutput,
 } from '@strudel/webaudio';
 import { liveParams, mixerKey } from './liveParams';
-import { stripAnalyzers } from './stripAnalyzers';
+import { createMasterTap, stripAnalyzers, type MasterTap } from './stripAnalyzers';
 import { renderWav } from './renderWav';
 import { catalogFromSoundMap, type SampleSound } from './sampleCatalog';
 
@@ -209,6 +211,24 @@ class StrudelEngine {
     setMultiChannelOrbits(enabled);
   }
 
+  private masterTap: MasterTap | null = null;
+
+  /**
+   * Left/right analysers on the master output, or null before audio starts.
+   * Superdough builds a fresh output node whenever it resets its global effects (every eval),
+   * so the tap is re-attached whenever that node changed.
+   */
+  getMasterTap(): MasterTap | null {
+    if (!this.audioReady) return null;
+    const node = getSuperdoughAudioController()?.output?.destinationGain;
+    if (!node) return null;
+    if (this.masterTap?.source !== node) {
+      this.masterTap?.dispose();
+      this.masterTap = createMasterTap(getAudioContext(), node);
+    }
+    return this.masterTap;
+  }
+
   /** The pattern currently loaded in the scheduler, for visualizers. */
   getPattern(): { queryArc: (begin: number, end: number) => StrudelHap[] } | null {
     return this.instance?.scheduler?.pattern ?? null;
@@ -246,14 +266,7 @@ class StrudelEngine {
         cycles: Math.max(1, cycles),
         multiChannelOrbits: this.multiChannelOrbits,
       });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${name}.wav`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      await saveFile(blob, `${name}.wav`, [{ name: 'WAV audio', extensions: ['wav'] }]);
     } finally {
       // superdough closed the live AudioContext; the next play() builds and unlocks a fresh one
       this.audioReady = false;
@@ -359,6 +372,8 @@ class StrudelEngine {
     token: string;
     synth?: string;
     bank?: string;
+    /** Pitch for a drums-kind preview: a tuned drum lane plays its sample or synth at this note. */
+    note?: string;
     orbit?: number;
     /** Extra superdough params (e.g. fmi, detune) so the preview sounds like the module. */
     extra?: Record<string, unknown>;
@@ -374,6 +389,7 @@ class StrudelEngine {
     if (params.kind === 'drums') {
       value = { s: token, gain: 0.8, orbit };
       if (params.bank?.trim()) value.bank = params.bank.trim();
+      if (params.note?.trim()) value.note = params.note.trim();
       duration = 0.35;
     } else {
       const synth = params.synth?.trim();
