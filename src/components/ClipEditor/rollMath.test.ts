@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TimelineClip, Track } from '../../types/project';
-import { CHORD_TYPES, chordTones, chordTypeLabel, ghostNotesFor, rampVelocities, scaleChordTones } from './rollMath';
+import { CHORD_TYPES, chordTones, chordTypeLabel, ghostNotesFor, invertChord, rampVelocities, scaleChordTones } from './rollMath';
 
 const clip = (id: string, startBar: number, lengthBars: number, notes: Array<[string, number, number]>, bars: 1 | 2 | 4 = 1): TimelineClip => ({
   id,
@@ -87,5 +87,29 @@ describe('scaleChordTones', () => {
   });
   it('chordTypeLabel is null for a stack it does not know', () => {
     expect(chordTypeLabel([60, 61, 62])).toBeNull();
+  });
+});
+
+describe('invertChord', () => {
+  const cMajor = [60, 64, 67];
+  it('moves the lowest tones up an octave', () => {
+    expect(invertChord(cMajor, 0)).toEqual([60, 64, 67]);
+    expect(invertChord(cMajor, 1)).toEqual([64, 67, 72]); // E G C
+    expect(invertChord(cMajor, 2)).toEqual([67, 72, 76]); // G C E
+    expect(invertChord([60, 64, 67, 70], 3)).toEqual([70, 72, 76, 79]); // C7, 3rd inversion
+  });
+  it('wraps the inversion number around the number of tones', () => {
+    expect(invertChord(cMajor, 3)).toEqual(cMajor);
+    expect(invertChord(cMajor, 4)).toEqual(invertChord(cMajor, 1));
+  });
+  it('drops the whole chord, not single tones, to stay under the top row', () => {
+    // B diminished triad 1st inversion would reach 71 + 12 = 83 > top; the shape is kept
+    expect(invertChord([59, 62, 65], 1, 65)).toEqual([62, 65, 71].map((m) => m - 12));
+    const out = invertChord([60, 64, 67], 2, 70);
+    expect(out).toEqual([55, 60, 64]);
+    expect(out.map((m, i) => (i ? m - out[i - 1] : 0))).toEqual([0, 5, 4]);
+  });
+  it('never shifts below MIDI 0', () => {
+    expect(Math.min(...invertChord([2, 6, 9], 2, 5))).toBeGreaterThanOrEqual(0);
   });
 });

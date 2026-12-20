@@ -126,3 +126,20 @@ export function chordTypeLabel(midis: number[]): string | null {
   const steps = sorted.map((m) => m - sorted[0]);
   return CHORD_TYPES.find((c) => c.intervals.length === steps.length && c.intervals.every((iv, i) => iv === steps[i]))?.label ?? null;
 }
+
+/**
+ * Inverts a root-position chord (lowest tone first): the lowest `inversion` tones move up an octave.
+ * If that pushes the top tone above `topMidi`, the whole chord drops by octaves so the voicing stays intact.
+ * `inversion` wraps around the number of tones.
+ */
+export function invertChord(tones: number[], inversion: number, topMidi = Infinity): number[] {
+  const n = tones.length;
+  const k = n === 0 ? 0 : ((inversion % n) + n) % n;
+  if (k === 0) return tones;
+  const out = [...tones.slice(k), ...tones.slice(0, k).map((m) => m + 12)];
+  let shift = 0;
+  while (Math.max(...out) - shift > topMidi && Math.min(...out) - shift - 12 >= 0) shift += 12;
+  return out.map((m) => m - shift);
+}
+
+export const INVERSION_LABELS = ['Root position', '1st inversion', '2nd inversion', '3rd inversion'] as const;

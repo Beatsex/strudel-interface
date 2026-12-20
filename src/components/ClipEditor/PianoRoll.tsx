@@ -11,6 +11,8 @@ import {
   chordTypeLabel,
   type ChordTypeId,
   type GhostNote,
+  INVERSION_LABELS,
+  invertChord,
   rampVelocities,
   scaleChordTones,
 } from './rollMath';
@@ -137,6 +139,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   const [tool, setTool] = useState<Tool>('draw');
   // 'scale3' / 'scale4': diatonic triads / sevenths of the Scale highlight
   const [chordType, setChordType] = useState<ChordTypeId | 'scale3' | 'scale4'>('maj');
+  const [inversion, setInversion] = useState(0);
   const tools = allowChords ? TOOLS : TOOLS.filter((t) => t.id !== 'chord');
   // A lane switched to a sample sound can no longer hold chords
   useEffect(() => {
@@ -215,6 +218,10 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   }, [scaleRoot]);
   // With the Scale highlight off there is no scale to follow: a scale chord falls back to major
   const effectiveChord: typeof chordType = rootPc < 0 && chordType.startsWith('scale') ? 'maj' : chordType;
+  const chordSize =
+    effectiveChord === 'scale3' ? 3 : effectiveChord === 'scale4' ? 4 : (CHORD_TYPES.find((c) => c.id === effectiveChord)?.intervals.length ?? 3);
+  // A 3-note chord has two inversions: a choice made on a 4-note chord is clamped, not lost
+  const effectiveInversion = Math.min(inversion, chordSize - 1);
 
   const handleCellClick = (pitch: string, localStep: number) => {
     const absStep = barOffset + localStep;
@@ -294,19 +301,22 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     let named: number[] | null;
     if (effectiveChord === 'scale3' || effectiveChord === 'scale4') {
       const intervals = SCALE_INTERVALS[scaleMode] ?? SCALE_INTERVALS.minor;
-      const size = effectiveChord === 'scale3' ? 3 : 4;
-      tones = scaleChordTones(rootMidi, rootPc, intervals, size, top);
-      named = scaleChordTones(rootMidi, rootPc, intervals, size);
-      if (!tones || !named) {
+      named = scaleChordTones(rootMidi, rootPc, intervals, effectiveChord === 'scale3' ? 3 : 4);
+      if (!named) {
         hint({ label: `${pitch} is not in the ${scaleRoot} ${scaleMode} scale`, shortcut: 'Press a highlighted row, or pick a fixed chord type', tone: 'warn' });
         return [];
       }
+      tones = effectiveInversion ? invertChord(named, effectiveInversion, top) : scaleChordTones(rootMidi, rootPc, intervals, effectiveChord === 'scale3' ? 3 : 4, top);
     } else {
-      tones = chordTones(rootMidi, effectiveChord, top);
       named = chordTones(rootMidi, effectiveChord);
+      tones = effectiveInversion ? invertChord(named, effectiveInversion, top) : chordTones(rootMidi, effectiveChord, top);
     }
+    if (!tones) return [];
     const quality = chordTypeLabel(named);
-    if (quality) hint({ label: `${pitch} ${quality}`, value: tones.map(pitchName).join(' '), tone: 'active' });
+    if (quality) {
+      const inv = effectiveInversion ? `, ${INVERSION_LABELS[effectiveInversion]}` : '';
+      hint({ label: `${pitch} ${quality}${inv}`, value: tones.map(pitchName).join(' '), tone: 'active' });
+    }
     const stamped = tones
       .map((midi): MelodicNote => ({ id: newNoteId(), pitch: pitchName(midi), step, length }))
       // A tone already sounding at that pitch and time stays as it is
@@ -582,6 +592,20 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                   </option>
                 ))}
               </optgroup>
+            </select>
+          )}
+          {tool === 'chord' && (
+            <select
+              aria-label="Chord inversion"
+              value={effectiveInversion}
+              onChange={(e) => setInversion(Number(e.target.value))}
+              className="studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-amber-300 focus:outline-none focus:border-amber-400/70 cursor-pointer"
+            >
+              {INVERSION_LABELS.slice(0, chordSize).map((label, i) => (
+                <option key={label} value={i} className="bg-[var(--surface-2)] text-zinc-100">
+                  {label}
+                </option>
+              ))}
             </select>
           )}
           {/* Octave range control */}
