@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  firstSound,
   hasStepCollision,
   isPolyLane,
   laneNeedsResync,
@@ -7,7 +8,7 @@ import {
   notesToLane,
   scaleNotes,
   syncChordLengths,
-} from '../../compiler/laneNotes';
+} from '../../compiler/lane';
 import { useProjectStore } from '../../store/useProjectStore';
 import type { DrumLane, MelodicNote, Track } from '../../types/project';
 import { PianoRoll } from './PianoRoll';
@@ -91,7 +92,7 @@ export const LanePianoRoll: React.FC<LanePianoRollProps> = ({ track, clipId, lan
       allowChords={poly}
       auditionSound={{
         // A random-choice lane ("hh|oh") previews its first alternative
-        token: lane.sound.split('|')[0].trim(),
+        token: firstSound(lane.sound),
         bank: track.nodes.find((n) => n.type === 'drumPattern')?.params.bank,
       }}
       defaultOctave={1}

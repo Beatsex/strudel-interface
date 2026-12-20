@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CopyPlus, FileCode2, Ghost, Grid3X3, Plus } from 'lucide-react';
 import { compileGridToMini } from '../../compiler/compileGrid';
-import { duplicateLaneBar, isTunedLane } from '../../compiler/laneNotes';
+import { duplicateLaneBar, isTunedLane } from '../../compiler/lane';
 import { extractClipSourcePattern, isLosslessGrid, seedGridFromPattern } from '../../compiler/seedGrid';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useProjectStore } from '../../store/useProjectStore';

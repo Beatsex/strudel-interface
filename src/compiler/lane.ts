@@ -1,7 +1,9 @@
-import { LANE_SYNTHS, type DrumLane, type MelodicNote } from '../types/project';
+import { LANE_SYNTHS, type ClipGrid, type DrumLane, type MelodicNote } from '../types/project';
 import { noteMidi } from './clipPreview';
 
-const BASE_PITCH = 'c2';
+/** The sample root: a step with no stored pitch plays this, and a step with no stored length lasts DEFAULT_LENGTH. */
+export const DEFAULT_PITCH = 'c2';
+export const DEFAULT_LENGTH = 1;
 
 type StepMap<T> = Record<number, T> | undefined;
 
@@ -17,18 +19,33 @@ export function isTunedLane(lane: DrumLane): boolean {
 
 const POLY_SOUND = /^(?:gm|wt)_/;
 
+/** A random-choice sound (`hh|oh`) auditions, previews and classifies by its first alternative. */
+export function firstSound(sound: string): string {
+  return sound.split('|')[0].trim();
+}
+
 /**
  * Lanes on a pitched instrument (oscillator, soundfont or wavetable) can hold chords: one step stores
  * several pitches as `"c3,e3,g3"`. Sample lanes stay at one hit per step, the higher pitch winning.
  */
 export function isPolyLane(lane: DrumLane): boolean {
-  const first = lane.sound.split('|')[0].trim();
+  const first = firstSound(lane.sound);
   return (LANE_SYNTHS as readonly string[]).includes(first) || POLY_SOUND.test(first);
+}
+
+/** The pitch string stored for a step (a chord is `"c3,e3,g3"`), or the sample root when none is stored. */
+export function stepPitch(lane: DrumLane, step: number): string {
+  return lane.pitch?.[step] ?? DEFAULT_PITCH;
+}
+
+/** The length in steps stored for a step, or the default of one step. */
+export function stepLength(lane: DrumLane, step: number): number {
+  return lane.length?.[step] ?? DEFAULT_LENGTH;
 }
 
 /** The pitches stored for a step, lowest first. */
 export function stepPitches(lane: DrumLane, step: number): string[] {
-  return (lane.pitch?.[step] ?? BASE_PITCH).split(',').map((p) => p.trim()).filter(Boolean);
+  return stepPitch(lane, step).split(',').map((p) => p.trim()).filter(Boolean);
 }
 
 /** Distinct pitches (by MIDI number, first spelling wins) as one stored string, lowest first. */
@@ -51,6 +68,25 @@ export function withoutStep(lane: DrumLane, step: number): DrumLane {
   if (lane.pitch) out.pitch = without(lane.pitch, step);
   if (lane.length) out.length = without(lane.length, step);
   return out;
+}
+
+/** Switch one hit on or off. Switching on keeps the steps sorted; a step already in the wanted state returns the lane itself. */
+export function setStep(lane: DrumLane, step: number, on: boolean): DrumLane {
+  const has = lane.steps.includes(step);
+  if (on) return has ? lane : { ...lane, steps: [...lane.steps, step].sort((a, b) => a - b) };
+  return has ? withoutStep(lane, step) : lane;
+}
+
+/** Remove every hit of one bar, with its chance, pitch and length. */
+export function clearBar(lane: DrumLane, bar: number, stepsPerBar: number): DrumLane {
+  const start = bar * stepsPerBar;
+  return lane.steps.filter((s) => s >= start && s < start + stepsPerBar).reduce(withoutStep, lane);
+}
+
+/** Apply `fn` to one lane of a drum grid. An unknown lane id returns the grid itself. */
+export function updateLane(grid: ClipGrid, laneId: string, fn: (lane: DrumLane) => DrumLane): ClipGrid {
+  if (!grid.drumLanes.some((l) => l.id === laneId)) return grid;
+  return { ...grid, drumLanes: grid.drumLanes.map((l) => (l.id === laneId ? fn(l) : l)) };
 }
 
 /** Copy one bar onto another: the destination's hits and their pitch/length/chance are replaced, not merged. */
@@ -115,9 +151,9 @@ export function laneToNotes(lane: DrumLane): MelodicNote[] {
   return [...new Set(lane.steps)]
     .sort((a, b) => a - b)
     .flatMap((step) => {
-      const length = lane.length?.[step] ?? 1;
+      const length = stepLength(lane, step);
       // A chord left over from a synth lane whose sound was changed shows as its highest tone, like a collision
-      if (!poly) return [{ id: `${lane.id}:${step}`, pitch: stepPitches(lane, step).at(-1) ?? BASE_PITCH, step, length }];
+      if (!poly) return [{ id: `${lane.id}:${step}`, pitch: stepPitches(lane, step).at(-1) ?? DEFAULT_PITCH, step, length }];
       return stepPitches(lane, step).map((pitch) => ({ id: `${lane.id}:${step}:${pitch}`, pitch, step, length }));
     });
 }
@@ -143,9 +179,9 @@ export function notesToLane(lane: DrumLane, notes: MelodicNote[]): DrumLane {
       ? group
       : [group.reduce((best, n) => ((noteMidi(n.pitch) ?? 0) > (noteMidi(best.pitch) ?? 0) ? n : best))];
     const joined = joinPitches(chosen.map((n) => n.pitch));
-    if (joined.includes(',') || noteMidi(joined) !== noteMidi(BASE_PITCH)) pitch[step] = joined;
+    if (joined.includes(',') || noteMidi(joined) !== noteMidi(DEFAULT_PITCH)) pitch[step] = joined;
     const len = Math.max(...chosen.map((n) => n.length));
-    if (len !== 1) length[step] = len;
+    if (len !== DEFAULT_LENGTH) length[step] = len;
   }
   const { pitch: _p, length: _l, chance, ...rest } = lane;
   const out: DrumLane = { ...rest, steps };
@@ -163,7 +199,7 @@ function laneShape(lane: DrumLane): string {
       const all = joinPitches(stepPitches(lane, s)).split(',');
       // Only a poly lane plays (and shows) every chord tone
       const pitches = (isPolyLane(lane) ? all : all.slice(-1)).map((p) => noteMidi(p) ?? p);
-      return [s, pitches, lane.length?.[s] ?? 1, lane.chance?.[s] ?? 1];
+      return [s, pitches, stepLength(lane, s), lane.chance?.[s] ?? 1];
     }),
   );
 }
@@ -202,10 +238,15 @@ export function syncChordLengths(prev: MelodicNote[], next: MelodicNote[]): Melo
   return target.size ? next.map((n) => (target.has(n.step) ? { ...n, length: target.get(n.step)! } : n)) : next;
 }
 
+/** True when both lanes play the same: occupied steps only, defaults spelled out, a chord compared by its tones. */
+export function playsSame(a: DrumLane, b: DrumLane): boolean {
+  return laneShape(a) === laneShape(b);
+}
+
 /**
  * True when the stored lane no longer matches the piano roll's local notes (undo, step-sequencer edits).
  * Must be false for laneToNotes(lane), or the resync in LanePianoRoll would loop.
  */
 export function laneNeedsResync(lane: DrumLane, notes: MelodicNote[]): boolean {
-  return laneShape(notesToLane(lane, notes)) !== laneShape(lane);
+  return !playsSame(notesToLane(lane, notes), lane);
 }

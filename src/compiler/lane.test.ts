@@ -1,10 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { duplicateLaneBar, hasStepCollision, isPolyLane, isTunedLane, laneNeedsResync, laneToNotes, notesToLane, remapLaneSteps, scaleNotes, syncChordLengths, withoutStep } from './laneNotes';
+import {
+  clearBar,
+  DEFAULT_LENGTH,
+  DEFAULT_PITCH,
+  duplicateLaneBar,
+  firstSound,
+  hasStepCollision,
+  isPolyLane,
+  isTunedLane,
+  laneNeedsResync,
+  laneToNotes,
+  notesToLane,
+  playsSame,
+  remapLaneSteps,
+  scaleNotes,
+  setStep,
+  stepLength,
+  stepPitch,
+  syncChordLengths,
+  updateLane,
+  withoutStep,
+} from './lane';
 import { compileGridToMini } from './compileGrid';
 import { createDefaultGrid } from '../types/project';
-import type { DrumLane } from '../types/project';
+import type { ClipGrid, DrumLane } from '../types/project';
 
-describe('laneNotes', () => {
+describe('lane', () => {
   it('withoutStep drops the step and its pitch, length and chance', () => {
     const lane = { id: 'l', sound: 'bd', steps: [0, 4], pitch: { 4: 'eb2' }, length: { 4: 3 }, chance: { 4: 0.5 } };
     expect(withoutStep(lane, 4)).toEqual({ id: 'l', sound: 'bd', steps: [0], pitch: {}, length: {}, chance: {} });
@@ -147,6 +168,65 @@ describe('laneNotes', () => {
       // a tone dropped onto a chord of another length: the longest wins
       const joined = [...prev.slice(0, 2), { id: 'c', pitch: 'g3', step: 0, length: 1 }];
       expect(syncChordLengths(prev, joined).map((n) => n.length)).toEqual([2, 2, 2]);
+    });
+  });
+
+  describe('step helpers', () => {
+    const lane: DrumLane = { id: 'l', sound: 'bd', steps: [0, 4, 20], pitch: { 4: 'eb2' }, length: { 4: 3 }, chance: { 4: 0.5 } };
+
+    it('stepPitch and stepLength fall back to the sample root and one step', () => {
+      expect(stepPitch(lane, 0)).toBe(DEFAULT_PITCH);
+      expect(stepPitch(lane, 4)).toBe('eb2');
+      expect(stepLength(lane, 0)).toBe(DEFAULT_LENGTH);
+      expect(stepLength(lane, 4)).toBe(3);
+    });
+
+    it('firstSound takes the first alternative of a random choice', () => {
+      expect(firstSound('hh|oh')).toBe('hh');
+      expect(firstSound(' sawtooth ')).toBe('sawtooth');
+    });
+
+    it('setStep adds sorted, ignores a repeat and removes with the step data', () => {
+      expect(setStep({ ...lane, steps: [0, 8] }, 4, true).steps).toEqual([0, 4, 8]);
+      expect(setStep(lane, 4, true)).toBe(lane);
+      expect(setStep(lane, 7, false)).toBe(lane);
+      expect(setStep(lane, 4, false)).toEqual({ id: 'l', sound: 'bd', steps: [0, 20], pitch: {}, length: {}, chance: {} });
+    });
+
+    it('a step switched off and on again starts fresh at the sample root', () => {
+      const back = setStep(setStep(lane, 4, false), 4, true);
+      expect(stepPitch(back, 4)).toBe(DEFAULT_PITCH);
+      expect(stepLength(back, 4)).toBe(DEFAULT_LENGTH);
+    });
+
+    it('clearBar removes only that bar, 8 or 16 steps wide', () => {
+      expect(clearBar(lane, 0, 16).steps).toEqual([20]);
+      expect(clearBar(lane, 1, 16).steps).toEqual([0, 4]);
+      expect(clearBar(lane, 2, 8).steps).toEqual([0, 4]);
+    });
+
+    it('updateLane changes one lane and hands back the grid itself for an unknown id', () => {
+      const grid: ClipGrid = { ...createDefaultGrid('drums'), drumLanes: [lane, { id: 'm', sound: 'sd', steps: [] }] };
+      const next = updateLane(grid, 'm', (l) => ({ ...l, sound: 'rim' }));
+      expect(next.drumLanes.map((l) => l.sound)).toEqual(['bd', 'rim']);
+      expect(next.drumLanes[0]).toBe(lane);
+      expect(updateLane(grid, 'nope', (l) => l)).toBe(grid);
+    });
+  });
+
+  describe('playsSame', () => {
+    it('compares what plays, not how it is stored', () => {
+      const a: DrumLane = { id: 'l', sound: 'bd', steps: [4, 0] };
+      const b: DrumLane = { id: 'l', sound: 'bd', steps: [0, 4], pitch: { 4: 'c2' }, length: { 0: 1 } };
+      expect(playsSame(a, b)).toBe(true);
+      expect(playsSame(a, { ...a, pitch: { 4: 'g2' } })).toBe(false);
+      expect(playsSame(a, { ...a, length: { 4: 2 } })).toBe(false);
+    });
+
+    it('holds as a round-trip law for mono and poly lanes', () => {
+      const mono: DrumLane = { id: 'l', sound: '808', steps: [0, 8], pitch: { 8: 'eb2' }, length: { 8: 4 } };
+      const poly: DrumLane = { id: 'p', sound: 'supersaw', steps: [0, 8], pitch: { 0: 'c3,e3,g3', 8: 'f3' }, length: { 0: 2 } };
+      for (const l of [mono, poly]) expect(playsSame(notesToLane(l, laneToNotes(l)), l)).toBe(true);
     });
   });
 });
