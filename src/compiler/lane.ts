@@ -44,7 +44,7 @@ export function stepLength(lane: DrumLane, step: number): number {
 }
 
 /** The pitches stored for a step, lowest first. */
-export function stepPitches(lane: DrumLane, step: number): string[] {
+function stepPitches(lane: DrumLane, step: number): string[] {
   return stepPitch(lane, step).split(',').map((p) => p.trim()).filter(Boolean);
 }
 
@@ -106,15 +106,6 @@ export function duplicateLaneBar(lane: DrumLane, fromBar: number, toBar: number,
   }
   out.steps = steps.sort((a, b) => a - b);
   return out;
-}
-
-/** Rescale note positions and lengths, e.g. ×2 to show an 8-step lane in the 16-step roll, ×0.5 back. */
-export function scaleNotes(notes: MelodicNote[], factor: number): MelodicNote[] {
-  return notes.map((n) => ({
-    ...n,
-    step: Math.floor(n.step * factor),
-    length: Math.max(1, Math.round(n.length * factor)),
-  }));
 }
 
 /** Switch grid resolution: hits keep their pitch, explicit lengths scale; chance is dropped as before. */
@@ -204,49 +195,7 @@ function laneShape(lane: DrumLane): string {
   );
 }
 
-/**
- * Notes the lane cannot store as drawn. A sample lane keeps one hit per step, so two notes on a step
- * collide; a poly lane (chords) only collides on the same pitch twice or on chord tones of unequal length.
- */
-export function hasStepCollision(notes: MelodicNote[], poly = false): boolean {
-  if (!poly) return new Set(notes.map((n) => n.step)).size !== notes.length;
-  const seen = new Map<number, { pitches: Set<number | string>; length: number }>();
-  for (const n of notes) {
-    const key = noteMidi(n.pitch) ?? n.pitch;
-    const at = seen.get(n.step);
-    if (!at) seen.set(n.step, { pitches: new Set([key]), length: n.length });
-    else if (at.pitches.has(key) || at.length !== n.length) return true;
-    else at.pitches.add(key);
-  }
-  return false;
-}
-
-/**
- * A chord has one length. After an edit, give every note on a step the length of whichever note was just
- * resized (compared by id with `prev`), else the longest, so stretching one tone stretches the chord.
- */
-export function syncChordLengths(prev: MelodicNote[], next: MelodicNote[]): MelodicNote[] {
-  const before = new Map(prev.map((n) => [n.id, n.length]));
-  const groups = new Map<number, MelodicNote[]>();
-  for (const n of next) groups.set(n.step, [...(groups.get(n.step) ?? []), n]);
-  const target = new Map<number, number>();
-  for (const [step, group] of groups) {
-    if (group.length < 2 || group.every((n) => n.length === group[0].length)) continue;
-    const resized = group.find((n) => before.has(n.id) && before.get(n.id) !== n.length);
-    target.set(step, resized ? resized.length : Math.max(...group.map((n) => n.length)));
-  }
-  return target.size ? next.map((n) => (target.has(n.step) ? { ...n, length: target.get(n.step)! } : n)) : next;
-}
-
 /** True when both lanes play the same: occupied steps only, defaults spelled out, a chord compared by its tones. */
 export function playsSame(a: DrumLane, b: DrumLane): boolean {
   return laneShape(a) === laneShape(b);
-}
-
-/**
- * True when the stored lane no longer matches the piano roll's local notes (undo, step-sequencer edits).
- * Must be false for laneToNotes(lane), or the resync in LanePianoRoll would loop.
- */
-export function laneNeedsResync(lane: DrumLane, notes: MelodicNote[]): boolean {
-  return !playsSame(notesToLane(lane, notes), lane);
 }

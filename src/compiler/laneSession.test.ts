@@ -128,4 +128,49 @@ describe('createLaneSession', () => {
       expect(s.adopt(written, spb)).toBe(false);
     }
   });
+
+  it('rebuilds only for a lane that plays differently', () => {
+    const lane: DrumLane = { id: 'l', sound: 'sd', steps: [4], chance: { 4: 0.5 } };
+    const s = createLaneSession(lane, 16);
+    expect(s.adopt({ ...lane, pitch: {} }, 16)).toBe(false);
+    expect(s.adopt({ ...lane, pitch: { 4: 'eb2' } }, 16)).toBe(true);
+    expect(s.adopt({ ...lane, steps: [4, 8], pitch: { 4: 'eb2' } }, 16)).toBe(true);
+  });
+
+  it('on an 8-step lane, a one-step roll note snaps to a full grid step', () => {
+    const s = createLaneSession({ id: 'l', sound: 'bd', steps: [2] }, 8);
+    const out = s.edit(move(s.notes[0].id, { step: 13, length: 1 }));
+    expect(out.steps).toEqual([6]);
+    expect(s.settle()).toBe(true);
+    expect(s.notes[0]).toMatchObject({ step: 12, length: 2 });
+  });
+
+  describe('chords in poly lanes', () => {
+    const synth = (): DrumLane => ({ id: 'p', sound: 'supersaw', steps: [0], pitch: { 0: 'c3,e3' }, length: { 0: 2 } });
+    const add = (pitch: string, length = 2) => (notes: MelodicNote[]) => [...notes, { id: 'new', pitch, step: 0, length }];
+
+    it('a new chord tone is kept, the same pitch twice collapses on release', () => {
+      const s = createLaneSession(synth(), 16);
+      expect(s.edit(add('g3')).pitch).toEqual({ 0: 'c3,e3,g3' });
+      expect(s.settle()).toBe(false);
+      expect(s.edit((n) => [...n, { id: 'dup', pitch: 'g3', step: 0, length: 2 }]).pitch).toEqual({ 0: 'c3,e3,g3' });
+      expect(s.notes).toHaveLength(4);
+      expect(s.settle()).toBe(true);
+      expect(s.notes).toHaveLength(3);
+    });
+
+    it('shortening one tone shortens the chord', () => {
+      const s = createLaneSession(synth(), 16);
+      const out = s.edit(move(s.notes[0].id, { length: 1 }));
+      expect(s.notes.map((n) => n.length)).toEqual([1, 1]);
+      expect(out.length).toBeUndefined();
+    });
+
+    it('a tone dropped onto a chord of another length takes the longest', () => {
+      const s = createLaneSession(synth(), 16);
+      const out = s.edit(add('g3', 1));
+      expect(s.notes.map((n) => n.length)).toEqual([2, 2, 2]);
+      expect(out.length).toEqual({ 0: 2 });
+    });
+  });
 });
