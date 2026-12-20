@@ -55,8 +55,9 @@ export const MidiLearnButton: React.FC = () => {
       setListening(true);
       setError(null);
       return true;
-    } catch {
-      setError('MIDI access was denied');
+    } catch (err) {
+      // The desktop bridge rejects with the backend's message (e.g. no ALSA sequencer); a browser with a denied prompt gives none
+      setError(typeof err === 'string' && err ? `MIDI unavailable: ${err}` : 'MIDI access was denied');
       return false;
     }
   };

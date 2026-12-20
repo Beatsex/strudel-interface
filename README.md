@@ -111,7 +111,7 @@ Domain terms are in [GLOSSARY.md](GLOSSARY.md). Background research: [Strudel te
 
 ## Desktop app
 
-`src-tauri/` wraps the app in [Tauri](https://tauri.app). `npm run tauri:dev` runs it, `npm run tauri:build` bundles it. In the desktop app, saving a project file, the Strudel code or a WAV render opens the operating system's Save dialog, and importing a project or local audio samples opens its Open dialog; in a browser they use downloads and file pickers as before. Web MIDI is not available in every system webview (WebKit lacks it).
+`src-tauri/` wraps the app in [Tauri](https://tauri.app). `npm run tauri:dev` runs it, `npm run tauri:build` bundles it. In the desktop app, saving a project file, the Strudel code or a WAV render opens the operating system's Save dialog, and importing a project or local audio samples opens its Open dialog; in a browser they use downloads and file pickers as before. System webviews built on WebKit (macOS, Linux) have no Web MIDI, so the desktop app ships a bridge: `src/platform/webMidiBridge.ts` provides `navigator.requestMIDIAccess` on top of the `midir` crate in `src-tauri/src/midi.rs`. MIDI learn and Strudel's `.midi()` outputs use it unchanged; on Windows the webview's own Web MIDI is used. Linux builds need ALSA headers (`libasound2-dev`).
 
 Built with React 19, TypeScript, Vite, Tailwind CSS 4, Zustand, React Flow and Strudel.
 
