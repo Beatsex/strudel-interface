@@ -211,6 +211,26 @@ export function progressionSlices(steps: { weight: number }[], totalSteps: numbe
   return slices;
 }
 
+/**
+ * Cuts slices at bar lines: the roll keeps every note inside one bar, so a chord that spans a
+ * bar line becomes one note per bar (struck again at the line). `index` is the slice it came from.
+ */
+export function splitAtBars(
+  slices: Array<{ from: number; to: number }>,
+  stepsPerBar: number,
+): Array<{ from: number; to: number; index: number }> {
+  const out: Array<{ from: number; to: number; index: number }> = [];
+  slices.forEach(({ from, to }, index) => {
+    let start = from;
+    while (start < to) {
+      const end = Math.min(to, (Math.floor(start / stepsPerBar) + 1) * stepsPerBar);
+      out.push({ from: start, to: end, index });
+      start = end;
+    }
+  });
+  return out;
+}
+
 /** Lowest MIDI note with pitch class `pc` that is at or above `floorMidi`. */
 export function lowestAtOrAbove(pc: number, floorMidi: number): number {
   return floorMidi + ((((pc - floorMidi) % 12) + 12) % 12);

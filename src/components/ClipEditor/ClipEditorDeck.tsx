@@ -457,6 +457,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
           onChangeNotes={(fn) => updateClipGrid(track.id, clip.id, (g) => ({ ...g, notes: fn(g.notes) }))}
           preview={gridMini}
           activeBar={safeActiveBar}
+          bars={grid.bars}
           activeStep={activeStep}
         />
       ) : openLane ? (
@@ -467,6 +468,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
           clipId={clip.id}
           lane={openLane}
           stepsPerBar={grid.stepsPerBar}
+          bars={grid.bars}
           activeBar={safeActiveBar}
           activeStep={activeStep}
         />

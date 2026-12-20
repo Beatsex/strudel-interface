@@ -13,6 +13,7 @@ import {
   progressionSlices,
   rampVelocities,
   scaleChordTones,
+  splitAtBars,
 } from './rollMath';
 
 const clip = (id: string, startBar: number, lengthBars: number, notes: Array<[string, number, number]>, bars: 1 | 2 | 4 = 1): TimelineClip => ({
@@ -250,5 +251,22 @@ describe('clearBar', () => {
     const out = clear(input);
     expect(straddle.length).toBe(6);
     expect(out.map((n) => n.id)).toEqual(['x', 'a', 'z']);
+  });
+});
+
+describe('splitAtBars', () => {
+  it('leaves slices inside one bar alone', () => {
+    expect(splitAtBars([{ from: 0, to: 8 }, { from: 8, to: 16 }], 16)).toEqual([
+      { from: 0, to: 8, index: 0 },
+      { from: 8, to: 16, index: 1 },
+    ]);
+  });
+  it('cuts a slice at every bar line it crosses and remembers its chord', () => {
+    expect(splitAtBars([{ from: 0, to: 24 }, { from: 24, to: 48 }], 16)).toEqual([
+      { from: 0, to: 16, index: 0 },
+      { from: 16, to: 24, index: 0 },
+      { from: 24, to: 32, index: 1 },
+      { from: 32, to: 48, index: 1 },
+    ]);
   });
 });

@@ -20,6 +20,7 @@ import {
   progressionChords,
   rampVelocities,
   scaleChordTones,
+  splitAtBars,
 } from './rollMath';
 import { loadChordPrefs, saveChordPrefs } from './chordPrefs';
 
@@ -28,6 +29,8 @@ interface PianoRollProps {
   notes: MelodicNote[];
   onChangeNotes: (fn: (notes: MelodicNote[]) => MelodicNote[]) => void;
   activeBar: number;
+  /** Bars in the clip, for stamping a progression across all of them (default 1). */
+  bars?: number;
   activeStep: number | null;
   /** Show the velocity lane (hidden for drum lanes). */
   showVelocity?: boolean;
@@ -114,6 +117,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   notes,
   onChangeNotes,
   activeBar,
+  bars = 1,
   activeStep,
   showVelocity = true,
   defaultOctave = 2,
@@ -234,6 +238,9 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   const [progressionText, setProgressionText] = useState(() => loadChordPrefs().progressionText);
   const [progressionTonic, setProgressionTonic] = useState<number | null>(() => loadChordPrefs().progressionTonic);
   const [replaceBar, setReplaceBar] = useState(true);
+  // Stamp over the whole clip instead of the visible bar (not remembered: it depends on the clip)
+  const [spanClip, setSpanClip] = useState(false);
+  const spanAll = spanClip && bars > 1;
   useEffect(() => {
     saveChordPrefs({ chordType, inversion, progressionText, progressionTonic });
   }, [chordType, inversion, progressionText, progressionTonic]);
@@ -259,35 +266,37 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
       hint({ label: parsed.error, shortcut: 'Example: I V vi IV, ii7 V7 I or I*2 V vi IV', tone: 'warn' });
       return;
     }
-    const slices = progressionSlices(parsed.steps, STEPS);
+    const span = spanAll ? bars * STEPS : STEPS;
+    const spanStart = spanAll ? 0 : barOffset;
+    const slices = progressionSlices(parsed.steps, span);
     if (!slices) {
-      hint({ label: 'Too many chords for one bar', shortcut: 'Shorten the *n lengths or drop a chord', tone: 'warn' });
+      hint({ label: spanAll ? 'Too many chords for this clip' : 'Too many chords for one bar', shortcut: 'Shorten the *n lengths or drop a chord', tone: 'warn' });
       return;
     }
     const top = noteMidi(pitchRows[0]?.pitch) ?? Infinity;
     const bottom = noteMidi(pitchRows[pitchRows.length - 1]?.pitch) ?? 36;
     const tonic = effectiveTonic ?? lowestAtOrAbove(rootPc, bottom);
     const chords = progressionChords(parsed.steps, tonic, rootPc, intervals, effectiveChord === 'scale4' ? 4 : 3, effectiveInversion, top);
-    // With Replace on, the bar is emptied first, so only the notes that survive can block a tone
-    const kept = replaceBar ? clearBar(notes, barOffset, STEPS) : notes;
+    // With Replace on, the range is emptied first, so only the notes that survive can block a tone
+    const kept = replaceBar ? clearBar(notes, spanStart, span) : notes;
     const stamped: MelodicNote[] = [];
-    chords.forEach((tones, i) => {
-      const { from, to } = slices[i];
-      const step = barOffset + from;
+    // The roll keeps notes inside one bar: a chord crossing a bar line is struck again at it
+    for (const { from, to, index } of splitAtBars(slices, STEPS)) {
+      const step = spanStart + from;
       const length = to - from;
-      for (const midi of tones) {
+      for (const midi of chords[index]) {
         const pitch = pitchName(midi);
         // A tone already sounding at that pitch and time stays as it is
         if (kept.some((o) => o.pitch === pitch && step < o.step + o.length && o.step < step + length)) continue;
         stamped.push({ id: newNoteId(), pitch, step, length });
       }
-    });
+    }
     if (stamped.length === 0) {
-      hint({ label: 'Nothing to stamp: those chords already sound in this bar', tone: 'warn' });
+      hint({ label: `Nothing to stamp: those chords already sound in this ${spanAll ? 'clip' : 'bar'}`, tone: 'warn' });
       return;
     }
-    onChangeNotes((prev) => [...(replaceBar ? clearBar(prev, barOffset, STEPS) : prev), ...stamped]);
-    hint({ label: `${parsed.steps.length} chords in ${scaleRoot} ${scaleMode}`, value: progressionText.trim(), tone: 'active' });
+    onChangeNotes((prev) => [...(replaceBar ? clearBar(prev, spanStart, span) : prev), ...stamped]);
+    hint({ label: `${parsed.steps.length} chords in ${scaleRoot} ${scaleMode}${spanAll ? `, over ${bars} bars` : ''}`, value: progressionText.trim(), tone: 'active' });
     auditionPitch(stamped[0].pitch);
   };
 
@@ -709,18 +718,34 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                   <option key={p} value={p} />
                 ))}
               </datalist>
+              {bars > 1 && (
+                <select
+                  aria-label="Progression span"
+                  value={spanAll ? 'clip' : 'bar'}
+                  onChange={(e) => setSpanClip(e.target.value === 'clip')}
+                  title="Spread the progression over the visible bar or the whole clip"
+                  className="studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-amber-300 focus:outline-none focus:border-amber-400/70 cursor-pointer"
+                >
+                  <option value="bar" className="bg-[var(--surface-2)] text-zinc-100">
+                    This bar
+                  </option>
+                  <option value="clip" className="bg-[var(--surface-2)] text-zinc-100">
+                    {`All ${bars} bars`}
+                  </option>
+                </select>
+              )}
               <button
                 type="button"
                 onClick={stampProgression}
-                title="Stamp this progression across the visible bar (Enter). Add *2 to give a chord twice the length, e.g. I*2 V vi IV"
+                title={`Stamp this progression across ${spanAll ? 'the whole clip' : 'the visible bar'} (Enter). Add *2 to give a chord twice the length, e.g. I*2 V vi IV`}
                 className="px-2 py-1 rounded text-[10px] font-semibold text-zinc-950 bg-amber-400 hover:bg-amber-300 cursor-pointer"
               >
-                Stamp bar
+                {spanAll ? 'Stamp clip' : 'Stamp bar'}
               </button>
               <label className="flex items-center gap-1 text-[10px] font-semibold text-zinc-400 cursor-pointer">
                 <input
                   type="checkbox"
-                  aria-label="Replace bar contents"
+                  aria-label={spanAll ? 'Replace clip contents' : 'Replace bar contents'}
                   checked={replaceBar}
                   onChange={(e) => setReplaceBar(e.target.checked)}
                   className="cursor-pointer"

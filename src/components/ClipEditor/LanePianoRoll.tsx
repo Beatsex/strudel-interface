@@ -18,6 +18,7 @@ interface LanePianoRollProps {
   clipId: string;
   lane: DrumLane;
   stepsPerBar: 8 | 16;
+  bars: number;
   activeBar: number;
   activeStep: number | null;
   ghosts?: GhostNote[];
@@ -27,7 +28,7 @@ interface LanePianoRollProps {
  * Piano roll over one drum lane. Notes live locally so their ids survive edits that change a step.
  * The roll is always 16 steps per bar; local notes are in roll steps, the lane in grid steps.
  */
-export const LanePianoRoll: React.FC<LanePianoRollProps> = ({ track, clipId, lane, stepsPerBar, activeBar, activeStep, ghosts }) => {
+export const LanePianoRoll: React.FC<LanePianoRollProps> = ({ track, clipId, lane, stepsPerBar, bars, activeBar, activeStep, ghosts }) => {
   const factor = 16 / stepsPerBar;
   const poly = isPolyLane(lane);
   const toRoll = (l: DrumLane) => (factor === 1 ? laneToNotes(l) : scaleNotes(laneToNotes(l), factor));
@@ -83,6 +84,7 @@ export const LanePianoRoll: React.FC<LanePianoRollProps> = ({ track, clipId, lan
       notes={notes}
       onChangeNotes={onChangeNotes}
       activeBar={activeBar}
+      bars={bars}
       activeStep={activeStep === null ? null : activeStep * factor}
       ghosts={ghosts}
       showVelocity={false}
