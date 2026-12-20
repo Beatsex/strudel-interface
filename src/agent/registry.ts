@@ -1,0 +1,180 @@
+import type { NewTrackKind } from '../store/newTrack';
+import type { GridKind, ProjectDocument } from '../types/project';
+import {
+  clipAdd,
+  laneAdd,
+  laneSetPitch,
+  laneSetStep,
+  projectCompile,
+  projectNew,
+  projectShow,
+  trackAdd,
+  trackList,
+} from './core/operations';
+import type { Applied, OperationResult } from './core/result';
+
+export interface Param {
+  name: string;
+  type: 'string' | 'number' | 'boolean';
+  required?: boolean;
+  /** Allowed values for a string. */
+  oneOf?: readonly string[];
+  description: string;
+}
+
+export type Args = Record<string, string | number | boolean | undefined>;
+
+/**
+ * One Operation as both adapters offer it. `run` gets the Project read from the file (none for
+ * `creates`) and the checked arguments; a change returns `Applied`, a query an `OperationResult`.
+ */
+export interface OperationSpec {
+  /** Two words, as typed on the command line: `lane set-step`. */
+  name: string;
+  description: string;
+  params: Param[];
+  /** Makes a new Project file instead of reading one. */
+  creates?: boolean;
+  /** Writes the Project back. */
+  changes: boolean;
+  run(project: ProjectDocument, args: Args): Applied | OperationResult;
+}
+
+const clip: Param = { name: 'clip', type: 'string', required: true, description: 'Clip as Track@bar (bars from 1), clip name or id' };
+const lane: Param = { name: 'lane', type: 'string', required: true, description: 'Lane sound (sd, hh, supersaw) or id' };
+const step: Param = { name: 'step', type: 'number', required: true, description: 'Step from 1 in the grid’s own steps; within the bar when --bar is given' };
+const bar: Param = { name: 'bar', type: 'number', description: 'Bar of the grid, from 1 (for multi-bar grids)' };
+
+const str = (a: Args, k: string) => a[k] as string;
+const num = (a: Args, k: string) => a[k] as number;
+
+export const OPERATIONS: OperationSpec[] = [
+  {
+    name: 'project new',
+    description: 'Create a project file, blank or from a preset',
+    params: [
+      { name: 'preset', type: 'string', description: 'Preset id or name to start from' },
+      { name: 'name', type: 'string', description: 'Project name' },
+    ],
+    creates: true,
+    changes: true,
+    run: (_p, a) => projectNew({ preset: a.preset as string | undefined, name: a.name as string | undefined }),
+  },
+  {
+    name: 'project show',
+    description: 'Tempo, loop, tracks and clips (the CLI adds the full JSON with --json)',
+    params: [],
+    changes: false,
+    run: (p) => projectShow(p),
+  },
+  {
+    name: 'project compile',
+    description: 'The whole project as Strudel code, checked by the parser',
+    params: [],
+    changes: false,
+    run: (p) => projectCompile(p),
+  },
+  {
+    name: 'track add',
+    description: 'Add a track with the app’s starter patch',
+    params: [
+      { name: 'name', type: 'string', required: true, description: 'Unique track name' },
+      { name: 'kind', type: 'string', oneOf: ['synth', 'drums', 'code'], description: 'Starter patch (default synth)' },
+    ],
+    changes: true,
+    run: (p, a) => trackAdd(p, { name: str(a, 'name'), kind: a.kind as NewTrackKind | undefined }),
+  },
+  {
+    name: 'track list',
+    description: 'Every track with its kind, orbit and clips',
+    params: [],
+    changes: false,
+    run: (p) => trackList(p),
+  },
+  {
+    name: 'clip add',
+    description: 'Add a grid, code or patch clip to a track',
+    params: [
+      { name: 'track', type: 'string', required: true, description: 'Track name or id' },
+      { name: 'start', type: 'number', required: true, description: 'First bar, from 1' },
+      { name: 'length', type: 'number', required: true, description: 'Length in bars' },
+      { name: 'grid', type: 'string', oneOf: ['drums', 'melodic'], description: 'Make a step grid of this kind' },
+      { name: 'code', type: 'string', description: 'Strudel code for a code clip' },
+      { name: 'name', type: 'string', description: 'Clip name' },
+    ],
+    changes: true,
+    run: (p, a) =>
+      clipAdd(p, {
+        track: str(a, 'track'),
+        startBar: num(a, 'start'),
+        lengthBars: num(a, 'length'),
+        grid: a.grid as GridKind | undefined,
+        code: a.code as string | undefined,
+        name: a.name as string | undefined,
+      }),
+  },
+  {
+    name: 'lane add',
+    description: 'Add a lane with a sound to a drum grid',
+    params: [clip, { name: 'sound', type: 'string', required: true, description: 'Sound, e.g. rim, hh|oh, supersaw' }],
+    changes: true,
+    run: (p, a) => laneAdd(p, { clip: str(a, 'clip'), sound: str(a, 'sound') }),
+  },
+  {
+    name: 'lane set-step',
+    description: 'Switch a hit of a lane on (default) or off',
+    params: [clip, lane, step, bar, { name: 'off', type: 'boolean', description: 'Switch the hit off' }],
+    changes: true,
+    run: (p, a) =>
+      laneSetStep(p, { clip: str(a, 'clip'), lane: str(a, 'lane'), step: num(a, 'step'), bar: a.bar as number | undefined, on: !a.off }),
+  },
+  {
+    name: 'lane set-pitch',
+    description: 'Tune a hit (note or chord) and optionally set its length; switches it on',
+    params: [
+      clip,
+      lane,
+      step,
+      bar,
+      { name: 'pitch', type: 'string', required: true, description: 'Note like eb2, or a chord c3,e3,g3 on a pitched lane; c2 is the sample itself' },
+      { name: 'length', type: 'number', description: 'Length in steps' },
+    ],
+    changes: true,
+    run: (p, a) =>
+      laneSetPitch(p, {
+        clip: str(a, 'clip'),
+        lane: str(a, 'lane'),
+        step: num(a, 'step'),
+        bar: a.bar as number | undefined,
+        pitch: str(a, 'pitch'),
+        length: a.length as number | undefined,
+      }),
+  },
+];
+
+/** Check raw values against an Operation's params: required ones present, numbers numeric, strings allowed. */
+export function checkArgs(spec: OperationSpec, raw: Record<string, unknown>): { args: Args } | { error: string } {
+  const args: Args = {};
+  for (const param of spec.params) {
+    const value = raw[param.name];
+    if (value === undefined || value === null || value === '') {
+      if (param.required) return { error: `--${param.name} is required: ${param.description}` };
+      continue;
+    }
+    if (param.type === 'number') {
+      const n = typeof value === 'number' ? value : Number(value);
+      if (!Number.isFinite(n)) return { error: `--${param.name} must be a number` };
+      args[param.name] = n;
+    } else if (param.type === 'boolean') {
+      args[param.name] = value === true || value === 'true';
+    } else {
+      const s = String(value);
+      if (param.oneOf && !param.oneOf.includes(s)) return { error: `--${param.name} must be one of ${param.oneOf.join(', ')}` };
+      args[param.name] = s;
+    }
+  }
+  const known = new Set(spec.params.map((p) => p.name));
+  const unknown = Object.keys(raw).filter((k) => !known.has(k));
+  if (unknown.length) return { error: `Unknown option ${unknown.map((k) => `--${k}`).join(', ')} for "${spec.name}"` };
+  return { args };
+}

@@ -41,7 +41,7 @@ function compiled(project: ProjectDocument): { code: string; warnings: string[] 
 
 /** One Track's compiled expression, with its warnings and the parser's. */
 export function trackCode(project: ProjectDocument, trackId: string): { code: string; warnings: string[] } {
-  const track = compileProject(project).tracks.find((t) => t.trackId === trackId);
+  const track = compileProject(project).cleanTracks.find((t) => t.trackId === trackId);
   if (!track) return { code: '', warnings: [] };
   return { code: track.expression, warnings: [...track.warnings, ...checkCode(track.expression)] };
 }
