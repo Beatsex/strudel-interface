@@ -16,6 +16,7 @@ import {
   invertChord,
   lowestAtOrAbove,
   parseProgression,
+  progressionSlices,
   progressionChords,
   rampVelocities,
   scaleChordTones,
@@ -245,13 +246,18 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   const effectiveTonic =
     progressionTonic !== null && tonicOptions.includes(progressionTonic) ? progressionTonic : (tonicOptions[0] ?? null);
 
-  /** Chord tool: stamps the typed progression across the visible bar, one chord per equal slice. */
+  /** Chord tool: stamps the typed progression across the visible bar, one chord per slice (a `*n` suffix makes a slice n times longer). */
   const stampProgression = () => {
     const hint = useHintStore.getState().setHint;
     const intervals = SCALE_INTERVALS[scaleMode] ?? SCALE_INTERVALS.minor;
     const parsed = parseProgression(progressionText, intervals.length);
     if ('error' in parsed) {
-      hint({ label: parsed.error, shortcut: 'Example: I V vi IV or ii7 V7 I', tone: 'warn' });
+      hint({ label: parsed.error, shortcut: 'Example: I V vi IV, ii7 V7 I or I*2 V vi IV', tone: 'warn' });
+      return;
+    }
+    const slices = progressionSlices(parsed.steps, STEPS);
+    if (!slices) {
+      hint({ label: 'Too many chords for one bar', shortcut: 'Shorten the *n lengths or drop a chord', tone: 'warn' });
       return;
     }
     const top = noteMidi(pitchRows[0]?.pitch) ?? Infinity;
@@ -262,10 +268,9 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     const kept = replaceBar ? clearBar(notes, barOffset, STEPS) : notes;
     const stamped: MelodicNote[] = [];
     chords.forEach((tones, i) => {
-      const from = Math.round((i * STEPS) / chords.length);
-      const to = Math.round(((i + 1) * STEPS) / chords.length);
+      const { from, to } = slices[i];
       const step = barOffset + from;
-      const length = Math.max(1, to - from);
+      const length = to - from;
       for (const midi of tones) {
         const pitch = pitchName(midi);
         // A tone already sounding at that pitch and time stays as it is
@@ -679,7 +684,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                   if (e.key === 'Enter') stampProgression();
                 }}
                 spellCheck={false}
-                placeholder="I V vi IV"
+                placeholder="I*2 V vi IV"
                 className="studio-well border border-white/10 rounded px-1.5 py-0.5 w-28 text-[11px] font-mono text-amber-300 focus:outline-none focus:border-amber-400/70"
               />
               <select
@@ -703,7 +708,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
               <button
                 type="button"
                 onClick={stampProgression}
-                title="Stamp this progression across the visible bar (Enter)"
+                title="Stamp this progression across the visible bar (Enter). Add *2 to give a chord twice the length, e.g. I*2 V vi IV"
                 className="px-2 py-1 rounded text-[10px] font-semibold text-zinc-950 bg-amber-400 hover:bg-amber-300 cursor-pointer"
               >
                 Stamp bar

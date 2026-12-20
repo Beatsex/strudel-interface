@@ -164,12 +164,15 @@ export interface ProgressionStep {
   degree: number;
   /** A trailing "7" asks for a seventh chord whatever the picker says. */
   seventh: boolean;
+  /** Relative length from a "*n" suffix (1-8, default 1): "I*2 V" gives I twice the slice of V. */
+  weight: number;
 }
 
 /**
  * Parses a chord progression written in Roman numerals ("I vi IV V", "ii7 V7 I") or degree
  * digits ("1 6 4 5"), separated by spaces, commas, dashes or bars. Case is ignored: the
- * quality of each chord comes from the scale, not from the numeral.
+ * quality of each chord comes from the scale, not from the numeral. A "*n" suffix ("I*2", "V7*3")
+ * sets the chord's relative length.
  */
 export function parseProgression(text: string, scaleSize: number): { steps: ProgressionStep[] } | { error: string } {
   const tokens = text.split(/[\s,|\-–]+/).filter(Boolean);
@@ -177,14 +180,35 @@ export function parseProgression(text: string, scaleSize: number): { steps: Prog
   if (tokens.length > STEPS) return { error: `A bar holds at most ${STEPS} chords` };
   const steps: ProgressionStep[] = [];
   for (const token of tokens) {
-    const m = /^(vii|vi|iv|v|iii|ii|i|[1-7])(7)?$/i.exec(token);
+    const m = /^(vii|vi|iv|v|iii|ii|i|[1-7])(7)?(?:\*(.*))?$/i.exec(token);
     if (!m) return { error: `"${token}" is not a chord degree (use I–VII or 1–7)` };
     const raw = m[1].toLowerCase();
     const degree = /\d/.test(raw) ? Number(raw) - 1 : ROMAN_DEGREES[raw];
     if (degree >= scaleSize) return { error: `"${token}" is outside this ${scaleSize}-note scale` };
-    steps.push({ degree, seventh: m[2] === '7' });
+    const weight = m[3] === undefined ? 1 : /^\d+$/.test(m[3]) ? Number(m[3]) : 0;
+    if (weight < 1 || weight > 8) return { error: `"${token}" needs a whole length from 1 to 8 after * (for example I*2)` };
+    steps.push({ degree, seventh: m[2] === '7', weight });
   }
   return { steps };
+}
+
+/**
+ * Splits `totalSteps` between chords in proportion to their weights. Boundaries are rounded from
+ * cumulative weights, so equal weights give round(i * totalSteps / n). Returns null when rounding
+ * would leave a chord with no step.
+ */
+export function progressionSlices(steps: { weight: number }[], totalSteps: number): Array<{ from: number; to: number }> | null {
+  const totalWeight = steps.reduce((sum, s) => sum + s.weight, 0);
+  let before = 0;
+  const slices: Array<{ from: number; to: number }> = [];
+  for (const { weight } of steps) {
+    const from = Math.round((totalSteps * before) / totalWeight);
+    before += weight;
+    const to = Math.round((totalSteps * before) / totalWeight);
+    if (to - from < 1) return null;
+    slices.push({ from, to });
+  }
+  return slices;
 }
 
 /** Lowest MIDI note with pitch class `pc` that is at or above `floorMidi`. */
