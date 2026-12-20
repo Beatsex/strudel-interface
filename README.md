@@ -139,7 +139,18 @@ MCP: `npm run agent:mcp` serves the same operations as tools (`project_new`, `la
 claude mcp add patchcycle -- npm run --silent --prefix "$PWD" agent:mcp
 ```
 
-File paths are relative to the folder the server was started from. To listen to the result, open the file in the app (Import).
+File paths are relative to the folder the server was started from.
+
+**Hearing the result.** An agent cannot listen to audio, so `render` measures it instead:
+
+```sh
+npm run agent -- render beat.json --text          # about twice the length of the music
+npm run agent -- render beat.json --tracks        # also each track alone (slow)
+```
+
+It renders the loop offline in Node (`node-web-audio-api` stands in for WebAudio; sample packs are fetched on first use) and writes `<name>.wav`, `<name>-spectrogram.png` and `<name>-analysis.json` to `<name>-render/` next to the project, or to `--out`. The result reads out peak and RMS level, loudness (LUFS), clipped samples, silent stretches (with the bar where they start), the balance between low, mid and high energy, and how many hits sit on the 16th-note grid. The spectrogram runs time left to right and frequency bottom to top, so a model that can see images can look at it. Patterns with `?` or `a|b` choices sound a little different on every render. `npm run test:render` renders a real loop as a smoke test.
+
+To listen yourself, open the project file in the app (Import).
 
 ## Run locally
 

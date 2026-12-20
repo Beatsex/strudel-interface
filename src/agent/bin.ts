@@ -7,9 +7,11 @@ console.warn = toStderr;
 
 const { runCli } = await import('./cli');
 
-process.exitCode = runCli(process.argv.slice(2), {
+process.exitCode = await runCli(process.argv.slice(2), {
   out: (text) => process.stdout.write(`${text}\n`),
   err: (text) => process.stderr.write(`${text}\n`),
   // npm runs scripts from the package root; INIT_CWD is where the user typed the command
   cwd: process.env.INIT_CWD ?? process.cwd(),
 });
+// The audio stand-in used by `render` keeps native handles open, so end the process explicitly
+process.exit(process.exitCode);

@@ -45,7 +45,8 @@ export function createAgentServer(cwd: string = process.cwd()): Server {
     if (!spec) return text(`Unknown tool ${request.params.name}`, true);
     const { file, dry_run, force, include_project, ...args } = (request.params.arguments ?? {}) as Record<string, unknown>;
     if (typeof file !== 'string' || !file) return text('file is required', true);
-    const run = executeOperation(spec, resolve(cwd, file), args, {
+    const run = await executeOperation(spec, resolve(cwd, file), args, {
+      cwd,
       dryRun: dry_run === true,
       force: force === true,
       includeProject: include_project === true,

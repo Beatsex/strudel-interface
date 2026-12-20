@@ -16,6 +16,8 @@ export interface OperationResult {
   /** Problems that did not stop the Operation, such as mini-notation the parser rejects. */
   warnings: string[];
   error?: { message: string; candidates?: Candidate[] };
+  /** Structured extras an Operation may add, such as the files a render wrote and its measurements. */
+  data?: Record<string, unknown>;
 }
 
 /** An Operation that changes the Project: the new Project (the old one when it failed) and the result. */

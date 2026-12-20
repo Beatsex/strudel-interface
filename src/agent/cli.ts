@@ -64,32 +64,34 @@ function print(io: CliIo, result: OperationResult, text: boolean, output: Record
 }
 
 /** Run one CLI invocation; returns the exit code (0 ok, 1 operation failed, 2 usage error). */
-export function runCli(argv: string[], io: CliIo): number {
+export async function runCli(argv: string[], io: CliIo): Promise<number> {
   const { positional, flags } = parseArgv(argv);
   const text = flags.text === true;
   if (!positional.length || positional[0] === 'help') {
     io.out(HELP);
     return positional.length ? 0 : 2;
   }
-  const name = positional.slice(0, 2).join(' ');
-  const spec = OPERATIONS.find((o) => o.name === name);
+  // Most operations are two words (`lane set-step`), a few one (`render`)
+  const spec = OPERATIONS.find((o) => o.name === positional.slice(0, 2).join(' ')) ?? OPERATIONS.find((o) => o.name === positional[0]);
   if (!spec) {
-    io.err(`Unknown operation "${name}". Run "npm run agent -- help".`);
+    io.err(`Unknown operation "${positional.slice(0, 2).join(' ')}". Run "npm run agent -- help".`);
     return 2;
   }
+  const words = spec.name.split(' ').length;
   if (flags.help) {
     io.out(usage(spec));
     return 0;
   }
-  const file = positional[2];
-  if (!file || positional.length > 3) {
+  const file = positional[words];
+  if (!file || positional.length > words + 1) {
     io.err(`Usage:\n${usage(spec)}`);
     return 2;
   }
   const path = resolve(io.cwd, file);
   const opFlags: Record<string, unknown> = { ...flags };
   for (const g of GLOBAL_FLAGS) delete opFlags[g];
-  const run = executeOperation(spec, path, opFlags, {
+  const run = await executeOperation(spec, path, opFlags, {
+    cwd: io.cwd,
     dryRun: flags['dry-run'] === true,
     force: flags.force === true,
     includeProject: flags.json === true,

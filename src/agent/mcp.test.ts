@@ -25,6 +25,7 @@ describe('agent MCP server', () => {
     expect(tools.map((t) => t.name)).toEqual(OPERATIONS.map((o) => o.name.replace(/[ -]/g, '_')));
     const setStep = tools.find((t) => t.name === 'lane_set_step')!;
     expect(setStep.inputSchema.required).toEqual(['file', 'clip', 'lane', 'step']);
+    expect(tools.find((t) => t.name === 'render')!.inputSchema.required).toEqual(['file']);
   });
 
   it('builds a beat in a file through tool calls', async () => {

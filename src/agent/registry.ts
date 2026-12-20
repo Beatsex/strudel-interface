@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import type { NewTrackKind } from '../store/newTrack';
 import type { GridKind, ProjectDocument } from '../types/project';
 import {
@@ -37,7 +38,13 @@ export interface OperationSpec {
   creates?: boolean;
   /** Writes the Project back. */
   changes: boolean;
-  run(project: ProjectDocument, args: Args): Applied | OperationResult;
+  run(project: ProjectDocument, args: Args, ctx: RunContext): Applied | OperationResult | Promise<Applied | OperationResult>;
+}
+
+/** Where an Operation runs: the project file and the folder relative paths in its options count from. */
+export interface RunContext {
+  path: string;
+  cwd: string;
 }
 
 const clip: Param = { name: 'clip', type: 'string', required: true, description: 'Clip as Track@bar (bars from 1), clip name or id' };
@@ -90,6 +97,20 @@ export const OPERATIONS: OperationSpec[] = [
     params: [],
     changes: false,
     run: (p) => trackList(p),
+  },
+  {
+    name: 'render',
+    description:
+      'Render the loop to a WAV file and measure it (level, loudness, clipping, silence, frequency balance, hits against the tempo) with a spectrogram PNG; the way to check what you made. Takes about twice the length of the music; with tracks it renders every track alone too',
+    params: [
+      { name: 'out', type: 'string', description: 'Folder for the files (default: <project>-render next to the project file)' },
+      { name: 'tracks', type: 'boolean', description: 'Also render each track alone and compare their levels (slow)' },
+    ],
+    changes: false,
+    run: async (p, a, ctx) => {
+      const { render } = await import('./render/renderOperation');
+      return render(p, { projectPath: ctx.path, out: a.out ? resolve(ctx.cwd, String(a.out)) : undefined, tracks: a.tracks === true });
+    },
   },
   {
     name: 'clip add',
