@@ -87,6 +87,7 @@ Five colour themes, including the light Vellum. Switch with the theme menu above
 | `Ctrl/Cmd+B` (or `D`) | Duplicate the selected clip |
 | `Delete` | Delete the selected clip, module or cable |
 | `Ctrl/Cmd+S` | Save the project in this browser |
+| `Ctrl/Cmd+Shift+S` | Save the project to a file (native Save dialog in the desktop app) |
 | `Ctrl/Cmd+K` | Command palette (every action, searchable) |
 
 FL Studio users also get `F5` (patcher), `F6` / `F7` (step sequencer / piano roll) and `F9` (mixer). In the piano roll, `P` / `B` / `E` / `C` pick the Draw, Paint, Select and Slice tools.
@@ -106,6 +107,10 @@ src/
 ```
 
 Domain terms are in [GLOSSARY.md](GLOSSARY.md). Background research: [Strudel technical notes](docs/research/strudel.md) and [Strudel architecture, in German](docs/research/strudel-architektur-de.md).
+
+## Desktop app
+
+`src-tauri/` wraps the app in [Tauri](https://tauri.app). `npm run tauri:dev` runs it, `npm run tauri:build` bundles it. In the desktop app, saving a project file, the Strudel code or a WAV render opens the operating system's Save dialog; in a browser they download as before. Web MIDI is not available in every system webview (WebKit lacks it).
 
 Built with React 19, TypeScript, Vite, Tailwind CSS 4, Zustand, React Flow and Strudel.
 

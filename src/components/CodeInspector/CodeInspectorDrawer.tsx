@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { saveFile } from '../../platform/saveFile';
 import { AlertCircle, AlertTriangle, Check, Copy, Download, ExternalLink } from 'lucide-react';
 import { buildStrudelUrl } from '../../compiler/compileProject';
 import { OutputPanel } from './OutputPanel';
@@ -41,12 +42,9 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
   const handleDownload = () => {
     const slug = projectName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'pattern';
     const blob = new Blob([cleanCode], { type: 'text/javascript;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${slug}.strudel.js`;
-    a.click();
-    URL.revokeObjectURL(url);
+    saveFile(blob, `${slug}.strudel.js`, [{ name: 'Strudel code', extensions: ['js'] }]).catch((err) =>
+      console.error('[saveFile] could not save code', err),
+    );
   };
 
   return (

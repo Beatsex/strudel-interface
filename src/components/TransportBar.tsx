@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { saveProjectFile } from '../platform/saveProjectFile';
 import {
   Code2,
   Download,
@@ -118,13 +119,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
   }, [effectiveStart, loopLength, project.beatsPerCycle]);
 
   const handleExportJson = () => {
-    const blob = new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'project'}.patchcycle.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    saveProjectFile(project).catch(() => setImportError('Could not save project file'));
   };
 
   const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {

@@ -5,6 +5,7 @@ import { type Command, filterCommands, formatShortcut, isTypingTarget, matchesSh
 import { PRESET_PROJECTS } from '../store/presets';
 import { strudelEngine } from '../engine/strudelEngine';
 import { saveCurrentProject } from './ProjectsPopover';
+import { saveProjectFile } from '../platform/saveProjectFile';
 import { THEMES, applyTheme } from '../theme';
 import { setTooltips, tooltipsEnabled } from '../tooltips';
 import { useProjectStore } from '../store/useProjectStore';
@@ -72,6 +73,13 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
       },
     },
     { id: 'project.save', group: 'Project', label: 'Save project in this browser', shortcut: 'Mod+S', run: () => saveCurrentProject() },
+    {
+      id: 'project.saveFile',
+      group: 'Project',
+      label: 'Save project to file…',
+      shortcut: 'Mod+Shift+S',
+      run: () => void saveProjectFile(useProjectStore.getState().project).catch((err) => console.error('[saveFile] could not save project', err)),
+    },
     { id: 'focus.patch', group: 'Focus', label: 'Focus patcher', shortcut: 'Alt+1', run: () => s().setBottomTab('patch') },
     { id: 'focus.clip', group: 'Focus', label: 'Focus clip editor', shortcut: 'Alt+2', run: () => s().setBottomTab('clip') },
     { id: 'focus.live', group: 'Focus', label: 'Focus live launcher', shortcut: 'Alt+3', run: () => s().setBottomTab('live') },

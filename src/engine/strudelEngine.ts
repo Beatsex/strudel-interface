@@ -1,4 +1,5 @@
 import * as strudelCore from '@strudel/core';
+import { saveFile } from '../platform/saveFile';
 import { evalScope, ref, repl, type StrudelHap, type StrudelReplInstance, type StrudelReplState } from '@strudel/core';
 import * as strudelDraw from '@strudel/draw';
 import * as strudelMini from '@strudel/mini';
@@ -265,14 +266,7 @@ class StrudelEngine {
         cycles: Math.max(1, cycles),
         multiChannelOrbits: this.multiChannelOrbits,
       });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${name}.wav`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      await saveFile(blob, `${name}.wav`, [{ name: 'WAV audio', extensions: ['wav'] }]);
     } finally {
       // superdough closed the live AudioContext; the next play() builds and unlocks a fresh one
       this.audioReady = false;
