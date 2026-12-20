@@ -3,6 +3,7 @@ import { useMenu } from './useMenu';
 import { Copy, FileAudio, Link2, Plus, Search, Trash2, Upload, Volume2, X } from 'lucide-react';
 import { filterSounds, type SampleSound } from '../engine/sampleCatalog';
 import { strudelEngine } from '../engine/strudelEngine';
+import { startSampleDrag } from './Browser/dnd';
 import { useProjectStore } from '../store/useProjectStore';
 import { sanitizeSampleName, type CustomSampleSource } from '../types/project';
 
@@ -10,8 +11,11 @@ const EMPTY_SAMPLES: CustomSampleSource[] = [];
 // shortcut: renders the first matches only, add list virtualization if people need to scroll thousands
 const MAX_RESULTS = 120;
 
-/** Searchable list of every loaded sound, with preview and copy-name. */
-const SampleBrowser: React.FC = () => {
+/**
+ * Searchable list of every loaded sound, with preview and copy-name. Rows can be dragged out.
+ * `dock`: fills its panel, and one click on a row auditions it.
+ */
+export const SampleBrowser: React.FC<{ dock?: boolean }> = ({ dock = false }) => {
   const [sounds, setSounds] = useState<SampleSound[]>(() => strudelEngine.listSampleSounds());
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
@@ -75,7 +79,7 @@ const SampleBrowser: React.FC = () => {
   }
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className={`flex flex-col gap-1.5 ${dock ? 'flex-1 min-h-0' : ''}`}>
       <label htmlFor="sample-search-input" className="text-[10px] font-semibold text-zinc-400">
         Browse {sounds.length.toLocaleString()} sounds
       </label>
@@ -90,14 +94,24 @@ const SampleBrowser: React.FC = () => {
           className="w-full studio-well border border-white/12 rounded pl-7 pr-2 py-1.5 text-[11px] text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-amber-400/70"
         />
       </div>
-      <ul className="max-h-64 overflow-y-auto flex flex-col" aria-label="Sounds">
+      <ul className={`overflow-y-auto flex flex-col ${dock ? 'flex-1 min-h-0' : 'max-h-64'}`} aria-label="Sounds">
         {matches.slice(0, MAX_RESULTS).map((snd) => (
-          <li key={snd.name} className="group flex items-center gap-1.5 px-1 py-0.5 rounded hover:bg-white/[0.04]">
+          <li
+            key={snd.name}
+            draggable
+            onDragStart={(e) => startSampleDrag(e, snd.name)}
+            onClick={dock ? () => void strudelEngine.audition({ kind: 'drums', token: snd.name }) : undefined}
+            title={dock ? 'Click to audition, drag onto a step sequencer lane or a drum track' : 'Drag onto a step sequencer lane'}
+            className={`group flex items-center gap-1.5 px-1 py-0.5 rounded hover:bg-white/[0.04] ${dock ? 'cursor-pointer active:bg-white/[0.08]' : ''}`}
+          >
             <button
               type="button"
               aria-label={`Preview ${snd.name}`}
               title="Preview"
-              onClick={() => void strudelEngine.audition({ kind: 'drums', token: snd.name })}
+              onClick={(e) => {
+                e.stopPropagation();
+                void strudelEngine.audition({ kind: 'drums', token: snd.name });
+              }}
               className="p-1.5 rounded text-zinc-400 hover:text-amber-300 hover:bg-white/[0.06] cursor-pointer shrink-0"
             >
               <Volume2 className="w-3.5 h-3.5" />
@@ -112,7 +126,10 @@ const SampleBrowser: React.FC = () => {
               type="button"
               aria-label={`Copy name ${snd.name}`}
               title="Copy name"
-              onClick={() => void copyName(snd.name)}
+              onClick={(e) => {
+                e.stopPropagation();
+                void copyName(snd.name);
+              }}
               className="p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] cursor-pointer shrink-0"
             >
               <Copy className="w-3.5 h-3.5" />

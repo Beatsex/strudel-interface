@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronsUpDown, Code2, Drum, Music, Plus, Trash2 } from 'lucide-react';
+import { Code2, Drum, Music, Plus, Trash2 } from 'lucide-react';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useTrackTelemetry } from '../../engine/useTrackTelemetry';
 import { formatDb, gainToFader } from '../../engine/units';
+import { droppedSample, isSampleDrag } from '../Browser/dnd';
+import { Knob } from '../ui/Knob';
 import { useProjectStore } from '../../store/useProjectStore';
 import type { TimelineClip, Track } from '../../types/project';
 import { ClipInspectorBar } from './ClipInspectorBar';
@@ -96,48 +98,40 @@ type DragState =
       origEnd: number;
     };
 
-/** Track volume as a dB field: drag up/down (0.5 dB per 4 px), arrow keys, double-click for 0 dB. */
-const TrackGainField: React.FC<{ gain: number; name: string; onChange: (gain: number) => void }> = ({ gain, name, onChange }) => {
-  const drag = useRef<{ y: number; db: number } | null>(null);
-  const db = gain > 0 ? 20 * Math.log10(gain) : -60;
-  // the mixer fader tops out at +6 dB (gain 2)
-  const setDb = (d: number) => onChange(d <= -59.5 ? 0 : Math.min(2, 10 ** (Math.round(d * 10) / 200)));
-  return (
-    <div
-      role="slider"
-      tabIndex={0}
-      aria-label={`${name} volume`}
-      aria-valuemin={-60}
-      aria-valuemax={6}
-      aria-valuenow={Math.round(db * 10) / 10}
-      aria-valuetext={formatDb(gain)}
-      title="Volume. Drag up or down, double-click for 0 dB."
-      onClick={(e) => e.stopPropagation()}
-      onPointerDown={(e) => {
-        e.stopPropagation();
-        e.currentTarget.setPointerCapture(e.pointerId);
-        drag.current = { y: e.clientY, db };
-      }}
-      onPointerMove={(e) => drag.current && setDb(Math.max(-60, drag.current.db + (drag.current.y - e.clientY) / 8))}
-      onPointerUp={() => (drag.current = null)}
-      onDoubleClick={(e) => {
-        e.stopPropagation();
-        setDb(0);
-      }}
-      onKeyDown={(e) => {
-        const d = e.key === 'ArrowUp' ? 0.5 : e.key === 'ArrowDown' ? -0.5 : 0;
-        if (d) {
-          e.preventDefault();
-          setDb(Math.max(-60, db + d));
-        }
-      }}
-      className="w-[66px] h-6 px-1 rounded studio-well flex items-center justify-between font-mono text-[10px] tabular-nums text-zinc-300 cursor-ns-resize touch-none hover:text-zinc-100 focus-visible:outline-2 focus-visible:outline-amber-400"
-    >
-      <ChevronsUpDown aria-hidden className="w-2.5 h-2.5 shrink-0 text-zinc-500" />
-      {formatDb(gain)}
-    </div>
-  );
+/** Track volume as a knob in dB (the mixer fader's range, -60 to +6): gain 0 sits at the bottom. */
+const MIN_DB = -60;
+const dbOf = (gain: number) => (gain > 0 ? Math.max(MIN_DB, 20 * Math.log10(gain)) : MIN_DB);
+const gainOf = (db: number) => (db <= MIN_DB + 0.5 ? 0 : Math.min(2, 10 ** (Math.round(db * 10) / 200)));
+const formatPan = (pan: number) => {
+  const pct = Math.round(Math.abs(pan - 0.5) * 200);
+  return pct === 0 ? 'C' : `${pan < 0.5 ? 'L' : 'R'}${pct}`;
 };
+
+const TrackKnobs: React.FC<{ track: Track; onChange: (patch: { gain?: number; pan?: number }) => void }> = ({ track, onChange }) => (
+  <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+    <Knob
+      label={`${track.name} volume`}
+      size={24}
+      min={MIN_DB}
+      max={6}
+      step={0.5}
+      defaultValue={0}
+      value={dbOf(track.mixer.gain)}
+      format={() => formatDb(track.mixer.gain)}
+      onChange={(db) => onChange({ gain: gainOf(db) })}
+    />
+    <Knob
+      label={`${track.name} pan`}
+      size={24}
+      min={0}
+      max={1}
+      defaultValue={0.5}
+      value={track.mixer.pan}
+      format={formatPan}
+      onChange={(pan) => onChange({ pan: Math.round(pan * 100) / 100 })}
+    />
+  </div>
+);
 
 export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
   isPlaying,
@@ -162,6 +156,12 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
 
   const [editingTrackId, setEditingTrackId] = useState<string | null>(null);
   const dragRef = useRef<DragState | null>(null);
+  // Right button held: every clip the pointer passes over is deleted (Ctrl+Z restores)
+  const erasingRef = useRef(false);
+  // The contextmenu event after a delete lands on the lane the clip left: swallow it
+  const lastEraseRef = useRef(0);
+  // Drum track lane a browser sample is hovering over
+  const [dropTrackId, setDropTrackId] = useState<string | null>(null);
   const playheadRef = useRef<HTMLDivElement | null>(null);
 
   const totalWidth = project.totalBars * BAR_WIDTH;
@@ -177,6 +177,12 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
     setPos(0);
     return strudelEngine.subscribeTelemetry((frame) => setPos(frame.cycle));
   }, [effectiveStart, loopLength]);
+
+  useEffect(() => {
+    const stop = () => (erasingRef.current = false);
+    window.addEventListener('pointerup', stop);
+    return () => window.removeEventListener('pointerup', stop);
+  }, []);
 
   const hasSolo = project.tracks.some((t) => t.mixer.solo);
 
@@ -238,6 +244,25 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
     addClip(track.id, clickedBar, 2);
   };
 
+  /** A browser sample dropped on a drum track becomes a one-bar grid clip with that sound as its lane. */
+  const dropSample = (track: Track, e: React.DragEvent<HTMLDivElement>) => {
+    const name = droppedSample(e);
+    setDropTrackId(null);
+    if (!name || !track.nodes.some((n) => n.type === 'drumPattern')) return;
+    e.preventDefault();
+    const bar = Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left) / BAR_WIDTH);
+    addClip(track.id, bar, 1);
+    const clipId = useProjectStore.getState().selectedClipId;
+    if (!clipId) return;
+    updateClip(track.id, clipId, { name });
+    useProjectStore.getState().updateClipGrid(track.id, clipId, (g) => ({
+      ...g,
+      kind: 'drums',
+      drumLanes: [{ id: `lane_${Date.now().toString(36)}`, sound: name, steps: [0] }],
+    }));
+    void strudelEngine.audition({ kind: 'drums', token: name, orbit: track.orbit });
+  };
+
   const renderClip = (track: Track, clip: TimelineClip) => {
     const isSelected = selectedTrackId === track.id && selectedClipId === clip.id;
     const left = clip.startBar * BAR_WIDTH;
@@ -253,6 +278,16 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
       <div
         key={clip.id}
         onPointerDown={(e) => {
+          if (e.button === 2) {
+            // Right button deletes at once; dragging on keeps deleting. Shift leaves it to the clip menu.
+            e.stopPropagation();
+            if (e.shiftKey) return;
+            erasingRef.current = true;
+            lastEraseRef.current = performance.now();
+            deleteClip(track.id, clip.id);
+            return;
+          }
+          if (e.button !== 0) return;
           selectClip(track.id, clip.id);
           beginPointerDrag(e, {
             kind: 'move',
@@ -267,7 +302,20 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
           e.stopPropagation();
           openClipEditor(track.id, clip.id);
         }}
+        onPointerEnter={(e) => {
+          if (e.buttons === 0) erasingRef.current = false;
+          else if (erasingRef.current) {
+            lastEraseRef.current = performance.now();
+            deleteClip(track.id, clip.id);
+          }
+        }}
         onContextMenu={(e) => {
+          // Shift+Right-Click keeps the clip menu; a plain right click already deleted
+          if (!e.shiftKey) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+          }
           selectClip(track.id, clip.id);
           contextMenu.open(e, [
             { label: 'Edit clip', run: () => openClipEditor(track.id, clip.id) },
@@ -339,6 +387,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
         {/* Right resize handle */}
         <div
           onPointerDown={(e) => {
+            if (e.button !== 0) return;
             selectClip(track.id, clip.id);
             beginPointerDrag(e, {
               kind: 'resize',
@@ -469,11 +518,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                   >
                     S
                   </button>
-                  <TrackGainField
-                    gain={track.mixer.gain}
-                    name={track.name}
-                    onChange={(gain) => updateTrackMixer(track.id, { gain })}
-                  />
+                  <TrackKnobs track={track} onChange={(patch) => updateTrackMixer(track.id, patch)} />
                   {project.tracks.length > 1 && (
                     <button
                       type="button"
@@ -624,7 +669,19 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                     key={track.id}
                     onClick={() => selectTrack(track.id)}
                     onDoubleClick={(e) => handleLaneDoubleClick(track, e)}
+                    onDragOver={(e) => {
+                      if (!isSampleDrag(e) || !track.nodes.some((n) => n.type === 'drumPattern')) return;
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = 'copy';
+                      setDropTrackId(track.id);
+                    }}
+                    onDragLeave={() => setDropTrackId((cur) => (cur === track.id ? null : cur))}
+                    onDrop={(e) => dropSample(track, e)}
                     onContextMenu={(e) => {
+                      if (erasingRef.current || performance.now() - lastEraseRef.current < 500) {
+                        e.preventDefault();
+                        return;
+                      }
                       const bar = Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left) / BAR_WIDTH);
                       contextMenu.open(e, [
                         { label: `Add clip at bar ${bar + 1}`, run: () => addClip(track.id, bar, 2) },
@@ -634,7 +691,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                     style={{ height: ROW_HEIGHT }}
                     title="Double-click an empty bar to add a clip"
                     className={`relative border-b border-transparent flex ${
-                      isSelected ? 'bg-white/[0.03]' : 'bg-transparent'
+                      dropTrackId === track.id ? 'bg-amber-400/10 ring-1 ring-inset ring-amber-400/60' : isSelected ? 'bg-white/[0.03]' : 'bg-transparent'
                     }`}
                   >
                     {/* Vertical bar grid lines with subtle 4-bar phrase shading */}
@@ -658,7 +715,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
               <div className="h-[34px] px-3 flex items-center gap-2 text-[10px] text-zinc-500">
                 <Plus className="w-3 h-3" />
                 <span>
-                  Double-click a lane to add a clip · Double-click a clip to edit it · Drag a clip's right edge to resize it
+                  Double-click a lane to add a clip · Double-click a clip to edit it · Right-click or right-drag deletes clips · Drag a clip's right edge to resize it · Drop a sample on a drum lane
                 </span>
               </div>
 

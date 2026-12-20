@@ -18,7 +18,8 @@ import { liveParams } from './engine/liveParams';
 import { strudelEngine } from './engine/strudelEngine';
 import { useLiveStore } from './store/useLiveStore';
 import { useProjectStore } from './store/useProjectStore';
-import { useViewStore } from './store/useViewStore';
+import { SmartBrowserDock } from './components/Browser/SmartBrowserDock';
+import { BROWSER_WIDTH, useViewStore } from './store/useViewStore';
 
 export const App: React.FC = () => {
   const project = useProjectStore((s) => s.project);
@@ -113,12 +114,17 @@ export const App: React.FC = () => {
   const theme = useTheme();
   const showTips = useTooltips();
   const showMiniMeters = useViewStore((s) => s.showMiniMeters);
+  const showBrowser = useViewStore((s) => s.showBrowser);
+  const storedBrowserWidth = useViewStore((s) => s.browserWidth);
+  const setBrowserWidth = useViewStore((s) => s.setBrowserWidth);
   const viewport = useViewport();
   // Limits keep every panel usable: the deck below the arrangement and the editing area left of the docks never collapse.
   const arrangementLimits = { min: 140, max: viewport.h - 48 - 260 };
-  const codeLimits = { min: 260, max: Math.min(720, viewport.w - 560 - (showMixer ? 200 : 0)) };
+  const browserLimits = { min: BROWSER_WIDTH.min, max: Math.min(BROWSER_WIDTH.max, viewport.w - 560 - 200) };
+  const browserWidth = showBrowser ? clamp(storedBrowserWidth, browserLimits.min, browserLimits.max) : 0;
+  const codeLimits = { min: 260, max: Math.min(720, viewport.w - 560 - browserWidth - (showMixer ? 200 : 0)) };
   const codeWidth = clamp(sizes.code, codeLimits.min, codeLimits.max);
-  const mixerLimits = { min: 200, max: Math.min(560, viewport.w - 560 - (showCodeInspector ? codeWidth : 0)) };
+  const mixerLimits = { min: 200, max: Math.min(560, viewport.w - 560 - browserWidth - (showCodeInspector ? codeWidth : 0)) };
   const limits = { arrangement: arrangementLimits, code: codeLimits, mixer: mixerLimits };
   const fit = (name: keyof typeof limits) => clamp(sizes[name], limits[name].min, limits[name].max);
 
@@ -140,6 +146,22 @@ export const App: React.FC = () => {
 
       {/* Project-wide panels (arrangement, code) frame the selected track's deck; every divider is draggable. */}
       <div className="flex-1 flex min-h-0 overflow-hidden">
+        {showBrowser && (
+          <>
+            <div className="shrink-0 flex min-h-0" style={{ width: browserWidth }}>
+              <SmartBrowserDock />
+            </div>
+            <Splitter
+              orientation="vertical"
+              label="Browser width"
+              value={browserWidth}
+              min={browserLimits.min}
+              max={browserLimits.max}
+              defaultValue={BROWSER_WIDTH.default}
+              onChange={setBrowserWidth}
+            />
+          </>
+        )}
         <div className="flex-1 flex flex-col min-w-0 min-h-0">
           <div className="shrink-0 flex flex-col min-h-0" style={{ height: fit('arrangement') }}>
             <ArrangementTimeline
@@ -162,7 +184,7 @@ export const App: React.FC = () => {
               {/* Deck Tab Strip */}
               <nav
                 aria-label="Workspace Deck"
-                className="h-8 shrink-0 bg-[var(--surface-0)] border-b border-transparent px-3 flex items-stretch gap-1 select-none"
+                className="h-8 shrink-0 bg-[var(--surface-0)] border-b border-transparent px-3 flex items-stretch gap-1 select-none overflow-hidden whitespace-nowrap [&>button]:shrink-0"
               >
                 <button
                   id="tab-patch"
@@ -234,6 +256,17 @@ export const App: React.FC = () => {
                 >
                   Meters {showMiniMeters ? 'on' : 'off'}
                 </button>
+                <button
+                  type="button"
+                  aria-pressed={showBrowser}
+                  onClick={() => useViewStore.getState().toggleBrowser()}
+                  {...hintProps('Browser dock: samples, presets and modules', { shortcut: 'Alt+B' })}
+                  className={`self-center px-2 py-0.5 rounded text-[11px] cursor-pointer focus-visible:outline focus-visible:outline-amber-400 ${
+                    showBrowser ? 'text-zinc-300' : 'text-zinc-500 hover:text-zinc-200'
+                  }`}
+                >
+                  Browser
+                </button>
                 <select
                   aria-label="Theme"
                   title="Theme"
@@ -253,7 +286,7 @@ export const App: React.FC = () => {
                   className="flex items-center gap-1.5 px-2 text-[11px] text-zinc-500 hover:text-zinc-200 cursor-pointer"
                 >
                   <Command className="w-3.5 h-3.5" />
-                  <span>Commands</span>
+                  <span className="hidden min-[1600px]:inline">Commands</span>
                 </button>
               </nav>
 

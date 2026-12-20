@@ -6,6 +6,7 @@ import { useProjectStore } from '../../store/useProjectStore';
 import type { ClipGrid, TimelineClip, Track } from '../../types/project';
 import { useHintStore } from '../../store/useHintStore';
 import { hintProps } from '../../tooltips';
+import { droppedSample, isSampleDrag } from '../Browser/dnd';
 import { useContextMenu } from '../ContextMenu';
 
 /** 100% → 75% → 50% → 25% → back to 100% (mini-notation `?`). */
@@ -90,6 +91,8 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
   const contextMenu = useContextMenu();
   const updateClipGrid = useProjectStore((s) => s.updateClipGrid);
   const paintModeRef = useRef<'add' | 'remove' | null>(null);
+  // A sample from the browser dock is over a lane (its id) or over the empty area ('new')
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
 
   useEffect(() => {
     const onPointerUp = () => {
@@ -198,15 +201,36 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
     }));
   };
 
-  const handleAddLane = () => {
+  const handleAddLane = (sound = 'rim') => {
     updateClipGrid(track.id, clip.id, (prev) => ({
       ...prev,
       drumLanes: [
         ...prev.drumLanes,
-        { id: `lane_${Date.now().toString(36)}`, sound: 'rim', steps: [] },
+        { id: `lane_${Date.now().toString(36)}`, sound, steps: [] },
       ],
     }));
   };
+
+  /** Drag handlers for a browser sample: onto a lane replaces its sound, onto empty space adds a lane. */
+  const dropProps = (target: string, onSample: (name: string) => void) => ({
+    onDragOver: (e: React.DragEvent) => {
+      if (!isSampleDrag(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = 'copy';
+      setDropTarget(target);
+    },
+    onDragLeave: () => setDropTarget((cur) => (cur === target ? null : cur)),
+    onDrop: (e: React.DragEvent) => {
+      const name = droppedSample(e);
+      setDropTarget(null);
+      if (!name) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onSample(name);
+      auditionSound(name);
+    },
+  });
 
   const handleRemoveLane = (laneId: string) => {
     updateClipGrid(track.id, clip.id, (prev) => ({
@@ -266,7 +290,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={handleAddLane}
+            onClick={() => handleAddLane()}
             {...hintProps('Add a drum lane')}
             className="studio-btn flex items-center gap-1 px-2 py-1 rounded text-[10px] font-medium text-zinc-200 cursor-pointer"
           >
@@ -285,7 +309,10 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
       </div>
 
       {/* Step Grid */}
-      <div className="screen flex-1 overflow-auto p-3 bg-[var(--surface-well)]">
+      <div
+        {...dropProps('new', (name) => handleAddLane(name))}
+        className={`screen flex-1 overflow-auto p-3 bg-[var(--surface-well)] ${dropTarget === 'new' ? 'ring-2 ring-inset ring-amber-400/60' : ''}`}
+      >
         <div className="min-w-[560px] flex flex-col gap-1.5">
           {/* Step header numbers */}
           <div className="flex items-center gap-2">
@@ -323,7 +350,8 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
             return (
               <div
                 key={lane.id}
-                className={`flex items-center gap-2 ${lane.muted ? 'opacity-50' : ''}`}
+                {...dropProps(lane.id, (name) => handleRenameLane(lane.id, name))}
+                className={`flex items-center gap-2 rounded ${lane.muted ? 'opacity-50' : ''} ${dropTarget === lane.id ? 'ring-2 ring-amber-400/70 bg-amber-400/10' : ''}`}
                 onContextMenu={(e) =>
                   contextMenu.open(e, [
                     { label: 'Open in piano roll', run: () => onOpenLane(lane.id) },
