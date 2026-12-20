@@ -1,4 +1,4 @@
-import type { Track, TimelineClip } from '../../types/project';
+import type { MelodicNote, Track, TimelineClip } from '../../types/project';
 
 const STEPS = 16;
 
@@ -61,6 +61,19 @@ export function rampVelocities(fromStep: number, fromVel: number, toStep: number
     out.set(fromStep + dir * i, Math.round((fromVel + (toVel - fromVel) * t) * 100) / 100);
   }
   return out;
+}
+
+/**
+ * Empties one bar: notes starting inside it are dropped, and a note that starts earlier but runs
+ * into it is shortened to end where the bar begins, so the stretch before the bar keeps sounding.
+ */
+export function clearBar(notes: MelodicNote[], barStart: number, steps: number): MelodicNote[] {
+  const barEnd = barStart + steps;
+  return notes.flatMap((n) => {
+    if (n.step >= barStart && n.step < barEnd) return [];
+    if (n.step < barStart && n.step + n.length > barStart) return [{ ...n, length: barStart - n.step }];
+    return [n];
+  });
 }
 
 export const CHORD_TYPES = [

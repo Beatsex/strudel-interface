@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { TimelineClip, Track } from '../../types/project';
+import type { MelodicNote, TimelineClip, Track } from '../../types/project';
 import {
   CHORD_TYPES,
+  clearBar,
   chordTones,
   chordTypeLabel,
   ghostNotesFor,
@@ -173,5 +174,40 @@ describe('chord progressions', () => {
     expect(lowestAtOrAbove(0, 36)).toBe(36);
     expect(lowestAtOrAbove(0, 37)).toBe(48);
     expect(lowestAtOrAbove(9, 40)).toBe(45);
+  });
+});
+
+describe('clearBar', () => {
+  const note = (id: string, step: number, length: number): MelodicNote => ({ id, pitch: 'c3', step, length });
+  // Bar 2 of a 16-step grid: steps 16..31
+  const clear = (notes: MelodicNote[]) => clearBar(notes, 16, 16);
+
+  it('keeps notes that end before the bar and notes that start after it', () => {
+    const before = note('a', 4, 4);
+    const touching = note('b', 12, 4);
+    const after = note('c', 32, 2);
+    expect(clear([before, touching, after])).toEqual([before, touching, after]);
+  });
+
+  it('removes notes that start inside the bar, including the first and last step', () => {
+    expect(clear([note('a', 16, 2), note('b', 20, 1), note('c', 31, 1)])).toEqual([]);
+  });
+
+  it('shortens a note that starts before the bar and runs into it', () => {
+    const [out] = clear([note('a', 14, 6)]);
+    expect(out).toMatchObject({ id: 'a', step: 14, length: 2 });
+  });
+
+  it('shortens a straddling note that also runs past the bar end', () => {
+    const [out] = clear([note('a', 10, 30)]);
+    expect(out).toMatchObject({ step: 10, length: 6 });
+  });
+
+  it('does not mutate its input and keeps the order of what remains', () => {
+    const straddle = note('a', 14, 6);
+    const input = [note('x', 0, 1), straddle, note('y', 18, 1), note('z', 40, 1)];
+    const out = clear(input);
+    expect(straddle.length).toBe(6);
+    expect(out.map((n) => n.id)).toEqual(['x', 'a', 'z']);
   });
 });

@@ -9,6 +9,7 @@ import {
   CHORD_TYPES,
   chordTones,
   chordTypeLabel,
+  clearBar,
   type ChordTypeId,
   type GhostNote,
   INVERSION_LABELS,
@@ -230,6 +231,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
 
   const [progressionText, setProgressionText] = useState('I V vi IV');
   const [progressionTonic, setProgressionTonic] = useState<number | null>(null);
+  const [replaceBar, setReplaceBar] = useState(true);
   // Tonics a progression can start on: every octave of the scale root with room for a fifth under the top row
   const tonicOptions = useMemo(() => {
     if (rootPc < 0) return [];
@@ -256,6 +258,8 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     const bottom = noteMidi(pitchRows[pitchRows.length - 1]?.pitch) ?? 36;
     const tonic = effectiveTonic ?? lowestAtOrAbove(rootPc, bottom);
     const chords = progressionChords(parsed.steps, tonic, rootPc, intervals, effectiveChord === 'scale4' ? 4 : 3, effectiveInversion, top);
+    // With Replace on, the bar is emptied first, so only the notes that survive can block a tone
+    const kept = replaceBar ? clearBar(notes, barOffset, STEPS) : notes;
     const stamped: MelodicNote[] = [];
     chords.forEach((tones, i) => {
       const from = Math.round((i * STEPS) / chords.length);
@@ -265,7 +269,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
       for (const midi of tones) {
         const pitch = pitchName(midi);
         // A tone already sounding at that pitch and time stays as it is
-        if (notes.some((o) => o.pitch === pitch && step < o.step + o.length && o.step < step + length)) continue;
+        if (kept.some((o) => o.pitch === pitch && step < o.step + o.length && o.step < step + length)) continue;
         stamped.push({ id: newNoteId(), pitch, step, length });
       }
     });
@@ -273,7 +277,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
       hint({ label: 'Nothing to stamp: those chords already sound in this bar', tone: 'warn' });
       return;
     }
-    onChangeNotes((prev) => [...prev, ...stamped]);
+    onChangeNotes((prev) => [...(replaceBar ? clearBar(prev, barOffset, STEPS) : prev), ...stamped]);
     hint({ label: `${parsed.steps.length} chords in ${scaleRoot} ${scaleMode}`, value: progressionText.trim(), tone: 'active' });
     auditionPitch(stamped[0].pitch);
   };
@@ -704,6 +708,16 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
               >
                 Stamp bar
               </button>
+              <label className="flex items-center gap-1 text-[10px] font-semibold text-zinc-400 cursor-pointer">
+                <input
+                  type="checkbox"
+                  aria-label="Replace bar contents"
+                  checked={replaceBar}
+                  onChange={(e) => setReplaceBar(e.target.checked)}
+                  className="cursor-pointer"
+                />
+                Replace
+              </label>
             </div>
           )}
           {/* Octave range control */}
