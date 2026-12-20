@@ -682,7 +682,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
 
         {/* Right Scrollable Arrangement Grid */}
         <div ref={scrollRef} className="screen flex-1 overflow-x-auto relative bg-[var(--surface-well)]">
-          <div style={{ width: totalWidth }} className="relative">
+          <div style={{ width: totalWidth }} className="relative min-h-full flex flex-col">
             {/* Bar Ruler + Draggable Loop Bracket; click or drag on it to move the playhead */}
             <div
               className="h-7 border-b border-transparent bg-[var(--surface-1)] relative flex select-none cursor-pointer"
@@ -751,7 +751,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
             </div>
 
             {/* Track Lanes */}
-            <div className="relative">
+            <div className="relative flex-1 flex flex-col">
               {/* Shaded outside-loop overlay */}
               {project.loopEnabled && (
                 <>
@@ -833,11 +833,27 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                 </span>
               </div>
 
+              {/* Empty space below the lanes: double-click adds a track (the only way in when there are none) */}
+              <div
+                onDoubleClick={() => addTrack(project.tracks.length === 0 ? 'drums' : 'synth')}
+                title="Double-click to add a track"
+                className="flex-1 min-h-[96px]"
+              >
+                {project.tracks.length === 0 && (
+                  <div className="sticky left-0 w-fit p-6 text-xs text-zinc-400 select-none pointer-events-none">
+                    No tracks yet. Double-click here to add a drums track, or use Synth, Drums or Code on the left.
+                  </div>
+                )}
+              </div>
+
               {/* Live Playhead Needle */}
               <div
                 ref={playheadRef}
-                style={{ transform: `translateX(${effectiveStart * barWidth}px)` }}
-                className={`absolute top-0 bottom-[34px] w-[1.5px] z-20 pointer-events-none ${
+                style={{
+                  transform: `translateX(${effectiveStart * barWidth}px)`,
+                  height: project.tracks.length * ROW_HEIGHT,
+                }}
+                className={`absolute top-0 w-[1.5px] z-20 pointer-events-none ${
                   isPlaying ? 'bg-amber-400' : 'bg-zinc-600/60'
                 }`}
               />
