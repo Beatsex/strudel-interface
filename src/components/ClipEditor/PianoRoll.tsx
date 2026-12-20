@@ -229,6 +229,19 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   const effectiveInversion = Math.min(inversion, chordSize - 1);
 
   const [progressionText, setProgressionText] = useState('I V vi IV');
+  const [progressionTonic, setProgressionTonic] = useState<number | null>(null);
+  // Tonics a progression can start on: every octave of the scale root with room for a fifth under the top row
+  const tonicOptions = useMemo(() => {
+    if (rootPc < 0) return [];
+    const bottom = noteMidi(pitchRows[pitchRows.length - 1]?.pitch) ?? 36;
+    const top = noteMidi(pitchRows[0]?.pitch) ?? bottom;
+    const options: number[] = [];
+    for (let m = lowestAtOrAbove(rootPc, bottom); m + 7 <= top; m += 12) options.push(m);
+    return options;
+  }, [pitchRows, rootPc]);
+  // A choice that scrolled out of the visible range falls back to the lowest tonic
+  const effectiveTonic =
+    progressionTonic !== null && tonicOptions.includes(progressionTonic) ? progressionTonic : (tonicOptions[0] ?? null);
 
   /** Chord tool: stamps the typed progression across the visible bar, one chord per equal slice. */
   const stampProgression = () => {
@@ -241,7 +254,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     }
     const top = noteMidi(pitchRows[0]?.pitch) ?? Infinity;
     const bottom = noteMidi(pitchRows[pitchRows.length - 1]?.pitch) ?? 36;
-    const tonic = lowestAtOrAbove(rootPc, bottom);
+    const tonic = effectiveTonic ?? lowestAtOrAbove(rootPc, bottom);
     const chords = progressionChords(parsed.steps, tonic, rootPc, intervals, effectiveChord === 'scale4' ? 4 : 3, effectiveInversion, top);
     const stamped: MelodicNote[] = [];
     chords.forEach((tones, i) => {
@@ -665,6 +678,19 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                 placeholder="I V vi IV"
                 className="studio-well border border-white/10 rounded px-1.5 py-0.5 w-28 text-[11px] font-mono text-amber-300 focus:outline-none focus:border-amber-400/70"
               />
+              <select
+                aria-label="Progression root octave"
+                value={effectiveTonic ?? ''}
+                onChange={(e) => setProgressionTonic(Number(e.target.value))}
+                title="Octave of the progression's tonic"
+                className="studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-amber-300 focus:outline-none focus:border-amber-400/70 cursor-pointer"
+              >
+                {tonicOptions.map((m) => (
+                  <option key={m} value={m} className="bg-[var(--surface-2)] text-zinc-100">
+                    {`Root ${pitchName(m).toUpperCase()}`}
+                  </option>
+                ))}
+              </select>
               <datalist id="chord-progression-presets">
                 {PROGRESSION_PRESETS.map((p) => (
                   <option key={p} value={p} />
