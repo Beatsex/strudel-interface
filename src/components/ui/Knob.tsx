@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useContextMenu } from '../ContextMenu';
 import { useHintStore } from '../../store/useHintStore';
 
@@ -40,6 +40,24 @@ export function snap(v: number, step: number | undefined, min: number): number {
   return step ? min + Math.round((v - min) / step) * step : v;
 }
 
+/**
+ * New value after a mouse-wheel move: one notch (about 100 px of deltaY) moves one step, or 1% of the
+ * range when the knob has no step; Shift divides by FINE. Wheel up raises the value.
+ */
+export function wheelValue(
+  value: number,
+  deltaY: number,
+  min: number,
+  max: number,
+  step: number | undefined,
+  fine: boolean,
+): number {
+  const unit = (step ?? (max - min) / 100) / (fine && !step ? FINE : 1);
+  const notches = Math.max(-5, Math.min(5, -deltaY / 100));
+  const moved = notches === 0 ? 0 : Math.sign(notches) * Math.max(1, Math.round(Math.abs(notches))) * unit;
+  return clampValue(value + moved, min, max);
+}
+
 const START = -135;
 const SWEEP = 270;
 
@@ -70,6 +88,10 @@ export const Knob: React.FC<KnobProps> = ({
   midiId,
 }) => {
   const drag = useRef<{ y: number; value: number } | null>(null);
+  const el = useRef<HTMLDivElement>(null);
+  // The wheel listener is attached once, so it reads the latest props from here
+  const live = useRef({ value, min, max, step, disabled, onChange, format, label });
+  live.current = { value, min, max, step, disabled, onChange, format, label };
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const { open, menu } = useContextMenu();
@@ -123,6 +145,31 @@ export const Knob: React.FC<KnobProps> = ({
     show(commit(value + dir * unit), 'active');
   };
 
+  // The mouse wheel turns the knob. A native, non-passive listener, so the page and the patch canvas
+  // (which zooms on the wheel) do not scroll or zoom while the pointer is over a knob.
+  useEffect(() => {
+    const node = el.current;
+    if (!node) return;
+    const onWheel = (e: WheelEvent) => {
+      const k = live.current;
+      if (k.disabled || e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const raw = wheelValue(k.value, e.deltaY, k.min, k.max, k.step, e.shiftKey);
+      const next = clampValue(snap(raw, k.step, k.min), k.min, k.max);
+      if (next === k.value) return;
+      k.onChange(next);
+      useHintStore.getState().setHint({
+        label: k.label,
+        value: k.format(next),
+        shortcut: 'Wheel or drag to turn, Shift for fine steps, double-click to reset',
+        tone: 'active',
+      });
+    };
+    node.addEventListener('wheel', onWheel, { passive: false });
+    return () => node.removeEventListener('wheel', onWheel);
+  }, [editing]);
+
   const startEdit = () => {
     setDraft(format(value).replace(/[^\d.+\-eE]/g, ''));
     setEditing(true);
@@ -161,6 +208,7 @@ export const Knob: React.FC<KnobProps> = ({
   return (
     <>
       <div
+        ref={el}
         role="slider"
         tabIndex={disabled ? -1 : 0}
         aria-label={label}
@@ -187,7 +235,7 @@ export const Knob: React.FC<KnobProps> = ({
           ]);
         }}
         style={{ width: size, height: size, touchAction: 'none' }}
-        className={`relative inline-flex select-none rounded-full outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--accent-amber)] ${
+        className={`nodrag nowheel relative inline-flex select-none rounded-full outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--accent-amber)] ${
           disabled ? 'opacity-40' : 'cursor-ns-resize'
         }`}
       >
