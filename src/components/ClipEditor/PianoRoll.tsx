@@ -13,6 +13,9 @@ import {
   type GhostNote,
   INVERSION_LABELS,
   invertChord,
+  lowestAtOrAbove,
+  parseProgression,
+  progressionChords,
   rampVelocities,
   scaleChordTones,
 } from './rollMath';
@@ -100,6 +103,8 @@ const TOOLS: Array<{ id: Tool; label: string; key: string; hint: string }> = [
 const pitchName = (midi: number) => `${NOTE_NAMES[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}`;
 
 const newNoteId = () => `nt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+
+const PROGRESSION_PRESETS = ['I V vi IV', 'I vi IV V', 'ii V I', 'I IV V', 'vi IV I V', 'i VI III VII', 'i iv v i', 'I V vi iii IV I IV V'];
 
 export const PianoRoll: React.FC<PianoRollProps> = ({
   track,
@@ -222,6 +227,43 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     effectiveChord === 'scale3' ? 3 : effectiveChord === 'scale4' ? 4 : (CHORD_TYPES.find((c) => c.id === effectiveChord)?.intervals.length ?? 3);
   // A 3-note chord has two inversions: a choice made on a 4-note chord is clamped, not lost
   const effectiveInversion = Math.min(inversion, chordSize - 1);
+
+  const [progressionText, setProgressionText] = useState('I V vi IV');
+
+  /** Chord tool: stamps the typed progression across the visible bar, one chord per equal slice. */
+  const stampProgression = () => {
+    const hint = useHintStore.getState().setHint;
+    const intervals = SCALE_INTERVALS[scaleMode] ?? SCALE_INTERVALS.minor;
+    const parsed = parseProgression(progressionText, intervals.length);
+    if ('error' in parsed) {
+      hint({ label: parsed.error, shortcut: 'Example: I V vi IV or ii7 V7 I', tone: 'warn' });
+      return;
+    }
+    const top = noteMidi(pitchRows[0]?.pitch) ?? Infinity;
+    const bottom = noteMidi(pitchRows[pitchRows.length - 1]?.pitch) ?? 36;
+    const tonic = lowestAtOrAbove(rootPc, bottom);
+    const chords = progressionChords(parsed.steps, tonic, rootPc, intervals, effectiveChord === 'scale4' ? 4 : 3, effectiveInversion, top);
+    const stamped: MelodicNote[] = [];
+    chords.forEach((tones, i) => {
+      const from = Math.round((i * STEPS) / chords.length);
+      const to = Math.round(((i + 1) * STEPS) / chords.length);
+      const step = barOffset + from;
+      const length = Math.max(1, to - from);
+      for (const midi of tones) {
+        const pitch = pitchName(midi);
+        // A tone already sounding at that pitch and time stays as it is
+        if (notes.some((o) => o.pitch === pitch && step < o.step + o.length && o.step < step + length)) continue;
+        stamped.push({ id: newNoteId(), pitch, step, length });
+      }
+    });
+    if (stamped.length === 0) {
+      hint({ label: 'Nothing to stamp: those chords already sound in this bar', tone: 'warn' });
+      return;
+    }
+    onChangeNotes((prev) => [...prev, ...stamped]);
+    hint({ label: `${parsed.steps.length} chords in ${scaleRoot} ${scaleMode}`, value: progressionText.trim(), tone: 'active' });
+    auditionPitch(stamped[0].pitch);
+  };
 
   const handleCellClick = (pitch: string, localStep: number) => {
     const absStep = barOffset + localStep;
@@ -607,6 +649,36 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                 </option>
               ))}
             </select>
+          )}
+          {tool === 'chord' && rootPc >= 0 && (
+            <div className="flex items-center gap-1">
+              <input
+                aria-label="Chord progression"
+                list="chord-progression-presets"
+                value={progressionText}
+                onChange={(e) => setProgressionText(e.target.value)}
+                onKeyDown={(e) => {
+                  e.stopPropagation();
+                  if (e.key === 'Enter') stampProgression();
+                }}
+                spellCheck={false}
+                placeholder="I V vi IV"
+                className="studio-well border border-white/10 rounded px-1.5 py-0.5 w-28 text-[11px] font-mono text-amber-300 focus:outline-none focus:border-amber-400/70"
+              />
+              <datalist id="chord-progression-presets">
+                {PROGRESSION_PRESETS.map((p) => (
+                  <option key={p} value={p} />
+                ))}
+              </datalist>
+              <button
+                type="button"
+                onClick={stampProgression}
+                title="Stamp this progression across the visible bar (Enter)"
+                className="px-2 py-1 rounded text-[10px] font-semibold text-zinc-950 bg-amber-400 hover:bg-amber-300 cursor-pointer"
+              >
+                Stamp bar
+              </button>
+            </div>
           )}
           {/* Octave range control */}
           <div className="flex items-center gap-1">

@@ -143,3 +143,60 @@ export function invertChord(tones: number[], inversion: number, topMidi = Infini
 }
 
 export const INVERSION_LABELS = ['Root position', '1st inversion', '2nd inversion', '3rd inversion'] as const;
+
+const ROMAN_DEGREES: Record<string, number> = { i: 0, ii: 1, iii: 2, iv: 3, v: 4, vi: 5, vii: 6 };
+
+export interface ProgressionStep {
+  /** 0-based scale degree. */
+  degree: number;
+  /** A trailing "7" asks for a seventh chord whatever the picker says. */
+  seventh: boolean;
+}
+
+/**
+ * Parses a chord progression written in Roman numerals ("I vi IV V", "ii7 V7 I") or degree
+ * digits ("1 6 4 5"), separated by spaces, commas, dashes or bars. Case is ignored: the
+ * quality of each chord comes from the scale, not from the numeral.
+ */
+export function parseProgression(text: string, scaleSize: number): { steps: ProgressionStep[] } | { error: string } {
+  const tokens = text.split(/[\s,|\-–]+/).filter(Boolean);
+  if (tokens.length === 0) return { error: 'Type a progression such as I vi IV V' };
+  if (tokens.length > STEPS) return { error: `A bar holds at most ${STEPS} chords` };
+  const steps: ProgressionStep[] = [];
+  for (const token of tokens) {
+    const m = /^(vii|vi|iv|v|iii|ii|i|[1-7])(7)?$/i.exec(token);
+    if (!m) return { error: `"${token}" is not a chord degree (use I–VII or 1–7)` };
+    const raw = m[1].toLowerCase();
+    const degree = /\d/.test(raw) ? Number(raw) - 1 : ROMAN_DEGREES[raw];
+    if (degree >= scaleSize) return { error: `"${token}" is outside this ${scaleSize}-note scale` };
+    steps.push({ degree, seventh: m[2] === '7' });
+  }
+  return { steps };
+}
+
+/** Lowest MIDI note with pitch class `pc` that is at or above `floorMidi`. */
+export function lowestAtOrAbove(pc: number, floorMidi: number): number {
+  return floorMidi + ((((pc - floorMidi) % 12) + 12) % 12);
+}
+
+/**
+ * Builds the diatonic chords of a progression on a tonic (MIDI). Each chord is a triad, or a
+ * seventh where the step asks for one or `size` is 4; `inversion` is clamped to what the chord has.
+ */
+export function progressionChords(
+  steps: ProgressionStep[],
+  tonicMidi: number,
+  scaleRootPc: number,
+  intervals: readonly number[],
+  size: 3 | 4,
+  inversion: number,
+  topMidi = Infinity,
+): number[][] {
+  return steps.map(({ degree, seventh }) => {
+    const rootMidi = tonicMidi + intervals[degree];
+    const n: 3 | 4 = seventh ? 4 : size;
+    const named = scaleChordTones(rootMidi, scaleRootPc, intervals, n) ?? [rootMidi];
+    const inv = Math.min(inversion, named.length - 1);
+    return inv > 0 ? invertChord(named, inv, topMidi) : (scaleChordTones(rootMidi, scaleRootPc, intervals, n, topMidi) ?? named);
+  });
+}

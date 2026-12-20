@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { TimelineClip, Track } from '../../types/project';
-import { CHORD_TYPES, chordTones, chordTypeLabel, ghostNotesFor, invertChord, rampVelocities, scaleChordTones } from './rollMath';
+import {
+  CHORD_TYPES,
+  chordTones,
+  chordTypeLabel,
+  ghostNotesFor,
+  invertChord,
+  lowestAtOrAbove,
+  parseProgression,
+  progressionChords,
+  rampVelocities,
+  scaleChordTones,
+} from './rollMath';
 
 const clip = (id: string, startBar: number, lengthBars: number, notes: Array<[string, number, number]>, bars: 1 | 2 | 4 = 1): TimelineClip => ({
   id,
@@ -111,5 +122,56 @@ describe('invertChord', () => {
   });
   it('never shifts below MIDI 0', () => {
     expect(Math.min(...invertChord([2, 6, 9], 2, 5))).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('chord progressions', () => {
+  const major = [0, 2, 4, 5, 7, 9, 11];
+  it('parses roman numerals and digits, ignoring case and separators', () => {
+    expect(parseProgression('I vi IV V', 7)).toEqual({
+      steps: [0, 5, 3, 4].map((degree) => ({ degree, seventh: false })),
+    });
+    expect(parseProgression('ii7, V7 - I', 7)).toEqual({
+      steps: [
+        { degree: 1, seventh: true },
+        { degree: 4, seventh: true },
+        { degree: 0, seventh: false },
+      ],
+    });
+    expect(parseProgression('1 6 4 5', 7)).toEqual(parseProgression('i vi iv v', 7));
+  });
+  it('rejects unknown tokens, empty input, too many chords and degrees outside the scale', () => {
+    expect(parseProgression('I bVII', 7)).toHaveProperty('error');
+    expect(parseProgression('   ', 7)).toHaveProperty('error');
+    expect(parseProgression(Array(17).fill('I').join(' '), 7)).toHaveProperty('error');
+    expect(parseProgression('I VI', 5)).toHaveProperty('error');
+  });
+  it('stacks diatonic chords on the tonic', () => {
+    const parsed = parseProgression('I V vi IV', 7);
+    if ('error' in parsed) throw new Error(parsed.error);
+    expect(progressionChords(parsed.steps, 48, 0, major, 3, 0)).toEqual([
+      [48, 52, 55],
+      [55, 59, 62],
+      [57, 60, 64],
+      [53, 57, 60],
+    ]);
+  });
+  it('makes sevenths on request and applies the inversion, clamped per chord', () => {
+    const parsed = parseProgression('ii7 V', 7);
+    if ('error' in parsed) throw new Error(parsed.error);
+    const [ii, v] = progressionChords(parsed.steps, 48, 0, major, 3, 1);
+    expect(ii).toEqual([53, 57, 60, 62]); // D3 F3 A3 C4 with the D moved up an octave
+    expect(v).toEqual([59, 62, 67]);
+  });
+  it('keeps every tone under the top row', () => {
+    const parsed = parseProgression('I IV V', 7);
+    if ('error' in parsed) throw new Error(parsed.error);
+    const chords = progressionChords(parsed.steps, 48, 0, major, 4, 0, 59);
+    expect(Math.max(...chords.flat())).toBeLessThanOrEqual(59);
+  });
+  it('finds the lowest tonic at or above a floor', () => {
+    expect(lowestAtOrAbove(0, 36)).toBe(36);
+    expect(lowestAtOrAbove(0, 37)).toBe(48);
+    expect(lowestAtOrAbove(9, 40)).toBe(45);
   });
 });
