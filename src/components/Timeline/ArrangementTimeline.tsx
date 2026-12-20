@@ -2,8 +2,9 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Code2, Drum, Minus, Music, Plus, Trash2 } from 'lucide-react';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useTrackTelemetry } from '../../engine/useTrackTelemetry';
-import { formatDb, gainToFader } from '../../engine/units';
+import { gainToFader } from '../../engine/units';
 import { droppedSample, isSampleDrag } from '../Browser/dnd';
+import { HFader } from '../ui/HFader';
 import { Knob } from '../ui/Knob';
 import { useProjectStore } from '../../store/useProjectStore';
 import type { TimelineClip, Track } from '../../types/project';
@@ -113,10 +114,6 @@ type DragState =
       origEnd: number;
     };
 
-/** Track volume as a knob in dB (the mixer fader's range, -60 to +6): gain 0 sits at the bottom. */
-const MIN_DB = -60;
-const dbOf = (gain: number) => (gain > 0 ? Math.max(MIN_DB, 20 * Math.log10(gain)) : MIN_DB);
-const gainOf = (db: number) => (db <= MIN_DB + 0.5 ? 0 : Math.min(2, 10 ** (Math.round(db * 10) / 200)));
 const formatPan = (pan: number) => {
   const pct = Math.round(Math.abs(pan - 0.5) * 200);
   return pct === 0 ? 'C' : `${pan < 0.5 ? 'L' : 'R'}${pct}`;
@@ -124,17 +121,7 @@ const formatPan = (pan: number) => {
 
 const TrackKnobs: React.FC<{ track: Track; onChange: (patch: { gain?: number; pan?: number }) => void }> = ({ track, onChange }) => (
   <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
-    <Knob
-      label={`${track.name} volume`}
-      size={24}
-      min={MIN_DB}
-      max={6}
-      step={0.5}
-      defaultValue={0}
-      value={dbOf(track.mixer.gain)}
-      format={() => formatDb(track.mixer.gain)}
-      onChange={(db) => onChange({ gain: gainOf(db) })}
-    />
+    <HFader label={`${track.name} volume`} gain={track.mixer.gain} onChange={(gain) => onChange({ gain })} />
     <Knob
       label={`${track.name} pan`}
       size={24}
@@ -507,7 +494,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
       {contextMenu.menu}
       <div className="flex-1 flex min-h-0 overflow-y-auto">
         {/* Track headers sit right of the lanes, Ableton-style */}
-        <div className="order-last w-[268px] shrink-0 studio-chassis border-l border-transparent flex flex-col select-none">
+        <div className="order-last w-[300px] shrink-0 studio-chassis border-l border-transparent flex flex-col select-none">
           {/* Ruler corner */}
           <div className="h-7 px-2.5 border-b border-transparent flex items-center justify-between text-[10px] font-semibold text-zinc-400">
             <span>Arrangement</span>
@@ -729,7 +716,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                     left: project.loopStart * barWidth,
                     width: (project.loopEnd - project.loopStart) * barWidth,
                   }}
-                  className="absolute top-0 bottom-0 bg-amber-500/12 border-t-2 border-amber-400 pointer-events-none"
+                  className="absolute top-0 bottom-0 bg-amber-500/[0.07] border-t-2 border-amber-400 pointer-events-none"
                 >
                   <div
                     onPointerDown={(e) =>
@@ -836,14 +823,13 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
               })}
 
               {/* Hint row matching add-track bar */}
-              <div className="h-[34px] px-3 flex items-center gap-2 text-[10px] text-zinc-500">
-                <Plus className="w-3 h-3" />
+              <div className="sticky left-0 w-fit max-w-full h-[34px] px-3 flex items-center gap-2 text-[10px] text-zinc-500">
+                <Plus className="w-3 h-3 shrink-0" />
                 <span className="flex gap-x-4 min-w-0 overflow-hidden whitespace-nowrap">
-                  <span>Double-click a lane to add a clip</span>
-                  <span>Double-click a clip to edit it</span>
-                  <span>Right-click or right-drag deletes clips</span>
-                  <span>Drag a clip's right edge to resize it</span>
-                  <span>Drop a sample on a drum lane</span>
+                  <span>Double-click: add or edit a clip</span>
+                  <span>Right-click: delete</span>
+                  <span>Drag the right edge: resize</span>
+                  <span>Drop samples on drum lanes</span>
                 </span>
               </div>
 
@@ -851,7 +837,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
               <div
                 ref={playheadRef}
                 style={{ transform: `translateX(${effectiveStart * barWidth}px)` }}
-                className={`absolute top-0 bottom-0 w-[1.5px] z-20 pointer-events-none ${
+                className={`absolute top-0 bottom-[34px] w-[1.5px] z-20 pointer-events-none ${
                   isPlaying ? 'bg-amber-400' : 'bg-zinc-600/60'
                 }`}
               />

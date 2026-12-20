@@ -3,9 +3,11 @@ import { strudelEngine } from '../../engine/strudelEngine';
 import { useTheme } from '../../theme';
 import { avgDb, correlation, dbToUnit, formatMeterDb, freqToUnit, holdPeak, peakRms, toDb, unitToBin } from './meterMath';
 
-const READOUT_MS = 80; // ~12 Hz text updates
-const SPEC_LO = -90;
-const SPEC_HI = -10;
+const SPEC_LO = -84;
+const SPEC_HI = -6;
+/** Spectrum tilt in dB per octave around 1 kHz, so a balanced mix reads roughly flat (as analyzers do). */
+const TILT = 4.5;
+const METER_LO = -48;
 
 interface Colors {
   accent: string;
@@ -43,16 +45,44 @@ function fit(canvas: HTMLCanvasElement): { ctx: CanvasRenderingContext2D; w: num
   return { ctx, w, h };
 }
 
+/** Any CSS colour with an alpha, via the canvas' own colour parser (it normalises to #rrggbb). */
+function withAlpha(ctx: CanvasRenderingContext2D, color: string, alpha: number): string {
+  ctx.fillStyle = '#000';
+  ctx.fillStyle = color;
+  const hex = String(ctx.fillStyle);
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  return m ? `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${alpha})` : hex;
+}
+
 /**
- * Waveform, log spectrum and stereometer of the real master output. One requestAnimationFrame loop
- * draws straight to the canvases: no React state changes per frame; the text readout writes to the DOM at ~12 Hz.
+ * Colour of one waveform column from its band energies: lows red, mids green, highs blue,
+ * normalised so the strongest band is at full brightness.
+ */
+export function bandColor(low: number, mid: number, high: number): [number, number, number] {
+  const m = Math.max(low, mid, high, 1e-12);
+  const c = (v: number) => Math.round(60 + 195 * Math.sqrt(v / m));
+  return [c(low), c(mid), c(high)];
+}
+
+/** Level meter colour for a dB value: green, then amber from -12 dB, red from -3 dB. */
+export function levelColor(db: number): string {
+  return db >= -3 ? '#ef4444' : db >= -12 ? '#f59e0b' : '#22c55e';
+}
+
+/**
+ * Master meters in the style of a standalone analyzer: band-coloured scrolling waveform, tilted log
+ * spectrum drawn as a line with a gradient fill and peak hold, a glowing stereometer with phase
+ * correlation, and peak/RMS bar meters with a clip latch. One requestAnimationFrame loop draws straight
+ * to the canvases; React does not re-render per frame.
  */
 export const MiniMetersDock: React.FC = () => {
   const theme = useTheme();
   const waveRef = useRef<HTMLCanvasElement>(null);
   const specRef = useRef<HTMLCanvasElement>(null);
   const scopeRef = useRef<HTMLCanvasElement>(null);
-  const readoutRef = useRef<HTMLDivElement>(null);
+  const levelRef = useRef<HTMLCanvasElement>(null);
+  const clipRef = useRef<HTMLButtonElement>(null);
+  const clipped = useRef(false);
 
   useEffect(() => {
     const colors = readColors(); // re-read when the theme changes (effect re-runs)
@@ -61,14 +91,27 @@ export const MiniMetersDock: React.FC = () => {
     const r = new Float32Array(N);
     const fl = new Float32Array(N / 2);
     const fr = new Float32Array(N / 2);
-    let peaks = new Float32Array(0); // spectrum peak-hold per pixel column (dB)
-    let wave: Float32Array = new Float32Array(0); // ring buffer: [maxL, maxR] per column
+    let peaks = new Float32Array(0); // spectrum peak hold per column (dB)
+    let smooth = new Float32Array(0); // spectrum smoothing per column (dB)
+    let wave = new Float32Array(0); // ring buffer: [amp, r, g, b] per column
     let waveHead = 0;
     let corr = 1;
-    let lastText = 0;
     let lastT = performance.now();
     let raf = 0;
-    const hold = { pl: 0, pr: 0 };
+    const lvl = { pl: METER_LO, pr: METER_LO, hl: METER_LO, hr: METER_LO, rl: METER_LO, rr: METER_LO };
+
+    const setClip = (on: boolean) => {
+      clipped.current = on;
+      const b = clipRef.current;
+      if (b) {
+        b.dataset.on = on ? '1' : '0';
+        b.textContent = on ? 'CLIP' : 'clip';
+      }
+    };
+    setClip(false);
+    const clipBtn = clipRef.current;
+    const resetClip = () => setClip(false);
+    clipBtn?.addEventListener('click', resetClip);
 
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw);
@@ -76,7 +119,7 @@ export const MiniMetersDock: React.FC = () => {
       lastT = now;
       const tap = strudelEngine.getMasterTap();
       const live = tap !== null;
-      if (tap && live) {
+      if (tap) {
         tap.left.getFloatTimeDomainData(l);
         tap.right.getFloatTimeDomainData(r);
         tap.left.getFloatFrequencyData(fl);
@@ -87,144 +130,262 @@ export const MiniMetersDock: React.FC = () => {
         fl.fill(-Infinity);
         fr.fill(-Infinity);
       }
+      const sr = tap?.sampleRate ?? 48000;
+      const bins = N / 2;
+      const hz = sr / N;
       const pl = peakRms(l);
       const pr = peakRms(r);
       if (live) corr += (correlation(l, r) - corr) * Math.min(1, dt * 8);
       else corr = 1;
+      if (pl.peak >= 1 || pr.peak >= 1) setClip(true);
 
-      // a) scrolling waveform
+      // Band energies for the waveform colour
+      let eLow = 0;
+      let eMid = 0;
+      let eHigh = 0;
+      for (let b = 1; b < bins; b++) {
+        const f = b * hz;
+        const db = Math.max(fl[b], fr[b]);
+        if (!Number.isFinite(db)) continue;
+        const p = 10 ** (db / 10);
+        if (f < 250) eLow += p;
+        else if (f < 4000) eMid += p;
+        else eHigh += p * 4; // highs carry little energy; weight them so they show
+      }
+
+      // a) scrolling waveform, coloured by band
       const wv = waveRef.current && fit(waveRef.current);
       if (wv) {
         const { ctx, w, h } = wv;
         const cols = Math.max(1, Math.floor(w));
-        if (wave.length !== cols * 2) {
-          wave = new Float32Array(cols * 2);
+        if (wave.length !== cols * 4) {
+          wave = new Float32Array(cols * 4);
           waveHead = 0;
         }
-        wave[waveHead * 2] = pl.peak;
-        wave[waveHead * 2 + 1] = pr.peak;
+        const [cr, cg, cb] = bandColor(eLow, eMid, eHigh);
+        wave[waveHead * 4] = Math.max(pl.peak, pr.peak);
+        wave[waveHead * 4 + 1] = cr;
+        wave[waveHead * 4 + 2] = cg;
+        wave[waveHead * 4 + 3] = cb;
         waveHead = (waveHead + 1) % cols;
         ctx.fillStyle = colors.well;
         ctx.fillRect(0, 0, w, h);
         const mid = h / 2;
-        ctx.fillStyle = colors.accent;
-        for (let x = 0; x < cols; x++) {
-          const i = ((waveHead + x) % cols) * 2;
-          const up = Math.min(1, wave[i]) * (mid - 1);
-          const down = Math.min(1, wave[i + 1]) * (mid - 1);
-          ctx.fillRect(x, mid - up, 1, up);
-          ctx.fillRect(x, mid, 1, down);
-        }
         ctx.fillStyle = colors.border;
-        ctx.fillRect(0, mid, w, 1);
+        for (const g of [0.5, 0.25]) {
+          ctx.fillRect(0, mid - g * mid, w, 1);
+          ctx.fillRect(0, mid + g * mid, w, 1);
+        }
+        for (let x = 0; x < cols; x++) {
+          const i = ((waveHead + x) % cols) * 4;
+          const a = Math.min(1, wave[i]) * (mid - 1);
+          if (a < 0.3) continue;
+          ctx.fillStyle = `rgb(${wave[i + 1]},${wave[i + 2]},${wave[i + 3]})`;
+          ctx.fillRect(x, mid - a, 1, a * 2);
+        }
       }
 
-      // b) log spectrum with peak hold
+      // b) spectrum: tilted, smoothed line with gradient fill and peak hold
       const sp = specRef.current && fit(specRef.current);
       if (sp) {
         const { ctx, w, h } = sp;
-        const cols = Math.max(1, Math.floor(w));
-        if (peaks.length !== cols) peaks = new Float32Array(cols).fill(SPEC_LO);
+        const cols = Math.max(2, Math.floor(w / 2));
+        if (peaks.length !== cols) {
+          peaks = new Float32Array(cols).fill(SPEC_LO);
+          smooth = new Float32Array(cols).fill(SPEC_LO);
+        }
         ctx.fillStyle = colors.well;
         ctx.fillRect(0, 0, w, h);
-        const sr = tap?.sampleRate ?? 48000;
-        const bins = N / 2;
-        ctx.fillStyle = colors.accent;
-        ctx.globalAlpha = 0.55;
+        // grid
+        ctx.fillStyle = colors.border;
+        ctx.font = '9px ui-monospace, monospace';
+        for (const db of [-12, -24, -36, -48, -60, -72]) {
+          const y = Math.round(h - dbToUnit(db, SPEC_LO, SPEC_HI) * h) + 0.5;
+          ctx.fillRect(0, y, w, 1);
+        }
+        for (const f of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) {
+          ctx.fillRect(Math.round(freqToUnit(f) * w), 0, 1, h);
+        }
+        ctx.fillStyle = colors.muted;
+        for (const f of [100, 1000, 10000]) {
+          ctx.fillText(f >= 1000 ? `${f / 1000}k` : String(f), freqToUnit(f) * w + 3, h - 3);
+        }
+        const ys: number[] = new Array(cols);
+        const hs: number[] = new Array(cols);
         for (let x = 0; x < cols; x++) {
-          const b0 = Math.min(bins - 1, Math.max(0, unitToBin(x / cols, sr, N)));
+          const u0 = x / cols;
+          const b0 = Math.min(bins - 1, Math.max(1, unitToBin(u0, sr, N)));
           const b1 = Math.min(bins - 1, Math.max(b0, unitToBin((x + 1) / cols, sr, N)));
           let db = SPEC_LO;
           for (let b = Math.floor(b0); b <= Math.ceil(b1) && b < bins; b++) {
-            const v = avgDb(Math.max(SPEC_LO, fl[b]), Math.max(SPEC_LO, fr[b]));
+            const v = avgDb(Math.max(SPEC_LO - 20, fl[b]), Math.max(SPEC_LO - 20, fr[b]));
             if (v > db) db = v;
           }
-          peaks[x] = holdPeak(peaks[x], db, dt);
-          const bar = dbToUnit(db, SPEC_LO, SPEC_HI) * h;
-          ctx.fillRect(x, h - bar, 1, bar);
+          const f = 40 * (16000 / 40) ** ((x + 0.5) / cols);
+          db += TILT * Math.log2(f / 1000);
+          // fast attack, slow release
+          smooth[x] = db > smooth[x] ? db : smooth[x] + (db - smooth[x]) * Math.min(1, dt * 10);
+          peaks[x] = holdPeak(peaks[x], smooth[x], dt, 12);
+          ys[x] = h - dbToUnit(smooth[x], SPEC_LO, SPEC_HI) * h;
+          hs[x] = h - dbToUnit(peaks[x], SPEC_LO, SPEC_HI) * h;
         }
+        const px = (x: number) => ((x + 0.5) / cols) * w;
+        const path = (arr: number[]) => {
+          ctx.beginPath();
+          ctx.moveTo(0, arr[0]);
+          for (let x = 0; x < cols - 1; x++) {
+            const xm = (px(x) + px(x + 1)) / 2;
+            ctx.quadraticCurveTo(px(x), arr[x], xm, (arr[x] + arr[x + 1]) / 2);
+          }
+          ctx.lineTo(w, arr[cols - 1]);
+        };
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, withAlpha(ctx, colors.accent, 0.6));
+        grad.addColorStop(1, withAlpha(ctx, colors.accent, 0.03));
+        path(ys);
+        ctx.lineTo(w, h);
+        ctx.lineTo(0, h);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+        path(ys);
+        ctx.strokeStyle = colors.accent;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        path(hs);
+        ctx.strokeStyle = colors.text;
+        ctx.globalAlpha = 0.45;
+        ctx.lineWidth = 1;
+        ctx.stroke();
         ctx.globalAlpha = 1;
-        ctx.fillStyle = colors.text;
-        for (let x = 0; x < cols; x++) {
-          const y = h - dbToUnit(peaks[x], SPEC_LO, SPEC_HI) * h;
-          ctx.fillRect(x, y, 1, 1);
-        }
-        ctx.fillStyle = colors.muted;
-        ctx.font = '9px sans-serif';
-        for (const f of [100, 1000, 10000]) {
-          const x = freqToUnit(f) * cols;
-          ctx.fillRect(x, 0, 1, h);
-          ctx.fillText(f >= 1000 ? `${f / 1000}k` : String(f), x + 2, h - 2);
-        }
       }
 
-      // c) stereometer: M/S Lissajous rotated 45 degrees, trail via fading
+      // c) stereometer: M/S dots with additive glow, correlation bar underneath
       const sc = scopeRef.current && fit(scopeRef.current);
       if (sc) {
         const { ctx, w, h } = sc;
-        ctx.globalAlpha = live ? 0.22 : 1;
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = live ? 0.35 : 1;
         ctx.fillStyle = colors.well;
         ctx.fillRect(0, 0, w, h);
         ctx.globalAlpha = 1;
         const cx = w / 2;
-        const cy = (h - 6) / 2;
-        const rad = Math.min(cx, cy) - 2;
+        const cy = (h - 8) / 2;
+        const rad = Math.min(cx, cy) - 3;
         ctx.strokeStyle = colors.border;
         ctx.lineWidth = 1;
         ctx.beginPath();
+        ctx.moveTo(cx - rad, cy);
+        ctx.lineTo(cx, cy - rad);
+        ctx.lineTo(cx + rad, cy);
+        ctx.lineTo(cx, cy + rad);
+        ctx.closePath();
         ctx.moveTo(cx, cy - rad);
         ctx.lineTo(cx, cy + rad);
-        ctx.moveTo(cx - rad, cy);
-        ctx.lineTo(cx + rad, cy);
         ctx.stroke();
         if (live) {
+          ctx.globalCompositeOperation = 'lighter';
           ctx.fillStyle = colors.accent;
-          for (let i = 0; i < N; i += 2) {
+          ctx.globalAlpha = 0.35;
+          for (let i = 0; i < N; i++) {
             const side = (l[i] - r[i]) * Math.SQRT1_2;
-            const mid = (l[i] + r[i]) * Math.SQRT1_2;
-            ctx.fillRect(cx + Math.max(-1, Math.min(1, side)) * rad, cy - Math.max(-1, Math.min(1, mid)) * rad, 1.5, 1.5);
+            const m = (l[i] + r[i]) * Math.SQRT1_2;
+            ctx.fillRect(cx + Math.max(-1, Math.min(1, side)) * rad - 0.5, cy - Math.max(-1, Math.min(1, m)) * rad - 0.5, 1.2, 1.2);
           }
+          ctx.globalAlpha = 1;
+          ctx.globalCompositeOperation = 'source-over';
         }
-        // correlation bar: -1 .. +1
         const by = h - 5;
         ctx.fillStyle = colors.border;
-        ctx.fillRect(2, by, w - 4, 3);
-        ctx.fillStyle = corr < 0 ? '#e5484d' : colors.accent;
+        ctx.fillRect(3, by, w - 6, 3);
+        ctx.fillStyle = corr < 0 ? '#ef4444' : corr < 0.3 ? '#f59e0b' : '#22c55e';
         const zx = w / 2;
-        const px = 2 + ((corr + 1) / 2) * (w - 4);
-        ctx.fillRect(Math.min(zx, px), by, Math.abs(px - zx), 3);
+        const cxp = 3 + ((corr + 1) / 2) * (w - 6);
+        ctx.fillRect(Math.min(zx, cxp), by, Math.max(1, Math.abs(cxp - zx)), 3);
       }
 
-      // d) text readout, throttled
-      if (now - lastText >= READOUT_MS) {
-        lastText = now;
-        hold.pl = Math.max(pl.peak, hold.pl * 0.9);
-        hold.pr = Math.max(pr.peak, hold.pr * 0.9);
-        const el = readoutRef.current;
-        if (el) {
-          el.textContent =
-            `RMS  L ${formatMeterDb(toDb(pl.rms))}  R ${formatMeterDb(toDb(pr.rms))} dBFS\n` +
-            `Peak L ${formatMeterDb(toDb(hold.pl))}  R ${formatMeterDb(toDb(hold.pr))} dB\n` +
-            `Phase ${corr >= 0 ? '+' : '−'}${Math.abs(corr).toFixed(2)}`;
+      // d) peak / RMS bar meters, L and R, with peak hold
+      const lv = levelRef.current && fit(levelRef.current);
+      if (lv) {
+        const { ctx, w, h } = lv;
+        const rise = (prev: number, cur: number, fall: number) => (cur > prev ? cur : Math.max(cur, prev - fall * dt));
+        lvl.pl = rise(lvl.pl, Math.max(METER_LO, toDb(pl.peak)), 24);
+        lvl.pr = rise(lvl.pr, Math.max(METER_LO, toDb(pr.peak)), 24);
+        lvl.rl += (Math.max(METER_LO, toDb(pl.rms)) - lvl.rl) * Math.min(1, dt * 6);
+        lvl.rr += (Math.max(METER_LO, toDb(pr.rms)) - lvl.rr) * Math.min(1, dt * 6);
+        lvl.hl = holdPeak(lvl.hl, lvl.pl, dt, 6);
+        lvl.hr = holdPeak(lvl.hr, lvl.pr, dt, 6);
+        ctx.fillStyle = colors.well;
+        ctx.fillRect(0, 0, w, h);
+        const top = 2;
+        const bottom = h - 12;
+        const span = bottom - top;
+        const yOf = (db: number) => bottom - dbToUnit(db, METER_LO, 0) * span;
+        // scale
+        ctx.fillStyle = colors.muted;
+        ctx.font = '8px ui-monospace, monospace';
+        ctx.textAlign = 'right';
+        for (const db of [0, -12, -24, -36]) {
+          const y = yOf(db);
+          ctx.fillText(String(db), w - 1, y + 3);
+          ctx.fillStyle = colors.border;
+          ctx.fillRect(0, Math.round(y), w - 16, 1);
+          ctx.fillStyle = colors.muted;
         }
+        const barW = Math.floor((w - 22) / 2);
+        const bars: [number, number, number][] = [
+          [lvl.pl, lvl.rl, lvl.hl],
+          [lvl.pr, lvl.rr, lvl.hr],
+        ];
+        bars.forEach(([peak, rms, hold], i) => {
+          const x = 2 + i * (barW + 2);
+          const grad = ctx.createLinearGradient(0, bottom, 0, top);
+          grad.addColorStop(0, '#16a34a');
+          grad.addColorStop(dbToUnit(-12, METER_LO, 0), '#22c55e');
+          grad.addColorStop(dbToUnit(-6, METER_LO, 0), '#f59e0b');
+          grad.addColorStop(dbToUnit(-1, METER_LO, 0), '#ef4444');
+          // peak: dim full bar; rms: bright inner bar
+          ctx.globalAlpha = 0.35;
+          ctx.fillStyle = grad;
+          ctx.fillRect(x, yOf(peak), barW, bottom - yOf(peak));
+          ctx.globalAlpha = 1;
+          ctx.fillRect(x, yOf(rms), barW, bottom - yOf(rms));
+          ctx.fillStyle = levelColor(hold);
+          ctx.fillRect(x, Math.round(yOf(hold)), barW, 2);
+        });
+        ctx.textAlign = 'center';
+        ctx.fillStyle = colors.text;
+        ctx.font = '9px ui-monospace, monospace';
+        const peakMax = Math.max(lvl.hl, lvl.hr);
+        ctx.fillText(peakMax <= METER_LO ? '−∞' : formatMeterDb(peakMax), (w - 16) / 2, h - 2);
+        ctx.textAlign = 'left';
       }
     };
     raf = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      clipBtn?.removeEventListener('click', resetClip);
+    };
   }, [theme]);
 
   return (
     <section
       aria-label="MiniMeters"
-      className="h-[84px] shrink-0 flex gap-2 p-1.5 bg-[var(--surface-1)] border-b border-[var(--border-subtle)] select-none"
+      className="h-[92px] shrink-0 flex gap-1.5 p-1.5 bg-[var(--surface-1)] border-b border-[var(--border-subtle)] select-none"
     >
-      <canvas ref={waveRef} aria-label="Waveform" className="flex-1 min-w-0 h-full rounded-sm" />
-      <canvas ref={specRef} aria-label="Spectrum" className="flex-[2] min-w-0 h-full rounded-sm" />
-      <canvas ref={scopeRef} aria-label="Stereometer and phase correlation" className="w-[96px] h-full shrink-0 rounded-sm" />
-      <div
-        ref={readoutRef}
-        className="w-[172px] shrink-0 font-mono text-[10px] leading-4 tabular-nums whitespace-pre text-[var(--text-secondary)]"
-      />
+      <canvas ref={waveRef} aria-label="Waveform, coloured by frequency band" className="flex-[2] min-w-0 h-full rounded-sm" />
+      <canvas ref={specRef} aria-label="Spectrum" className="flex-[3] min-w-0 h-full rounded-sm" />
+      <canvas ref={scopeRef} aria-label="Stereometer and phase correlation" className="w-[80px] h-full shrink-0 rounded-sm" />
+      <div className="w-[64px] h-full shrink-0 flex flex-col gap-1">
+        <canvas ref={levelRef} aria-label="Peak and RMS level, left and right" className="w-full flex-1 min-h-0 rounded-sm" />
+        <button
+          ref={clipRef}
+          type="button"
+          title="Turns red when the master clips; click to reset"
+          aria-label="Clip indicator, click to reset"
+          className="h-3.5 rounded-sm text-[8px] font-bold uppercase leading-none tracking-wide cursor-pointer border border-[var(--border-subtle)] text-[var(--text-muted)] data-[on='1']:bg-red-500 data-[on='1']:text-white data-[on='1']:border-red-300"
+        />
+      </div>
     </section>
   );
 };
