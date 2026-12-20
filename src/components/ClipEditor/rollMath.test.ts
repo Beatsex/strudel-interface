@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TimelineClip, Track } from '../../types/project';
-import { CHORD_TYPES, chordTones, ghostNotesFor, rampVelocities } from './rollMath';
+import { CHORD_TYPES, chordTones, chordTypeLabel, ghostNotesFor, rampVelocities, scaleChordTones } from './rollMath';
 
 const clip = (id: string, startBar: number, lengthBars: number, notes: Array<[string, number, number]>, bars: 1 | 2 | 4 = 1): TimelineClip => ({
   id,
@@ -57,5 +57,35 @@ describe('chordTones', () => {
     // root B (59) with the roll ending at 59: the third and fifth wrap below
     expect(chordTones(59, 'maj', 59)).toEqual([59, 51, 54]);
     expect(new Set(chordTones(59, 'maj7', 59)).size).toBe(4);
+  });
+});
+
+describe('scaleChordTones', () => {
+  const major = [0, 2, 4, 5, 7, 9, 11];
+  const minor = [0, 2, 3, 5, 7, 8, 10];
+  it('stacks scale thirds: the diatonic triads of C major', () => {
+    // I ii iii IV V vi vii°
+    const roots = [60, 62, 64, 65, 67, 69, 71];
+    const labels = roots.map((r) => chordTypeLabel(scaleChordTones(r, 0, major, 3)!));
+    expect(labels).toEqual(['Major', 'Minor', 'Minor', 'Major', 'Major', 'Minor', 'Diminished']);
+    expect(scaleChordTones(62, 0, major, 3)).toEqual([62, 65, 69]);
+  });
+  it('builds sevenths and wraps past the octave', () => {
+    expect(scaleChordTones(67, 0, major, 4)).toEqual([67, 71, 74, 77]);
+    expect(chordTypeLabel(scaleChordTones(67, 0, major, 4)!)).toBe('Dominant 7');
+    expect(chordTypeLabel(scaleChordTones(71, 0, major, 4)!)).toBe('Half-diminished');
+    expect(chordTypeLabel(scaleChordTones(60, 0, major, 4)!)).toBe('Major 7');
+  });
+  it('follows the mode and the tonic: A minor, and the same notes as C major from A', () => {
+    expect(scaleChordTones(69, 9, minor, 3)).toEqual([69, 72, 76]); // Am
+    expect(scaleChordTones(67, 9, minor, 3)).toEqual([67, 71, 74]); // VII = G major
+    expect(chordTypeLabel(scaleChordTones(67, 9, minor, 3)!)).toBe('Major');
+  });
+  it('is null for a pitch outside the scale and wraps tones above the top row', () => {
+    expect(scaleChordTones(61, 0, major, 3)).toBeNull();
+    expect(scaleChordTones(71, 0, major, 3, 71)).toEqual([71, 62, 65]);
+  });
+  it('chordTypeLabel is null for a stack it does not know', () => {
+    expect(chordTypeLabel([60, 61, 62])).toBeNull();
   });
 });

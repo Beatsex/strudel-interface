@@ -69,6 +69,7 @@ export const CHORD_TYPES = [
   { id: '7', label: 'Dominant 7', intervals: [0, 4, 7, 10] },
   { id: 'maj7', label: 'Major 7', intervals: [0, 4, 7, 11] },
   { id: 'min7', label: 'Minor 7', intervals: [0, 3, 7, 10] },
+  { id: 'm7b5', label: 'Half-diminished', intervals: [0, 3, 6, 10] },
   { id: 'sus2', label: 'Sus 2', intervals: [0, 2, 7] },
   { id: 'sus4', label: 'Sus 4', intervals: [0, 5, 7] },
   { id: 'dim', label: 'Diminished', intervals: [0, 3, 6] },
@@ -78,16 +79,50 @@ export const CHORD_TYPES = [
 
 export type ChordTypeId = (typeof CHORD_TYPES)[number]['id'];
 
-/**
- * MIDI numbers of a chord stamped on `rootMidi`, root first. Tones that would land above `topMidi`
- * (the highest visible row) drop an octave so a stamp near the top of the roll stays on screen.
- */
+/** Drops tones above `topMidi` by octaves so a stamp near the top of the roll stays on screen. */
+function wrapBelow(midis: number[], topMidi: number): number[] {
+  const out = midis.map((midi) => {
+    let m = midi;
+    while (m > topMidi && m - 12 >= 0) m -= 12;
+    return m;
+  });
+  return [...new Set(out)];
+}
+
+/** MIDI numbers of a chord stamped on `rootMidi`, root first. */
 export function chordTones(rootMidi: number, type: ChordTypeId, topMidi = Infinity): number[] {
   const intervals = CHORD_TYPES.find((c) => c.id === type)?.intervals ?? [0];
-  const tones = intervals.map((iv) => {
-    let midi = rootMidi + iv;
-    while (midi > topMidi && midi - 12 >= 0) midi -= 12;
-    return midi;
+  return wrapBelow(
+    intervals.map((iv) => rootMidi + iv),
+    topMidi,
+  );
+}
+
+/**
+ * The diatonic chord on `rootMidi`: every other note of the scale stacked above it (3 = triad, 4 = seventh).
+ * Null when the pitch is not in the scale. `scaleRootPc` is the scale's tonic (0..11), `intervals` its steps.
+ */
+export function scaleChordTones(
+  rootMidi: number,
+  scaleRootPc: number,
+  intervals: readonly number[],
+  size: 3 | 4,
+  topMidi = Infinity,
+): number[] | null {
+  const n = intervals.length;
+  const rel = (((rootMidi - scaleRootPc) % 12) + 12) % 12;
+  const degree = intervals.indexOf(rel);
+  if (degree < 0) return null;
+  const tones = Array.from({ length: size }, (_, k) => {
+    const j = degree + 2 * k;
+    return rootMidi + Math.floor(j / n) * 12 + intervals[j % n] - intervals[degree];
   });
-  return [...new Set(tones)];
+  return wrapBelow(tones, topMidi);
+}
+
+/** Label of the chord type whose intervals match these tones (lowest first), or null. */
+export function chordTypeLabel(midis: number[]): string | null {
+  const sorted = [...midis].sort((a, b) => a - b);
+  const steps = sorted.map((m) => m - sorted[0]);
+  return CHORD_TYPES.find((c) => c.intervals.length === steps.length && c.intervals.every((iv, i) => iv === steps[i]))?.label ?? null;
 }

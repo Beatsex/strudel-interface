@@ -5,7 +5,15 @@ import { noteMidi } from '../../compiler/clipPreview';
 import { useHintStore } from '../../store/useHintStore';
 import { hintProps } from '../../tooltips';
 import type { MelodicNote, Track } from '../../types/project';
-import { CHORD_TYPES, chordTones, type ChordTypeId, type GhostNote, rampVelocities } from './rollMath';
+import {
+  CHORD_TYPES,
+  chordTones,
+  chordTypeLabel,
+  type ChordTypeId,
+  type GhostNote,
+  rampVelocities,
+  scaleChordTones,
+} from './rollMath';
 
 interface PianoRollProps {
   track: Track;
@@ -127,7 +135,8 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   const rowsRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [tool, setTool] = useState<Tool>('draw');
-  const [chordType, setChordType] = useState<ChordTypeId>('maj');
+  // 'scale3' / 'scale4': diatonic triads / sevenths of the Scale highlight
+  const [chordType, setChordType] = useState<ChordTypeId | 'scale3' | 'scale4'>('maj');
   const tools = allowChords ? TOOLS : TOOLS.filter((t) => t.id !== 'chord');
   // A lane switched to a sample sound can no longer hold chords
   useEffect(() => {
@@ -204,6 +213,8 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     if (scaleRoot === 'off') return -1;
     return ROOT_LABELS.find((r) => r.label.toLowerCase() === scaleRoot.toLowerCase())?.pc ?? -1;
   }, [scaleRoot]);
+  // With the Scale highlight off there is no scale to follow: a scale chord falls back to major
+  const effectiveChord: typeof chordType = rootPc < 0 && chordType.startsWith('scale') ? 'maj' : chordType;
 
   const handleCellClick = (pitch: string, localStep: number) => {
     const absStep = barOffset + localStep;
@@ -277,7 +288,26 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     const step = barOffset + localStep;
     const length = Math.max(1, Math.min(STEPS - localStep, lastLenRef.current));
     const top = noteMidi(pitchRows[0]?.pitch) ?? Infinity;
-    const stamped = chordTones(rootMidi, chordType, top)
+    const hint = useHintStore.getState().setHint;
+    // Name the chord from its root-position tones: wrapping a tone below the top row would turn it into an inversion
+    let tones: number[] | null;
+    let named: number[] | null;
+    if (effectiveChord === 'scale3' || effectiveChord === 'scale4') {
+      const intervals = SCALE_INTERVALS[scaleMode] ?? SCALE_INTERVALS.minor;
+      const size = effectiveChord === 'scale3' ? 3 : 4;
+      tones = scaleChordTones(rootMidi, rootPc, intervals, size, top);
+      named = scaleChordTones(rootMidi, rootPc, intervals, size);
+      if (!tones || !named) {
+        hint({ label: `${pitch} is not in the ${scaleRoot} ${scaleMode} scale`, shortcut: 'Press a highlighted row, or pick a fixed chord type', tone: 'warn' });
+        return [];
+      }
+    } else {
+      tones = chordTones(rootMidi, effectiveChord, top);
+      named = chordTones(rootMidi, effectiveChord);
+    }
+    const quality = chordTypeLabel(named);
+    if (quality) hint({ label: `${pitch} ${quality}`, value: tones.map(pitchName).join(' '), tone: 'active' });
+    const stamped = tones
       .map((midi): MelodicNote => ({ id: newNoteId(), pitch: pitchName(midi), step, length }))
       // A tone already sounding at that pitch and time stays as it is
       .filter((n) => !notes.some((o) => o.pitch === n.pitch && step < o.step + o.length && o.step < step + length));
@@ -531,15 +561,27 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
           {tool === 'chord' && (
             <select
               aria-label="Chord type"
-              value={chordType}
-              onChange={(e) => setChordType(e.target.value as ChordTypeId)}
+              value={effectiveChord}
+              onChange={(e) => setChordType(e.target.value as typeof chordType)}
               className="studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-amber-300 focus:outline-none focus:border-amber-400/70 cursor-pointer"
             >
-              {CHORD_TYPES.map((c) => (
-                <option key={c.id} value={c.id} className="bg-[var(--surface-2)] text-zinc-100">
-                  {c.label}
-                </option>
-              ))}
+              {rootPc >= 0 && (
+                <optgroup label={`In ${scaleRoot} ${scaleMode}`}>
+                  <option value="scale3" className="bg-[var(--surface-2)] text-zinc-100">
+                    Scale triad
+                  </option>
+                  <option value="scale4" className="bg-[var(--surface-2)] text-zinc-100">
+                    Scale 7th
+                  </option>
+                </optgroup>
+              )}
+              <optgroup label="Fixed">
+                {CHORD_TYPES.map((c) => (
+                  <option key={c.id} value={c.id} className="bg-[var(--surface-2)] text-zinc-100">
+                    {c.label}
+                  </option>
+                ))}
+              </optgroup>
             </select>
           )}
           {/* Octave range control */}
