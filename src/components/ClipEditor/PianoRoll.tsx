@@ -21,6 +21,7 @@ import {
   rampVelocities,
   scaleChordTones,
 } from './rollMath';
+import { loadChordPrefs, saveChordPrefs } from './chordPrefs';
 
 interface PianoRollProps {
   track: Track;
@@ -145,8 +146,8 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [tool, setTool] = useState<Tool>('draw');
   // 'scale3' / 'scale4': diatonic triads / sevenths of the Scale highlight
-  const [chordType, setChordType] = useState<ChordTypeId | 'scale3' | 'scale4'>('maj');
-  const [inversion, setInversion] = useState(0);
+  const [chordType, setChordType] = useState<ChordTypeId | 'scale3' | 'scale4'>(() => loadChordPrefs().chordType);
+  const [inversion, setInversion] = useState(() => loadChordPrefs().inversion);
   const tools = allowChords ? TOOLS : TOOLS.filter((t) => t.id !== 'chord');
   // A lane switched to a sample sound can no longer hold chords
   useEffect(() => {
@@ -230,9 +231,12 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   // A 3-note chord has two inversions: a choice made on a 4-note chord is clamped, not lost
   const effectiveInversion = Math.min(inversion, chordSize - 1);
 
-  const [progressionText, setProgressionText] = useState('I V vi IV');
-  const [progressionTonic, setProgressionTonic] = useState<number | null>(null);
+  const [progressionText, setProgressionText] = useState(() => loadChordPrefs().progressionText);
+  const [progressionTonic, setProgressionTonic] = useState<number | null>(() => loadChordPrefs().progressionTonic);
   const [replaceBar, setReplaceBar] = useState(true);
+  useEffect(() => {
+    saveChordPrefs({ chordType, inversion, progressionText, progressionTonic });
+  }, [chordType, inversion, progressionText, progressionTonic]);
   // Tonics a progression can start on: every octave of the scale root with room for a fifth under the top row
   const tonicOptions = useMemo(() => {
     if (rootPc < 0) return [];
