@@ -138,7 +138,7 @@ const numInputClass =
   'nodrag nowheel w-full studio-well border border-transparent rounded px-1 py-0.5 font-mono text-[10px] text-zinc-200 focus:outline-none focus:border-amber-400/70';
 
 const LfoEditor: React.FC<{ mod: ParamMod; onChange: (mod: ParamMod) => void }> = ({ mod, onChange }) => (
-  <div className="flex flex-col gap-1 pl-1 border-l-2 border-amber-400/50">
+  <div className="flex flex-col gap-1 pl-2">
     <LfoBadgeDisplay mod={mod} onChange={onChange} />
     <div className="grid grid-cols-4 gap-1">
     <select

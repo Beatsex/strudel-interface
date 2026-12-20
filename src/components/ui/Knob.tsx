@@ -78,7 +78,7 @@ export const Knob: React.FC<KnobProps> = ({
     useHintStore.getState().setHint({
       label,
       value: format(v),
-      shortcut: 'Shift = fine · double-click = reset · right-click = menu',
+      shortcut: 'Shift for fine steps, double-click to reset, right-click for the menu',
       tone,
     });
   const commit = (v: number, exact = false) => {

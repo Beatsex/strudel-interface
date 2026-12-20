@@ -42,7 +42,7 @@ export const FilterCurveDisplay: React.FC<Props> = ({ kind, cutoff, resonance, m
     const v = 1 - Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
     const hz = Math.round(unitLog(u, F_LO, F_HI) / 10) * 10;
     const q = Math.round(v * Q_MAX * 5) / 5;
-    useHintStore.getState().setHint({ label: 'Filter curve', value: `${hz} Hz · Q ${q.toFixed(1)}`, tone: 'active' });
+    useHintStore.getState().setHint({ label: 'Filter curve', value: `${hz} Hz, Q ${q.toFixed(1)}`, tone: 'active' });
     onChange(Math.max(60, Math.min(8000, hz)), q);
   };
 

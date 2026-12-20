@@ -154,9 +154,9 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
         cycleChance(laneId, stepIdx);
         // The pointer stays on the pad, so refresh the hint bar ourselves
         useHintStore.getState().setHint({
-          label: `${lane?.sound ?? ''} · step ${stepIdx + 1}`,
+          label: `${lane?.sound ?? ''}, step ${stepIdx + 1}`,
           value: `${Math.round(next * 100)}% chance`,
-          shortcut: 'Drag = paint · Right-drag = erase · Alt+click = chance',
+          shortcut: 'Drag to paint, right-drag to erase, Alt+click for chance',
           tone: 'active',
         });
       }
@@ -430,9 +430,9 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                     const isPlayhead = activeStep === stepIdx;
                     const beatAlt = Math.floor(stepIdx / beatGroupSize) % 2 === 1;
                     const groupStart = stepIdx > 0 && stepIdx % beatGroupSize === 0;
-                    const stepHint = hintProps(`${lane.sound} · step ${stepIdx + 1}`, {
+                    const stepHint = hintProps(`${lane.sound}, step ${stepIdx + 1}`, {
                       value: isActive ? `${Math.round(chance * 100)}% chance` : 'off',
-                      shortcut: 'Drag = paint · Right-drag = erase · Alt+click = chance',
+                      shortcut: 'Drag to paint, right-drag to erase, Alt+click for chance',
                       tone: isActive ? 'active' : 'default',
                     });
 

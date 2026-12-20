@@ -120,7 +120,7 @@ export const SampleBrowser: React.FC<{ dock?: boolean }> = ({ dock = false }) =>
             <div className="min-w-0 flex-1">
               <div className="font-mono text-[11px] text-zinc-100 truncate">{snd.name}</div>
               <div className="text-[10px] text-zinc-400 truncate">
-                {snd.count} {snd.count === 1 ? 'sample' : 'samples'} · {snd.pack}
+                {snd.count} {snd.count === 1 ? 'sample' : 'samples'}, {snd.pack}
               </div>
             </div>
             <button
