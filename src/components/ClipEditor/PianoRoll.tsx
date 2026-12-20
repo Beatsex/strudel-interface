@@ -5,7 +5,7 @@ import { noteMidi } from '../../compiler/clipPreview';
 import { useHintStore } from '../../store/useHintStore';
 import { hintProps } from '../../tooltips';
 import type { MelodicNote, Track } from '../../types/project';
-import { type GhostNote, rampVelocities } from './rollMath';
+import { CHORD_TYPES, chordTones, type ChordTypeId, type GhostNote, rampVelocities } from './rollMath';
 
 interface PianoRollProps {
   track: Track;
@@ -21,6 +21,8 @@ interface PianoRollProps {
   preview?: string;
   /** Faint notes of other tracks in the visible bar; nothing when undefined. */
   ghosts?: GhostNote[];
+  /** Offer the Chord tool (off for sample drum lanes, which keep one hit per step). */
+  allowChords?: boolean;
   /** Preview pitches with this drum-bank sound instead of the track's synth (drum lanes). */
   auditionSound?: { token: string; bank?: string };
 }
@@ -69,17 +71,20 @@ interface NoteDrag {
   origRow: number;
   stepWidth: number;
   moved: boolean;
+  /** Chord tool: these notes are resized together with the dragged one. */
+  siblings?: string[];
   /** Select tool: every selected note moves along with the dragged one. */
   group?: Array<{ id: string; step: number; midi: number; length: number }>;
 }
 
-type Tool = 'draw' | 'paint' | 'slice' | 'select';
+type Tool = 'draw' | 'paint' | 'slice' | 'select' | 'chord';
 // Keys work while the piano roll has focus (FL-style letters; C stays the global code-panel key elsewhere)
 const TOOLS: Array<{ id: Tool; label: string; key: string; hint: string }> = [
   { id: 'draw', label: 'Draw', key: 'P', hint: 'Press to place a note, drag right to stretch it' },
   { id: 'paint', label: 'Paint', key: 'B', hint: 'Drag across the grid to paint notes' },
   { id: 'select', label: 'Select', key: 'E', hint: 'Drag a box or Shift-click to select, then drag, use the arrows or Delete' },
   { id: 'slice', label: 'Slice', key: 'C', hint: 'Click a note to cut it at that step' },
+  { id: 'chord', label: 'Chord', key: 'K', hint: 'Press to stamp a chord on that note, drag right to stretch it' },
 ];
 
 const pitchName = (midi: number) => `${NOTE_NAMES[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}`;
@@ -97,6 +102,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   preview,
   ghosts,
   auditionSound,
+  allowChords = true,
 }) => {
   const barOffset = activeBar * STEPS;
 
@@ -121,6 +127,12 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   const rowsRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [tool, setTool] = useState<Tool>('draw');
+  const [chordType, setChordType] = useState<ChordTypeId>('maj');
+  const tools = allowChords ? TOOLS : TOOLS.filter((t) => t.id !== 'chord');
+  // A lane switched to a sample sound can no longer hold chords
+  useEffect(() => {
+    if (!allowChords) setTool((t) => (t === 'chord' ? 'draw' : t));
+  }, [allowChords]);
   // FL-style: new notes take the length of the last note you drew, stretched or clicked
   const lastLenRef = useRef(1);
   const paintingRef = useRef(false);
@@ -258,6 +270,23 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     return note;
   };
 
+  /** Chord tool: stamps `chordType` on `pitch`; resolves to the notes added, root first. */
+  const stampChord = (pitch: string, localStep: number): MelodicNote[] => {
+    const rootMidi = noteMidi(pitch);
+    if (rootMidi === null) return [];
+    const step = barOffset + localStep;
+    const length = Math.max(1, Math.min(STEPS - localStep, lastLenRef.current));
+    const top = noteMidi(pitchRows[0]?.pitch) ?? Infinity;
+    const stamped = chordTones(rootMidi, chordType, top)
+      .map((midi): MelodicNote => ({ id: newNoteId(), pitch: pitchName(midi), step, length }))
+      // A tone already sounding at that pitch and time stays as it is
+      .filter((n) => !notes.some((o) => o.pitch === n.pitch && step < o.step + o.length && o.step < step + length));
+    if (stamped.length === 0) return [];
+    onChangeNotes((prev) => [...prev, ...stamped]);
+    for (const n of stamped) auditionPitch(n.pitch);
+    return stamped;
+  };
+
   // Draw: press places a note, dragging right stretches it in the same gesture. Paint: drag lays a run of notes.
   const beginDraw = (e: React.PointerEvent, pitch: string, localStep: number) => {
     if (e.button === 2) {
@@ -278,6 +307,13 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     if (tool === 'paint') {
       paintingRef.current = true;
       addNote(pitch, localStep);
+      return;
+    }
+    if (tool === 'chord') {
+      const [root, ...rest] = stampChord(pitch, localStep);
+      if (!root) return;
+      startDrag(e, 'resize', root);
+      if (dragRef.current) dragRef.current.siblings = rest.map((n) => n.id);
       return;
     }
     const note = addNote(pitch, localStep);
@@ -349,7 +385,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const hit = TOOLS.find((t) => t.key.toLowerCase() === e.key.toLowerCase());
+    const hit = tools.find((t) => t.key.toLowerCase() === e.key.toLowerCase());
     if (hit) {
       e.preventDefault();
       e.stopPropagation();
@@ -399,7 +435,8 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     if (drag.mode === 'resize') {
       const maxLen = STEPS - (drag.origStep - barOffset);
       const length = Math.max(1, Math.min(maxLen, drag.origLen + dSteps));
-      onChangeNotes((prev) => prev.map((n) => (n.id === drag.noteId && n.length !== length ? { ...n, length } : n)));
+      const ids = new Set([drag.noteId, ...(drag.siblings ?? [])]);
+      onChangeNotes((prev) => prev.map((n) => (ids.has(n.id) && n.length !== length ? { ...n, length } : n)));
       return;
     }
     if (dSteps === 0 && dRows === 0 && !drag.moved) return;
@@ -474,7 +511,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
       <div className="shrink-0 px-3 py-1.5 bg-[var(--surface-1)] border-b border-transparent flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-3">
           <div role="radiogroup" aria-label="Piano roll tool" className="flex items-center studio-well rounded p-0.5">
-            {TOOLS.map((t) => (
+            {tools.map((t) => (
               <button
                 key={t.id}
                 type="button"
@@ -491,6 +528,20 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
               </button>
             ))}
           </div>
+          {tool === 'chord' && (
+            <select
+              aria-label="Chord type"
+              value={chordType}
+              onChange={(e) => setChordType(e.target.value as ChordTypeId)}
+              className="studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-amber-300 focus:outline-none focus:border-amber-400/70 cursor-pointer"
+            >
+              {CHORD_TYPES.map((c) => (
+                <option key={c.id} value={c.id} className="bg-[var(--surface-2)] text-zinc-100">
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          )}
           {/* Octave range control */}
           <div className="flex items-center gap-1">
             <span className="text-[10px] font-semibold text-zinc-400">
@@ -566,7 +617,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
           </code>
           )}
           <span className="text-[10px] text-zinc-500 hidden xl:inline">
-            {TOOLS.find((t) => t.id === tool)?.hint}. Right-click or right-drag erases notes.
+            {tools.find((t) => t.id === tool)?.hint}. Right-click or right-drag erases notes.
           </span>
           <button
             type="button"

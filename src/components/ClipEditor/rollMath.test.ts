@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TimelineClip, Track } from '../../types/project';
-import { ghostNotesFor, rampVelocities } from './rollMath';
+import { CHORD_TYPES, chordTones, ghostNotesFor, rampVelocities } from './rollMath';
 
 const clip = (id: string, startBar: number, lengthBars: number, notes: Array<[string, number, number]>, bars: 1 | 2 | 4 = 1): TimelineClip => ({
   id,
@@ -43,5 +43,19 @@ describe('rampVelocities', () => {
     expect([...rampVelocities(2, 0.2, 6, 1)]).toEqual([[2, 0.2], [3, 0.4], [4, 0.6], [5, 0.8], [6, 1]]);
     expect([...rampVelocities(6, 1, 4, 0.5)]).toEqual([[6, 1], [5, 0.75], [4, 0.5]]);
     expect([...rampVelocities(3, 0.3, 3, 0.9)]).toEqual([[3, 0.9]]);
+  });
+});
+
+describe('chordTones', () => {
+  it('stamps the intervals on the root, root first', () => {
+    expect(chordTones(48, 'maj')).toEqual([48, 52, 55]);
+    expect(chordTones(48, 'min7')).toEqual([48, 51, 55, 58]);
+    expect(chordTones(48, '5')).toEqual([48, 55]);
+    expect(CHORD_TYPES.every((c) => c.intervals[0] === 0)).toBe(true);
+  });
+  it('drops tones above the top row down an octave and never duplicates a pitch', () => {
+    // root B (59) with the roll ending at 59: the third and fifth wrap below
+    expect(chordTones(59, 'maj', 59)).toEqual([59, 51, 54]);
+    expect(new Set(chordTones(59, 'maj7', 59)).size).toBe(4);
   });
 });

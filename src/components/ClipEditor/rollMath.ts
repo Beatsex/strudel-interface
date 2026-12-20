@@ -62,3 +62,32 @@ export function rampVelocities(fromStep: number, fromVel: number, toStep: number
   }
   return out;
 }
+
+export const CHORD_TYPES = [
+  { id: 'maj', label: 'Major', intervals: [0, 4, 7] },
+  { id: 'min', label: 'Minor', intervals: [0, 3, 7] },
+  { id: '7', label: 'Dominant 7', intervals: [0, 4, 7, 10] },
+  { id: 'maj7', label: 'Major 7', intervals: [0, 4, 7, 11] },
+  { id: 'min7', label: 'Minor 7', intervals: [0, 3, 7, 10] },
+  { id: 'sus2', label: 'Sus 2', intervals: [0, 2, 7] },
+  { id: 'sus4', label: 'Sus 4', intervals: [0, 5, 7] },
+  { id: 'dim', label: 'Diminished', intervals: [0, 3, 6] },
+  { id: 'aug', label: 'Augmented', intervals: [0, 4, 8] },
+  { id: '5', label: 'Power (5)', intervals: [0, 7] },
+] as const;
+
+export type ChordTypeId = (typeof CHORD_TYPES)[number]['id'];
+
+/**
+ * MIDI numbers of a chord stamped on `rootMidi`, root first. Tones that would land above `topMidi`
+ * (the highest visible row) drop an octave so a stamp near the top of the roll stays on screen.
+ */
+export function chordTones(rootMidi: number, type: ChordTypeId, topMidi = Infinity): number[] {
+  const intervals = CHORD_TYPES.find((c) => c.id === type)?.intervals ?? [0];
+  const tones = intervals.map((iv) => {
+    let midi = rootMidi + iv;
+    while (midi > topMidi && midi - 12 >= 0) midi -= 12;
+    return midi;
+  });
+  return [...new Set(tones)];
+}

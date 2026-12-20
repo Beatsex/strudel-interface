@@ -91,7 +91,7 @@ Five colour themes, including the light Vellum. Switch with the theme menu above
 | `Ctrl/Cmd+Shift+S` | Save the project to a file (native Save dialog in the desktop app) |
 | `Ctrl/Cmd+K` | Command palette (every action, searchable) |
 
-FL Studio users also get `F5` (patcher), `F6` / `F7` (step sequencer / piano roll) and `F9` (mixer). In the piano roll, `P` / `B` / `E` / `C` pick the Draw, Paint, Select and Slice tools.
+FL Studio users also get `F5` (patcher), `F6` / `F7` (step sequencer / piano roll) and `F9` (mixer). In the piano roll, `P` / `B` / `E` / `C` / `K` pick the Draw, Paint, Select, Slice and Chord tools. The Chord tool stamps a major, minor, seventh, sus, diminished, augmented or power chord on the pitch you press; drag right to stretch the whole chord.
 
 Panel dividers can be dragged, or focused and moved with the arrow keys; double-click resets them.
 
