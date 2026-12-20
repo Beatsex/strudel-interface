@@ -3,6 +3,7 @@ import { hasStepCollision, laneNeedsResync, laneToNotes, notesToLane, scaleNotes
 import { useProjectStore } from '../../store/useProjectStore';
 import type { DrumLane, MelodicNote, Track } from '../../types/project';
 import { PianoRoll } from './PianoRoll';
+import type { GhostNote } from './rollMath';
 
 interface LanePianoRollProps {
   track: Track;
@@ -11,13 +12,14 @@ interface LanePianoRollProps {
   stepsPerBar: 8 | 16;
   activeBar: number;
   activeStep: number | null;
+  ghosts?: GhostNote[];
 }
 
 /**
  * Piano roll over one drum lane. Notes live locally so their ids survive edits that change a step.
  * The roll is always 16 steps per bar; local notes are in roll steps, the lane in grid steps.
  */
-export const LanePianoRoll: React.FC<LanePianoRollProps> = ({ track, clipId, lane, stepsPerBar, activeBar, activeStep }) => {
+export const LanePianoRoll: React.FC<LanePianoRollProps> = ({ track, clipId, lane, stepsPerBar, activeBar, activeStep, ghosts }) => {
   const factor = 16 / stepsPerBar;
   const toRoll = (l: DrumLane) => (factor === 1 ? laneToNotes(l) : scaleNotes(laneToNotes(l), factor));
   const toGrid = (n: MelodicNote[]) => (factor === 1 ? n : scaleNotes(n, 1 / factor));
@@ -71,6 +73,7 @@ export const LanePianoRoll: React.FC<LanePianoRollProps> = ({ track, clipId, lan
       onChangeNotes={onChangeNotes}
       activeBar={activeBar}
       activeStep={activeStep === null ? null : activeStep * factor}
+      ghosts={ghosts}
       showVelocity={false}
       defaultOctave={1}
     />

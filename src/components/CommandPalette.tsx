@@ -78,6 +78,7 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
     { id: 'focus.mixer', group: 'Focus', label: 'Toggle mixer', shortcut: 'Alt+4', run: () => s().toggleMixer() },
     { id: 'focus.code', group: 'Focus', label: 'Toggle Strudel code panel', shortcut: 'Alt+5', run: () => s().toggleCodeInspector() },
     { id: 'view.meters', group: 'View', label: 'Toggle MiniMeters', shortcut: 'Alt+M', run: () => useViewStore.getState().toggleMiniMeters() },
+    { id: 'view.ghost', group: 'View', label: 'Toggle ghost notes in the piano roll', shortcut: 'Alt+V', run: () => useViewStore.getState().toggleGhostNotes() },
     { id: 'view.fl.patch', group: 'View', label: 'Show patcher', shortcut: 'F5', run: () => s().setBottomTab('patch') },
     { id: 'view.fl.steps', group: 'View', label: 'Show step sequencer / piano roll', shortcut: 'F6', keys: ['F7'], run: () => s().setBottomTab('clip') },
     { id: 'view.fl.mixer', group: 'View', label: 'Toggle mixer', shortcut: 'F9', run: () => s().toggleMixer() },

@@ -2,7 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { noteMidi } from '../../compiler/clipPreview';
+import { useHintStore } from '../../store/useHintStore';
+import { hintProps } from '../../tooltips';
 import type { MelodicNote, Track } from '../../types/project';
+import { type GhostNote, rampVelocities } from './rollMath';
 
 interface PianoRollProps {
   track: Track;
@@ -16,6 +19,8 @@ interface PianoRollProps {
   defaultOctave?: number;
   /** Mini-notation shown in the toolbar; nothing when undefined. */
   preview?: string;
+  /** Faint notes of other tracks in the visible bar; nothing when undefined. */
+  ghosts?: GhostNote[];
 }
 
 const STEPS = 16;
@@ -88,6 +93,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   showVelocity = true,
   defaultOctave = 2,
   preview,
+  ghosts,
 }) => {
   const barOffset = activeBar * STEPS;
 
@@ -115,6 +121,9 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   // FL-style: new notes take the length of the last note you drew, stretched or clicked
   const lastLenRef = useRef(1);
   const paintingRef = useRef(false);
+  // Right button held: every note the pointer passes over is erased
+  const erasingRef = useRef(false);
+  const lastVelRef = useRef<{ step: number; velocity: number } | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [marquee, setMarquee] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
 
@@ -130,7 +139,11 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   }, []);
 
   useEffect(() => {
-    const stop = () => (paintingRef.current = false);
+    const stop = () => {
+      paintingRef.current = false;
+      erasingRef.current = false;
+      lastVelRef.current = null;
+    };
     window.addEventListener('pointerup', stop);
     return () => window.removeEventListener('pointerup', stop);
   }, []);
@@ -240,6 +253,14 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
 
   // Draw: press places a note, dragging right stretches it in the same gesture. Paint: drag lays a run of notes.
   const beginDraw = (e: React.PointerEvent, pitch: string, localStep: number) => {
+    if (e.button === 2) {
+      // Right button erases in every tool; dragging on keeps erasing the notes it passes over
+      erasingRef.current = true;
+      const absStep = barOffset + localStep;
+      const hit = notes.find((n) => n.pitch === pitch && absStep >= n.step && absStep < n.step + n.length);
+      if (hit) handleDeleteNote(hit.id);
+      return;
+    }
     if (e.button !== 0 || tool === 'slice') return;
     if (tool === 'select') {
       rowsRef.current?.setPointerCapture(e.pointerId);
@@ -332,12 +353,18 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     }
   };
 
-  const setVelocityAt = (e: React.PointerEvent<HTMLDivElement>) => {
+  // A drag draws a ramp: steps the pointer skipped between two samples get interpolated values
+  const setVelocityAt = (e: React.PointerEvent<HTMLDivElement>, fresh = false) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const step = barOffset + Math.floor(((e.clientX - rect.left) / rect.width) * STEPS);
+    const local = Math.max(0, Math.min(STEPS - 1, Math.floor(((e.clientX - rect.left) / rect.width) * STEPS)));
+    const step = barOffset + local;
     const velocity = Math.round(Math.max(0.05, Math.min(1, 1 - (e.clientY - rect.top) / rect.height)) * 100) / 100;
-    if (!notes.some((n) => n.step === step)) return;
-    onChangeNotes((prev) => prev.map((n) => (n.step === step ? { ...n, velocity } : n)));
+    const prev = fresh ? null : lastVelRef.current;
+    lastVelRef.current = { step, velocity };
+    const ramp = prev ? rampVelocities(prev.step, prev.velocity, step, velocity) : new Map([[step, velocity]]);
+    useHintStore.getState().setHint({ label: 'Note velocity', value: `${Math.round(velocity * 100)}%`, shortcut: 'Drag across notes to draw a ramp', tone: 'active' });
+    if (!notes.some((n) => ramp.has(n.step))) return;
+    onChangeNotes((all) => all.map((n) => (ramp.has(n.step) ? { ...n, velocity: ramp.get(n.step) } : n)));
   };
 
   const onDragMove = (e: React.PointerEvent) => {
@@ -420,6 +447,19 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     }
     return map;
   }, [notes, barOffset]);
+
+  const ghostsByPitch = useMemo(() => {
+    const map = new Map<string, GhostNote[]>();
+    for (const g of ghosts ?? []) {
+      const midi = noteMidi(g.pitch);
+      if (midi === null) continue;
+      const key = pitchName(midi);
+      const list = map.get(key) ?? [];
+      list.push(g);
+      map.set(key, list);
+    }
+    return map;
+  }, [ghosts]);
 
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden select-none" onKeyDown={onRollKey}>
@@ -519,7 +559,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
           </code>
           )}
           <span className="text-[10px] text-zinc-500 hidden xl:inline">
-            {TOOLS.find((t) => t.id === tool)?.hint}. Right-click a note to delete it.
+            {TOOLS.find((t) => t.id === tool)?.hint}. Right-click or right-drag erases notes.
           </span>
           <button
             type="button"
@@ -572,6 +612,8 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
             onPointerMove={onDragMove}
             onPointerUp={endDrag}
             onPointerCancel={endDrag}
+            // Right button erases; Shift+Right-Click keeps the browser's own menu
+            onContextMenu={(e) => !e.shiftKey && e.preventDefault()}
           >
             {marquee && (
               <div
@@ -656,6 +698,22 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                       })}
                     </div>
 
+                    {/* Ghost notes of other tracks: faint, below the clip's own notes, never hit */}
+                    {(ghostsByPitch.get(row.pitch) ?? []).map((g) => (
+                      <div
+                        key={g.id}
+                        aria-hidden
+                        data-ghost-note
+                        className="absolute top-0.5 bottom-0.5 rounded-[3px] pointer-events-none"
+                        style={{
+                          left: `calc(${(g.step / STEPS) * 100}% + 1px)`,
+                          width: `calc(${(g.length / STEPS) * 100}% - 2px)`,
+                          backgroundColor: g.color,
+                          opacity: 0.15,
+                        }}
+                      />
+                    ))}
+
                     {/* Active notes on this pitch row */}
                     {rowNotes.map((note) => {
                       const localStep = note.step - barOffset;
@@ -670,6 +728,11 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                         <div
                           key={note.id}
                           onPointerDown={(e) => {
+                            if (e.button === 2) {
+                              erasingRef.current = true;
+                              handleDeleteNote(note.id);
+                              return;
+                            }
                             if (e.button !== 0) return;
                             if (tool === 'slice') return sliceNote(e, note);
                             if (tool === 'select' && (e.shiftKey || !selected.has(note.id))) {
@@ -683,9 +746,9 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                             }
                             startDrag(e, 'move', note);
                           }}
-                          onContextMenu={(e) => {
-                            e.preventDefault();
-                            handleDeleteNote(note.id);
+                          onPointerEnter={(e) => {
+                            if (e.buttons === 0) erasingRef.current = false;
+                            else if (erasingRef.current) handleDeleteNote(note.id);
                           }}
                           tabIndex={0}
                           data-note-id={note.id}
@@ -699,7 +762,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                             backgroundColor: track.color,
                             boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.32)',
                           }}
-                          title={`${row.label}, step ${localStep + 1}, ${note.length} steps, velocity ${Math.round((note.velocity ?? 1) * 100)}%. Drag to move, right-click to delete, drag the right edge to resize.`}
+                          title={`${row.label}, step ${localStep + 1}, ${note.length} steps, velocity ${Math.round((note.velocity ?? 1) * 100)}%. Drag to move, right-click or right-drag to erase, drag the right edge to resize.`}
                           className={`absolute top-0.5 bottom-0.5 rounded-[3px] border flex items-center justify-between px-1.5 text-[10px] font-mono font-bold text-zinc-950 touch-none z-10 overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-400 ${tool === 'slice' ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'} ${
                             selected.has(note.id) ? 'border-amber-400 ring-2 ring-amber-400' : isSounding ? 'border-white' : 'border-black/30'
                           }`}
@@ -736,9 +799,10 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
               className="flex-1 relative cursor-ns-resize touch-none"
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId);
-                setVelocityAt(e);
+                setVelocityAt(e, true);
               }}
               onPointerMove={(e) => e.buttons === 1 && setVelocityAt(e)}
+              {...hintProps('Note velocity', { shortcut: 'Drag across notes to draw a ramp' })}
             >
               {notes
                 .filter((n) => n.step >= barOffset && n.step < barOffset + STEPS)
