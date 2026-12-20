@@ -1,5 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { hasStepCollision, laneNeedsResync, laneToNotes, notesToLane, scaleNotes } from '../../compiler/laneNotes';
+import {
+  hasStepCollision,
+  isPolyLane,
+  laneNeedsResync,
+  laneToNotes,
+  notesToLane,
+  scaleNotes,
+  syncChordLengths,
+} from '../../compiler/laneNotes';
 import { useProjectStore } from '../../store/useProjectStore';
 import type { DrumLane, MelodicNote, Track } from '../../types/project';
 import { PianoRoll } from './PianoRoll';
@@ -21,6 +29,7 @@ interface LanePianoRollProps {
  */
 export const LanePianoRoll: React.FC<LanePianoRollProps> = ({ track, clipId, lane, stepsPerBar, activeBar, activeStep, ghosts }) => {
   const factor = 16 / stepsPerBar;
+  const poly = isPolyLane(lane);
   const toRoll = (l: DrumLane) => (factor === 1 ? laneToNotes(l) : scaleNotes(laneToNotes(l), factor));
   const toGrid = (n: MelodicNote[]) => (factor === 1 ? n : scaleNotes(n, 1 / factor));
   const updateClipGrid = useProjectStore((s) => s.updateClipGrid);
@@ -39,7 +48,7 @@ export const LanePianoRoll: React.FC<LanePianoRollProps> = ({ track, clipId, lan
       const local = notesRef.current;
       // On 8-step grids a gesture can leave a note between grid steps; snap it to what the lane plays
       const offGrid = local.some((n) => n.step % factor !== 0 || n.length % factor !== 0);
-      if (!hasStepCollision(toGrid(local)) && !offGrid) return;
+      if (!hasStepCollision(toGrid(local), poly) && !offGrid) return;
       // Read the store, not props: the release may have just written to it
       const stored = useProjectStore
         .getState()
@@ -53,10 +62,12 @@ export const LanePianoRoll: React.FC<LanePianoRollProps> = ({ track, clipId, lan
     };
     window.addEventListener('pointerup', onUp);
     return () => window.removeEventListener('pointerup', onUp);
-  }, [track.id, clipId, lane.id, factor]);
+  }, [track.id, clipId, lane.id, factor, poly]);
 
   const onChangeNotes = (fn: (notes: MelodicNote[]) => MelodicNote[]) => {
-    const next = fn(notesRef.current);
+    const prev = notesRef.current;
+    // A chord has one length: resizing one tone resizes them all
+    const next = poly ? syncChordLengths(prev, fn(prev)) : fn(prev);
     notesRef.current = next;
     setNotes(next);
     updateClipGrid(track.id, clipId, (g) => ({

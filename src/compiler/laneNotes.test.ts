@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { duplicateLaneBar, hasStepCollision, isTunedLane, laneNeedsResync, laneToNotes, notesToLane, remapLaneSteps, scaleNotes, withoutStep } from './laneNotes';
+import { duplicateLaneBar, hasStepCollision, isPolyLane, isTunedLane, laneNeedsResync, laneToNotes, notesToLane, remapLaneSteps, scaleNotes, syncChordLengths, withoutStep } from './laneNotes';
 import { compileGridToMini } from './compileGrid';
 import { createDefaultGrid } from '../types/project';
 import type { DrumLane } from '../types/project';
@@ -86,5 +86,67 @@ describe('laneNotes', () => {
     const lane = { id: 'l', sound: 'bd', steps: [0], pitch: { 0: 'eb2' } };
     duplicateLaneBar(lane, 0, 1, 16);
     expect(lane).toEqual({ id: 'l', sound: 'bd', steps: [0], pitch: { 0: 'eb2' } });
+  });
+
+  describe('chords in poly lanes', () => {
+    const synth = (extra: Partial<DrumLane> = {}): DrumLane => ({ id: 's', sound: 'sawtooth', steps: [], ...extra });
+
+    it('isPolyLane: oscillators, soundfonts and wavetables yes, samples no', () => {
+      expect(isPolyLane(synth())).toBe(true);
+      expect(isPolyLane(synth({ sound: 'gm_piano' }))).toBe(true);
+      expect(isPolyLane(synth({ sound: 'wt_flute' }))).toBe(true);
+      expect(isPolyLane({ id: 'l', sound: 'bd', steps: [] })).toBe(false);
+      expect(isPolyLane({ id: 'l', sound: 'hh|oh', steps: [] })).toBe(false);
+    });
+    it('keeps every distinct pitch on a step, lowest first, with the longest length', () => {
+      const out = notesToLane(synth(), [
+        { id: 'a', pitch: 'g3', step: 0, length: 2 },
+        { id: 'b', pitch: 'c3', step: 0, length: 4 },
+        { id: 'c', pitch: 'eb3', step: 0, length: 2 },
+        { id: 'd', pitch: 'c3', step: 0, length: 4 }, // duplicate pitch
+      ]);
+      expect(out).toMatchObject({ steps: [0], pitch: { 0: 'c3,eb3,g3' }, length: { 0: 4 } });
+    });
+    it('round-trips a chord through notes', () => {
+      const lane = synth({ steps: [0, 8], pitch: { 0: 'c3,eb3,g3', 8: 'c2,g2' }, length: { 0: 4 } });
+      const notes = laneToNotes(lane);
+      expect(notes.filter((n) => n.step === 0).map((n) => n.pitch)).toEqual(['c3', 'eb3', 'g3']);
+      expect(new Set(notes.map((n) => n.id)).size).toBe(notes.length);
+      expect(notesToLane(lane, notes)).toEqual(lane);
+      expect(laneNeedsResync(lane, notes)).toBe(false);
+    });
+    it('a lone root note stays an unstored default, a root + fifth is stored', () => {
+      expect(notesToLane(synth(), [{ id: 'a', pitch: 'c2', step: 0, length: 1 }]).pitch).toBeUndefined();
+      expect(notesToLane(synth(), [
+        { id: 'a', pitch: 'c2', step: 0, length: 1 },
+        { id: 'b', pitch: 'g2', step: 0, length: 1 },
+      ]).pitch).toEqual({ 0: 'c2,g2' });
+    });
+    it('a chord left on a lane that is no longer poly shows its highest tone and settles', () => {
+      const lane: DrumLane = { id: 'l', sound: 'bd', steps: [0], pitch: { 0: 'c2,g2' } };
+      expect(laneToNotes(lane)).toMatchObject([{ pitch: 'g2' }]);
+      expect(laneNeedsResync(lane, laneToNotes(lane))).toBe(false);
+    });
+    it('hasStepCollision: chords are fine, same pitch twice or unequal chord lengths are not', () => {
+      const note = (id: string, pitch: string, length = 1) => ({ id, pitch, step: 0, length });
+      expect(hasStepCollision([note('a', 'c3'), note('b', 'e3')], true)).toBe(false);
+      expect(hasStepCollision([note('a', 'c3'), note('b', 'c3')], true)).toBe(true);
+      expect(hasStepCollision([note('a', 'c3', 1), note('b', 'e3', 3)], true)).toBe(true);
+      expect(hasStepCollision([note('a', 'c3'), note('b', 'e3')])).toBe(true);
+    });
+    it('syncChordLengths gives the chord the length of the tone just resized', () => {
+      const prev = [
+        { id: 'a', pitch: 'c3', step: 0, length: 2 },
+        { id: 'b', pitch: 'e3', step: 0, length: 2 },
+        { id: 'c', pitch: 'c3', step: 8, length: 1 },
+      ];
+      const next = prev.map((n) => (n.id === 'b' ? { ...n, length: 5 } : n));
+      expect(syncChordLengths(prev, next).map((n) => n.length)).toEqual([5, 5, 1]);
+      // shortening works too
+      expect(syncChordLengths(prev, prev.map((n) => (n.id === 'a' ? { ...n, length: 1 } : n))).map((n) => n.length)).toEqual([1, 1, 1]);
+      // a tone dropped onto a chord of another length: the longest wins
+      const joined = [...prev.slice(0, 2), { id: 'c', pitch: 'g3', step: 0, length: 1 }];
+      expect(syncChordLengths(prev, joined).map((n) => n.length)).toEqual([2, 2, 2]);
+    });
   });
 });

@@ -193,7 +193,8 @@ function tunedBar(lane: DrumLane, token: string, barIndex: number, stepsPerBar: 
     const drop = chance !== undefined && chance < 0.999 ? `?${Math.round((1 - Math.max(0, chance)) * 100) / 100}` : '';
     const at = len === 1 ? '' : `@${len}`;
     mini.push(`${token}${drop}${at}`);
-    note.push(`${lane.pitch?.[step] ?? 'c2'}${at}`);
+    const pitch = lane.pitch?.[step] ?? 'c2';
+    note.push(`${pitch.includes(',') ? `[${pitch}]` : pitch}${at}`);
     cursor = step + len;
   }
   for (; cursor < start + stepsPerBar; cursor++) {

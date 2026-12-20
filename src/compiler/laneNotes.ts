@@ -1,4 +1,4 @@
-import type { DrumLane, MelodicNote } from '../types/project';
+import { LANE_SYNTHS, type DrumLane, type MelodicNote } from '../types/project';
 import { noteMidi } from './clipPreview';
 
 const BASE_PITCH = 'c2';
@@ -13,6 +13,35 @@ const without = <T>(m: StepMap<T>, step: number): Record<number, T> => {
 /** True when the lane carries any per-step pitch or length. */
 export function isTunedLane(lane: DrumLane): boolean {
   return Object.keys(lane.pitch ?? {}).length > 0 || Object.keys(lane.length ?? {}).length > 0;
+}
+
+const POLY_SOUND = /^(?:gm|wt)_/;
+
+/**
+ * Lanes on a pitched instrument (oscillator, soundfont or wavetable) can hold chords: one step stores
+ * several pitches as `"c3,e3,g3"`. Sample lanes stay at one hit per step, the higher pitch winning.
+ */
+export function isPolyLane(lane: DrumLane): boolean {
+  const first = lane.sound.split('|')[0].trim();
+  return (LANE_SYNTHS as readonly string[]).includes(first) || POLY_SOUND.test(first);
+}
+
+/** The pitches stored for a step, lowest first. */
+export function stepPitches(lane: DrumLane, step: number): string[] {
+  return (lane.pitch?.[step] ?? BASE_PITCH).split(',').map((p) => p.trim()).filter(Boolean);
+}
+
+/** Distinct pitches (by MIDI number, first spelling wins) as one stored string, lowest first. */
+function joinPitches(pitches: string[]): string {
+  const seen = new Map<number | string, string>();
+  for (const p of pitches) {
+    const key = noteMidi(p) ?? p;
+    if (!seen.has(key)) seen.set(key, p);
+  }
+  return [...seen.entries()]
+    .sort(([a], [b]) => (typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b))))
+    .map(([, p]) => p)
+    .join(',');
 }
 
 /** Remove a step together with its chance, pitch and length so a re-set step starts fresh. Absent maps stay absent. */
@@ -80,30 +109,43 @@ export function remapLaneSteps(lane: DrumLane, from: 8 | 16, to: 8 | 16): DrumLa
   return out;
 }
 
-/** One note per hit so the piano roll can edit a lane. */
+/** One note per hit (one per chord tone in a poly lane) so the piano roll can edit a lane. */
 export function laneToNotes(lane: DrumLane): MelodicNote[] {
-  return [...new Set(lane.steps)].sort((a, b) => a - b).map((step) => ({
-    id: `${lane.id}:${step}`,
-    pitch: lane.pitch?.[step] ?? BASE_PITCH,
-    step,
-    length: lane.length?.[step] ?? 1,
-  }));
+  const poly = isPolyLane(lane);
+  return [...new Set(lane.steps)]
+    .sort((a, b) => a - b)
+    .flatMap((step) => {
+      const length = lane.length?.[step] ?? 1;
+      // A chord left over from a synth lane whose sound was changed shows as its highest tone, like a collision
+      if (!poly) return [{ id: `${lane.id}:${step}`, pitch: stepPitches(lane, step).at(-1) ?? BASE_PITCH, step, length }];
+      return stepPitches(lane, step).map((pitch) => ({ id: `${lane.id}:${step}:${pitch}`, pitch, step, length }));
+    });
 }
 
-/** Inverse of laneToNotes: one hit per step (higher pitch wins); default pitch/length are not stored. */
+/**
+ * Inverse of laneToNotes: default pitch/length are not stored. A sample lane keeps one hit per step
+ * (higher pitch wins); a poly lane keeps every distinct pitch as a chord with the longest length.
+ */
 export function notesToLane(lane: DrumLane, notes: MelodicNote[]): DrumLane {
-  const byStep = new Map<number, MelodicNote>();
+  const poly = isPolyLane(lane);
+  const byStep = new Map<number, MelodicNote[]>();
   for (const n of notes) {
-    const cur = byStep.get(n.step);
-    if (!cur || (noteMidi(n.pitch) ?? 0) > (noteMidi(cur.pitch) ?? 0)) byStep.set(n.step, n);
+    const group = byStep.get(n.step) ?? [];
+    group.push(n);
+    byStep.set(n.step, group);
   }
   const steps = [...byStep.keys()].sort((a, b) => a - b);
   const pitch: Record<number, string> = {};
   const length: Record<number, number> = {};
-  for (const s of steps) {
-    const n = byStep.get(s)!;
-    if (noteMidi(n.pitch) !== noteMidi(BASE_PITCH)) pitch[s] = n.pitch;
-    if (n.length !== 1) length[s] = n.length;
+  for (const step of steps) {
+    const group = byStep.get(step)!;
+    const chosen = poly
+      ? group
+      : [group.reduce((best, n) => ((noteMidi(n.pitch) ?? 0) > (noteMidi(best.pitch) ?? 0) ? n : best))];
+    const joined = joinPitches(chosen.map((n) => n.pitch));
+    if (joined.includes(',') || noteMidi(joined) !== noteMidi(BASE_PITCH)) pitch[step] = joined;
+    const len = Math.max(...chosen.map((n) => n.length));
+    if (len !== 1) length[step] = len;
   }
   const { pitch: _p, length: _l, chance, ...rest } = lane;
   const out: DrumLane = { ...rest, steps };
@@ -118,15 +160,46 @@ function laneShape(lane: DrumLane): string {
   const steps = [...new Set(lane.steps)].sort((a, b) => a - b);
   return JSON.stringify(
     steps.map((s) => {
-      const p = lane.pitch?.[s] ?? BASE_PITCH;
-      return [s, noteMidi(p) ?? p, lane.length?.[s] ?? 1, lane.chance?.[s] ?? 1];
+      const all = joinPitches(stepPitches(lane, s)).split(',');
+      // Only a poly lane plays (and shows) every chord tone
+      const pitches = (isPolyLane(lane) ? all : all.slice(-1)).map((p) => noteMidi(p) ?? p);
+      return [s, pitches, lane.length?.[s] ?? 1, lane.chance?.[s] ?? 1];
     }),
   );
 }
 
-/** Two notes on one step: the lane stores only the higher, so the roll shows more than plays. */
-export function hasStepCollision(notes: MelodicNote[]): boolean {
-  return new Set(notes.map((n) => n.step)).size !== notes.length;
+/**
+ * Notes the lane cannot store as drawn. A sample lane keeps one hit per step, so two notes on a step
+ * collide; a poly lane (chords) only collides on the same pitch twice or on chord tones of unequal length.
+ */
+export function hasStepCollision(notes: MelodicNote[], poly = false): boolean {
+  if (!poly) return new Set(notes.map((n) => n.step)).size !== notes.length;
+  const seen = new Map<number, { pitches: Set<number | string>; length: number }>();
+  for (const n of notes) {
+    const key = noteMidi(n.pitch) ?? n.pitch;
+    const at = seen.get(n.step);
+    if (!at) seen.set(n.step, { pitches: new Set([key]), length: n.length });
+    else if (at.pitches.has(key) || at.length !== n.length) return true;
+    else at.pitches.add(key);
+  }
+  return false;
+}
+
+/**
+ * A chord has one length. After an edit, give every note on a step the length of whichever note was just
+ * resized (compared by id with `prev`), else the longest, so stretching one tone stretches the chord.
+ */
+export function syncChordLengths(prev: MelodicNote[], next: MelodicNote[]): MelodicNote[] {
+  const before = new Map(prev.map((n) => [n.id, n.length]));
+  const groups = new Map<number, MelodicNote[]>();
+  for (const n of next) groups.set(n.step, [...(groups.get(n.step) ?? []), n]);
+  const target = new Map<number, number>();
+  for (const [step, group] of groups) {
+    if (group.length < 2 || group.every((n) => n.length === group[0].length)) continue;
+    const resized = group.find((n) => before.has(n.id) && before.get(n.id) !== n.length);
+    target.set(step, resized ? resized.length : Math.max(...group.map((n) => n.length)));
+  }
+  return target.size ? next.map((n) => (target.has(n.step) ? { ...n, length: target.get(n.step)! } : n)) : next;
 }
 
 /**

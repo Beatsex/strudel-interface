@@ -372,6 +372,20 @@ describe('tuned drum lanes', () => {
     expect(layer.clip).toBe(true);
   });
 
+  it('compiles a chord as one s() hit with a bracketed note chord of the same shape', async () => {
+    const grid: ClipGrid = {
+      kind: 'drums',
+      bars: 1,
+      stepsPerBar: 16,
+      notes: [],
+      drumLanes: [{ id: 'l', sound: 'supersaw', steps: [0, 8], pitch: { 0: 'c3,eb3,g3' }, length: { 0: 8 } }],
+    };
+    const { compileGridLayers } = await import('./compileGrid');
+    const [layer] = compileGridLayers(grid);
+    expect(layer.mini).toBe('supersaw@8 supersaw ~ ~ ~ ~ ~ ~ ~');
+    expect(layer.note).toBe('[c3,eb3,g3]@8 c2 ~ ~ ~ ~ ~ ~ ~');
+  });
+
   it('compiles a tuned lane as s(...).note(...) of the same shape', async () => {
     const { compileGridLayers } = await import('./compileGrid');
     const { createDefaultGrid } = await import('../types/project');
