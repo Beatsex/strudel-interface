@@ -9,7 +9,7 @@ The multi-track bar/cycle timeline and active loop window that sequences **Clips
 _Avoid_: Timeline, song
 
 **Track**:
-A horizontal lane in an **Arrangement** owning one **Patch**, one mixer strip/orbit, and zero or more **Clips**.
+A horizontal strip in an **Arrangement** owning one **Patch**, one mixer strip/orbit, and zero or more **Clips**.
 _Avoid_: Channel, lane
 
 **Clip**:
@@ -28,8 +28,12 @@ _Avoid_: Node, device
 Structured note or drum-step data owned by a **Clip** that compiles one-way into Strudel mini-notation.
 _Avoid_: Sequence data, MIDI clip
 
+**Lane**:
+One sound row of a drum **Grid**: the steps where that sound plays, with optional per-step chance, pitch and length. A **Lane** on a pitched instrument (oscillator, soundfont, wavetable) can hold chords.
+_Avoid_: Channel, row, Track
+
 **Step Sequencer**:
-The drum-oriented editor view for a **Grid**, arranged as sound lanes across quantized steps per bar.
+The drum-oriented editor view for a **Grid**, arranged as **Lanes** across quantized steps per bar.
 _Avoid_: Drum machine, beat grid
 
 **Piano Roll**:
