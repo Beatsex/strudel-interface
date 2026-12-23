@@ -1,6 +1,18 @@
 import { resolve } from 'node:path';
 import type { NewTrackKind } from '../store/newTrack';
-import type { GridKind, ProjectDocument } from '../types/project';
+import { LFO_SHAPES, type GridKind, type LfoShape, type PatchNodeType, type ProjectDocument } from '../types/project';
+import {
+  MODULE_TYPES,
+  moduleAdd,
+  moduleConnect,
+  moduleDisconnect,
+  moduleLfo,
+  moduleList,
+  moduleRemove,
+  moduleSet,
+  moduleTypes,
+  type ParamInput,
+} from './core/modules';
 import {
   clipAdd,
   clipRemove,
@@ -21,14 +33,15 @@ import type { Applied, OperationResult } from './core/result';
 
 export interface Param {
   name: string;
-  type: 'string' | 'number' | 'boolean';
+  /** `values` is a set of named values: an object, JSON text, or `a=1,b=2`. */
+  type: 'string' | 'number' | 'boolean' | 'values';
   required?: boolean;
   /** Allowed values for a string. */
   oneOf?: readonly string[];
   description: string;
 }
 
-export type Args = Record<string, string | number | boolean | undefined>;
+export type Args = Record<string, string | number | boolean | ParamInput | undefined>;
 
 /**
  * One Operation as both adapters offer it. `run` gets the Project read from the file (none for
@@ -54,9 +67,14 @@ export interface RunContext {
 
 const clip: Param = { name: 'clip', type: 'string', required: true, description: 'Clip as Track@bar (bars from 1), clip name or id' };
 const track: Param = { name: 'track', type: 'string', required: true, description: 'Track name or id' };
+const moduleRef: Param = { name: 'module', type: 'string', required: true, description: 'Module label, type (when there is one of it) or id' };
+const values: Param = { name: 'set', type: 'values', description: 'Parameter values, e.g. {"cutoff": 800} (on the command line also cutoff=800,resonance=5); see module types' };
 const lane: Param = { name: 'lane', type: 'string', required: true, description: 'Lane sound (sd, hh, supersaw) or id' };
 const step: Param = { name: 'step', type: 'number', required: true, description: 'Step from 1 in the grid’s own steps; within the bar when --bar is given' };
 const bar: Param = { name: 'bar', type: 'number', description: 'Bar of the grid, from 1 (for multi-bar grids)' };
+
+const from: Param = { name: 'from', type: 'string', required: true, description: 'Module the sound comes from' };
+const to: Param = { name: 'to', type: 'string', required: true, description: 'Module it goes into, e.g. "Track Out"' };
 
 const str = (a: Args, k: string) => a[k] as string;
 const num = (a: Args, k: string) => a[k] as number;
@@ -150,6 +168,110 @@ export const OPERATIONS: OperationSpec[] = [
     params: [],
     changes: false,
     run: (p) => trackList(p),
+  },
+  {
+    name: 'module types',
+    description: 'Every module type with its parameters and ranges; look here before module add or module set',
+    params: [{ name: 'type', type: 'string', oneOf: MODULE_TYPES, description: 'Only this type' }],
+    changes: false,
+    run: (_p, a) => moduleTypes(a.type as PatchNodeType | undefined),
+  },
+  {
+    name: 'module list',
+    description: 'The modules of a track’s patch with their values and cables',
+    params: [track],
+    changes: false,
+    run: (p, a) => moduleList(p, { track: str(a, 'track') }),
+  },
+  {
+    name: 'module add',
+    description:
+      'Add a module and wire it in: a source plays alongside the others, anything else goes behind --after, or in front of Track Out',
+    params: [
+      track,
+      { name: 'type', type: 'string', required: true, oneOf: MODULE_TYPES, description: 'Module type' },
+      { name: 'after', type: 'string', description: 'Module it goes behind' },
+      { name: 'label', type: 'string', description: 'Unique label (default: the type’s name)' },
+      values,
+    ],
+    changes: true,
+    run: (p, a) =>
+      moduleAdd(p, {
+        track: str(a, 'track'),
+        type: a.type as PatchNodeType,
+        after: a.after as string | undefined,
+        label: a.label as string | undefined,
+        set: a.set as ParamInput | undefined,
+      }),
+  },
+  {
+    name: 'module set',
+    description: 'Change a module’s parameters, rename it or bypass it',
+    params: [
+      track,
+      moduleRef,
+      values,
+      { name: 'label', type: 'string', description: 'New unique label' },
+      { name: 'bypass', type: 'boolean', description: 'Bypass, or false to switch it back in' },
+    ],
+    changes: true,
+    run: (p, a) =>
+      moduleSet(p, {
+        track: str(a, 'track'),
+        module: str(a, 'module'),
+        set: a.set as ParamInput | undefined,
+        label: a.label as string | undefined,
+        bypass: a.bypass as boolean | undefined,
+      }),
+  },
+  {
+    name: 'module lfo',
+    description: 'Let an LFO move a parameter between two values, or take it off',
+    params: [
+      track,
+      moduleRef,
+      { name: 'param', type: 'string', required: true, description: 'Parameter, marked ~ in module types' },
+      { name: 'min', type: 'number', description: 'Lowest value' },
+      { name: 'max', type: 'number', description: 'Highest value' },
+      { name: 'shape', type: 'string', oneOf: LFO_SHAPES, description: 'Default sine' },
+      { name: 'rate', type: 'number', description: 'Length of one period in bars (default 4)' },
+      { name: 'steps', type: 'number', description: 'Steps per bar; 0 (default) reads it once per note' },
+      { name: 'off', type: 'boolean', description: 'Remove the LFO' },
+    ],
+    changes: true,
+    run: (p, a) =>
+      moduleLfo(p, {
+        track: str(a, 'track'),
+        module: str(a, 'module'),
+        param: str(a, 'param'),
+        min: a.min as number | undefined,
+        max: a.max as number | undefined,
+        shape: a.shape as LfoShape | undefined,
+        rate: a.rate as number | undefined,
+        steps: a.steps as number | undefined,
+        off: a.off === true,
+      }),
+  },
+  {
+    name: 'module remove',
+    description: 'Remove a module and join up what was on either side',
+    params: [track, moduleRef],
+    changes: true,
+    run: (p, a) => moduleRemove(p, { track: str(a, 'track'), module: str(a, 'module') }),
+  },
+  {
+    name: 'module connect',
+    description: 'Run a cable between two modules; a module with one input loses its old cable',
+    params: [track, from, to],
+    changes: true,
+    run: (p, a) => moduleConnect(p, { track: str(a, 'track'), from: str(a, 'from'), to: str(a, 'to') }),
+  },
+  {
+    name: 'module disconnect',
+    description: 'Pull the cable between two modules',
+    params: [track, from, to],
+    changes: true,
+    run: (p, a) => moduleDisconnect(p, { track: str(a, 'track'), from: str(a, 'from'), to: str(a, 'to') }),
   },
   {
     name: 'render',
@@ -257,6 +379,23 @@ export const OPERATIONS: OperationSpec[] = [
   },
 ];
 
+/** Named values from an object, JSON text, or `a=1,b=2` (a comma only separates in front of another `name=`). */
+function parseValues(value: unknown): ParamInput | null {
+  if (typeof value === 'string' && !value.trim().startsWith('{')) {
+    const pairs = value.split(/,\s*(?=[A-Za-z]+=(?!>))/).map((pair) => /^\s*([A-Za-z]+)=(.*)$/s.exec(pair));
+    return pairs.every((m) => m !== null) ? Object.fromEntries(pairs.map((m) => [m![1], m![2]])) : null;
+  }
+  let parsed = value;
+  if (typeof value === 'string') {
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      return null;
+    }
+  }
+  return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as ParamInput) : null;
+}
+
 /** Check raw values against an Operation's params: required ones present, numbers numeric, strings allowed. */
 export function checkArgs(spec: OperationSpec, raw: Record<string, unknown>): { args: Args } | { error: string } {
   const args: Args = {};
@@ -270,6 +409,10 @@ export function checkArgs(spec: OperationSpec, raw: Record<string, unknown>): { 
       const n = typeof value === 'number' ? value : Number(value);
       if (!Number.isFinite(n)) return { error: `--${param.name} must be a number` };
       args[param.name] = n;
+    } else if (param.type === 'values') {
+      const parsed = parseValues(value);
+      if (!parsed) return { error: `--${param.name} must be name=value pairs or a JSON object` };
+      args[param.name] = parsed;
     } else if (param.type === 'boolean') {
       // Anything else (`--mute off`) must not quietly mean false
       if (![true, false, 'true', 'false'].includes(value as boolean | string)) return { error: `--${param.name} must be true or false` };

@@ -1,3 +1,4 @@
+import { withConnection } from './patchGraph';
 import { create } from 'zustand';
 import { liveParams } from '../engine/liveParams';
 import {
@@ -8,7 +9,6 @@ import {
   type ClipGrid,
   type CustomSampleSource,
   type NodeParamValues,
-  type PatchEdge,
   type PatchNode,
   type PatchNodeType,
   type ProjectDocument,
@@ -101,17 +101,6 @@ interface ProjectStoreState {
 
 const initialProject = clonePreset('midnight-electro');
 liveParams.syncFromProject(initialProject);
-
-/** Edges after wiring source → target, or null if that cable is invalid or already there. Single-input modules lose their old input. */
-function withConnection(nodes: PatchNode[], edges: PatchEdge[], source: string, target: string): PatchEdge[] | null {
-  if (source === target) return null;
-  const targetNode = nodes.find((n) => n.id === target);
-  if (!targetNode || !nodes.some((n) => n.id === source)) return null;
-  if (edges.some((e) => e.source === source && e.target === target)) return null;
-  const allowMulti = NODE_TEMPLATES[targetNode.type].multiInput || targetNode.type === 'trackOut';
-  const kept = allowMulti ? edges : edges.filter((e) => e.target !== target);
-  return [...kept, { id: makeId('e'), source, target }];
-}
 
 function openProject(state: ProjectStoreState, next: ProjectDocument) {
   liveParams.syncFromProject(next);
@@ -629,7 +618,7 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
   connectNodes: (trackId, source, target) =>
     set((state) => {
       const track = state.project.tracks.find((t) => t.id === trackId);
-      const edges = track && withConnection(track.nodes, track.edges, source, target);
+      const edges = track && withConnection(track.nodes, track.edges, source, target, makeId);
       if (!edges) return state;
       return {
         project: {
@@ -645,7 +634,7 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
       const track = state.project.tracks.find((t) => t.id === trackId);
       if (!track) return state;
       const rest = track.edges.filter((e) => e.id !== edgeId);
-      const edges = withConnection(track.nodes, rest, source, target) ?? rest;
+      const edges = withConnection(track.nodes, rest, source, target, makeId) ?? rest;
       return {
         project: {
           ...state.project,

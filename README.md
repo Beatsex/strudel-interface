@@ -134,10 +134,14 @@ npm run agent -- lane set-step beat.json --clip Beat@5 --lane sd --step 5
 npm run agent -- lane set-pitch beat.json --clip Beat@5 --lane sbd --step 9 --pitch eb2 --length 4 --text
 npm run agent -- track set beat.json --track Beat --volume -4 --pan 20      # dB; also --mute, --solo, --name
 npm run agent -- project set beat.json --bpm 128 --loop 5-8 --bars 16
+npm run agent -- module types beat.json --type filter --text               # parameters and ranges
+npm run agent -- module add beat.json --track Bass --type filter --set cutoff=800,resonance=5
+npm run agent -- module lfo beat.json --track Bass --module Filter --param cutoff --min 300 --max 2000 --rate 8
+npm run agent -- module add beat.json --track Beat --type duck --set duckTarget=Bass
 npm run agent -- help
 ```
 
-Clips are named `Track@bar` (bars count from 1) or by name, lanes by their sound. `track remove` takes a track out with its clips. `project set --bars` never cuts anything: it refuses a length that a clip or the loop does not fit in. `--dry-run` shows the result without writing; a file is only written when the result is a valid project. Exit codes: 0 done, 1 the operation failed, 2 the call was wrong.
+Clips are named `Track@bar` (bars count from 1) or by name, lanes by their sound. Modules go by their label, or their type when a patch has one of it. `module add` puts an effect in front of Track Out or behind `--after`; `module set`, `module remove`, `module connect` and `module disconnect` do the rest. Patterns and code with commas or quotes are safest as JSON: `--set '{"pattern": "c3 [e3,g3]"}'`. `track remove` takes a track out with its clips. `project set --bars` never cuts anything: it refuses a length that a clip or the loop does not fit in. `--dry-run` shows the result without writing; a file is only written when the result is a valid project. Exit codes: 0 done, 1 the operation failed, 2 the call was wrong.
 
 MCP: `npm run agent:mcp` serves the same operations as tools (`project_new`, `lane_set_step`, …) over stdio. With Claude Code, from this folder:
 

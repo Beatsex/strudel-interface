@@ -32,7 +32,7 @@ function parseArgv(argv: string[]): { positional: string[]; flags: Record<string
 
 function usage(spec: OperationSpec): string {
   const params = spec.params.map((p) => {
-    const value = p.type === 'boolean' ? '' : p.oneOf ? ` <${p.oneOf.join('|')}>` : ` <${p.type}>`;
+    const value = p.type === 'boolean' ? '' : p.oneOf ? ` <${p.oneOf.join('|')}>` : p.type === 'values' ? ' <name=value,…>' : ` <${p.type}>`;
     return `    --${p.name}${value}${p.required ? '' : ' (optional)'}  ${p.description}`;
   });
   return [`  ${spec.name} <file>  ${spec.description}`, ...params].join('\n');

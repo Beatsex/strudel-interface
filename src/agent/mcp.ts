@@ -8,6 +8,9 @@ import { OPERATIONS, type OperationSpec, type Param } from './registry';
 export const toolName = (spec: OperationSpec) => spec.name.replace(/[ -]/g, '_');
 
 function schemaFor(param: Param): Record<string, unknown> {
+  if (param.type === 'values') {
+    return { type: 'object', description: param.description, additionalProperties: { type: ['string', 'number', 'boolean'] } };
+  }
   return { type: param.type, description: param.description, ...(param.oneOf ? { enum: [...param.oneOf] } : {}) };
 }
 

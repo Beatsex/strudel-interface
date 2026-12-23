@@ -276,17 +276,19 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: R
 
   // Sidechain ducking only works on an orbit another track actually plays on
   const orbitsInUse = new Set(project.tracks.map((t) => t.orbit));
-  for (const track of project.tracks) {
+  const duckWarnings = (track: Track): string[] => {
+    const found: string[] = [];
     for (const node of track.nodes) {
       if (node.type !== 'duck' || node.bypassed) continue;
       const target = Math.max(1, Math.round(node.params.duckTarget ?? 2));
       if (target === track.orbit) {
-        warnings.push(`"${node.label}" on "${track.name}" ducks its own orbit ${target}. Pick another track's orbit.`);
+        found.push(`"${node.label}" on "${track.name}" ducks its own orbit ${target}. Pick another track's orbit.`);
       } else if (!orbitsInUse.has(target)) {
-        warnings.push(`"${node.label}" on "${track.name}" ducks orbit ${target}, but no track plays on it.`);
+        found.push(`"${node.label}" on "${track.name}" ducks orbit ${target}, but no track plays on it.`);
       }
     }
-  }
+    return found;
+  };
 
   // Parallel branches with their own delay/reverb get extra orbits above every track's own
   let nextExtraOrbit = Math.max(0, ...project.tracks.map((t) => t.orbit)) + 1;
@@ -302,7 +304,7 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: R
   const usedLabels = new Set<string>();
 
   for (const track of project.tracks) {
-    const trackWarnings: string[] = [];
+    const trackWarnings = duckWarnings(track);
     const orbits = orbitPlanFor(track);
     let arrangedExpr: string;
     let hasCycle: boolean;
