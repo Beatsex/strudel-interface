@@ -17,6 +17,15 @@ async function installGlobals(): Promise<void> {
   g.window ??= globalThis;
   // superdough closes the previous context when it sets a new one; offline contexts have no close()
   g.OfflineAudioContext.prototype.close ??= async () => {};
+  // superdough's cleanup disconnects some nodes twice, which this library throws on, taking the process down
+  const disconnect = g.AudioNode.prototype.disconnect;
+  g.AudioNode.prototype.disconnect = function (...args: unknown[]) {
+    try {
+      disconnect.apply(this, args);
+    } catch (err) {
+      if (!/unconnected/i.test(String(err))) throw err;
+    }
+  };
   g.addEventListener ??= () => {};
   g.removeEventListener ??= () => {};
   g.dispatchEvent ??= () => true;
@@ -53,6 +62,7 @@ function engine(): Promise<Engine> {
       uiPan: (_t: string, f = 0.5) => f,
     });
     superdough.registerSynthSounds();
+    superdough.registerZZFXSounds();
     const warnings: string[] = [];
     const loaded = await Promise.allSettled([
       ...DEFAULT_SAMPLE_PACKS.map((url) => superdough.samples(url)),

@@ -1,11 +1,17 @@
 import type { DrumLane, MelodicNote } from '../types/project';
 import { noteMidi } from './clipPreview';
+import type { Resolution } from './resolution';
 import { isPolyLane, laneToNotes, notesToLane, playsSame } from './lane';
+
+/** Steps per bar the piano roll shows for a Grid. */
+export const rollSteps = ({ stepsPerBar, dotted }: Resolution): number =>
+  !dotted && 16 % stepsPerBar === 0 ? 16 : stepsPerBar;
 
 /**
  * Editing one drum Lane as piano-roll notes.
  *
- * The roll is always 16 steps per bar; `notes` are in roll steps, the lane in grid steps (8 or 16 per bar).
+ * `notes` are in roll steps, the lane in grid steps. Grids that divide 16 evenly are edited in 16ths;
+ * finer, dotted and triplet Grids are edited in their own steps.
  * Notes keep their ids across edits, so a drag survives a note passing over another hit.
  *
  * Laws:
@@ -26,14 +32,14 @@ export interface LaneSession {
   /** A gesture ended: collapse same-step duplicates and snap off-grid notes. True when `notes` changed. */
   settle(): boolean;
   /** Take the store's lane (every render). True when `notes` were rebuilt from it. */
-  adopt(lane: DrumLane, stepsPerBar: 8 | 16): boolean;
+  adopt(lane: DrumLane, resolution: Resolution): boolean;
   /** A grid step (the transport's playhead) in roll steps. */
   toRollStep(gridStep: number | null): number | null;
 }
 
-export function createLaneSession(initial: DrumLane, initialStepsPerBar: 8 | 16): LaneSession {
+export function createLaneSession(initial: DrumLane, resolution: Resolution): LaneSession {
   let lane = initial;
-  let factor = 16 / initialStepsPerBar;
+  let factor = rollSteps(resolution) / resolution.stepsPerBar;
   const toRoll = (l: DrumLane) => (factor === 1 ? laneToNotes(l) : scaleNotes(laneToNotes(l), factor));
   const toGrid = (n: MelodicNote[]) => (factor === 1 ? n : scaleNotes(n, 1 / factor));
   let notes = toRoll(lane);
@@ -58,15 +64,15 @@ export function createLaneSession(initial: DrumLane, initialStepsPerBar: 8 | 16)
     },
 
     settle() {
-      // On 8-step grids a gesture can leave a note between grid steps; snap it to what the lane plays
+      // On coarse grids a gesture can leave a note between grid steps; snap it to what the lane plays
       const offGrid = notes.some((n) => n.step % factor !== 0 || n.length % factor !== 0);
       if (!offGrid && !hasStepCollision(toGrid(notes), isPolyLane(lane))) return false;
       notes = toRoll(lane);
       return true;
     },
 
-    adopt(next, stepsPerBar) {
-      const nextFactor = 16 / stepsPerBar;
+    adopt(next, nextResolution) {
+      const nextFactor = rollSteps(nextResolution) / nextResolution.stepsPerBar;
       const rebuild = next.id !== lane.id || nextFactor !== factor || !playsSame(notesToLane(next, toGrid(notes)), next);
       // Always take the store's copy: sound, gain, mute and chance may have changed without touching the notes
       lane = next;

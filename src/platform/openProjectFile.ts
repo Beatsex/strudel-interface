@@ -1,15 +1,27 @@
+import { parseMidi, type MidiSong } from '../compiler/importMidi';
 import { isValidProjectDocument, type ProjectDocument } from '../types/project';
 import { openFiles } from './openFile';
 
-export type OpenProjectResult = { doc: ProjectDocument } | { error: string } | null;
+export type ReadProjectResult = { doc: ProjectDocument } | { midi: MidiSong } | { error: string };
 
-/** Picks and validates a `.patchcycle.json`. Resolves null when the dialog is cancelled. */
-export async function openProjectFile(): Promise<OpenProjectResult> {
+/** Lets the user pick a `.patchcycle.json` or MIDI file. Resolves null when the dialog is cancelled. */
+export async function openProjectFile(): Promise<ReadProjectResult | null> {
   const [file] = await openFiles({
-    accept: '.json,application/json',
-    filters: [{ name: 'PatchCycle project', extensions: ['json'] }],
+    accept: '.json,application/json,.mid,.midi,audio/midi',
+    filters: [{ name: 'PatchCycle project or MIDI file', extensions: ['json', 'mid', 'midi'] }],
   });
-  if (!file) return null;
+  return file ? readProjectFile(file) : null;
+}
+
+export async function readProjectFile(file: File): Promise<ReadProjectResult> {
+  if (/\.midi?$/i.test(file.name)) {
+    try {
+      const midi = parseMidi(new Uint8Array(await file.arrayBuffer()));
+      return midi.parts.length ? { midi } : { error: 'This MIDI file has no notes' };
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : 'Could not read the MIDI file' };
+    }
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(await file.text());

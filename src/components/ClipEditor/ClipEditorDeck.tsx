@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CopyPlus, FileCode2, Ghost, Grid3X3, Plus } from 'lucide-react';
 import { compileGridToMini } from '../../compiler/compileGrid';
 import { duplicateLaneBar, isTunedLane } from '../../compiler/lane';
+import { gridResolution, stepAt } from '../../compiler/resolution';
 import { extractClipSourcePattern, isLosslessGrid, seedGridFromPattern } from '../../compiler/seedGrid';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useProjectStore } from '../../store/useProjectStore';
@@ -57,7 +58,6 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
   const barCount = grid?.bars ?? 1;
   const safeActiveBar = Math.min(activeBar, barCount - 1);
   const effectiveStart = project.loopEnabled ? project.loopStart : 0;
-  const effectiveSteps = grid ? (grid.kind === 'melodic' ? 16 : grid.stepsPerBar) : 16;
 
   // Reset or clamp activeBar when switching clips or reducing grid bar count
   useEffect(() => {
@@ -121,7 +121,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
       const nextBar = inClip ? Math.floor(playheadBar - clip.startBar) % grid.bars : null;
       const nextStep =
         nextBar === safeActiveBar
-          ? Math.floor(((playheadBar - clip.startBar) % 1) * effectiveSteps)
+          ? stepAt(gridResolution(grid), (playheadBar - clip.startBar) % 1)
           : null;
       if (nextBar !== lastBar || nextStep !== lastStep) {
         lastBar = nextBar;
@@ -129,7 +129,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
         setPlayPos({ bar: nextBar, step: nextStep });
       }
     });
-  }, [isPlaying, clip, grid, effectiveStart, loopLength, safeActiveBar, effectiveSteps]);
+  }, [isPlaying, clip, grid, effectiveStart, loopLength, safeActiveBar]);
 
   if (!track) return null;
 
@@ -421,7 +421,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
             </div>
           ) : (
             <div className="text-xs text-zinc-300 max-w-lg">
-              This clip has rhythms the 16-step grid can&apos;t show exactly. Converting rounds them.
+              This clip has rhythms the grid can&apos;t show exactly. Converting rounds them.
             </div>
           )}
           {sourcePatternPreview && (
@@ -467,7 +467,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
           ghosts={ghosts}
           clipId={clip.id}
           lane={openLane}
-          stepsPerBar={grid.stepsPerBar}
+          resolution={gridResolution(grid)}
           bars={grid.bars}
           activeBar={safeActiveBar}
           activeStep={activeStep}

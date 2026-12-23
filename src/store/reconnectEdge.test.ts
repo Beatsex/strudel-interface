@@ -21,3 +21,15 @@ describe('reconnectEdge', () => {
     expect(edges.some((e) => e.id === second.id)).toBe(false);
   });
 });
+
+describe('addNode', () => {
+  it('plugs the first source of an empty patch into Track Out, and effects in between', () => {
+    useProjectStore.getState().loadPreset('midnight-electro');
+    const track = () => useProjectStore.getState().project.tracks[1];
+    for (const n of track().nodes) useProjectStore.getState().deleteNode(track().id, n.id);
+    useProjectStore.getState().addNode(track().id, 'notePattern');
+    useProjectStore.getState().addNode(track().id, 'wobble');
+    const type = (id: string) => track().nodes.find((n) => n.id === id)!.type;
+    expect(track().edges.map((e) => `${type(e.source)}>${type(e.target)}`)).toEqual(['notePattern>wobble', 'wobble>trackOut']);
+  });
+});

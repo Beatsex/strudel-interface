@@ -1,5 +1,6 @@
 import React from 'react';
 import { Copy, Trash2, X } from 'lucide-react';
+import { describeResolution, gridResolution } from '../../compiler/resolution';
 import { useProjectStore } from '../../store/useProjectStore';
 import type { ClipMode, TimelineClip, Track } from '../../types/project';
 
@@ -60,13 +61,13 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
       {/* Mode-specific inline editor */}
       {clip.mode === 'grid' && (
         <div className="flex items-center gap-2 flex-1">
-          <span className="text-[11px] text-emerald-300">
-            Visual Grid active ({clip.grid?.stepsPerBar ?? 16} steps/bar)
+          <span className="text-[11px] text-emerald-300 whitespace-nowrap">
+            Visual Grid{clip.grid?.kind === 'drums' && `, ${describeResolution(gridResolution(clip.grid)).label} steps`}
           </span>
           <button
             type="button"
             onClick={() => useProjectStore.getState().openClipEditor(track.id, clip.id)}
-            className="studio-btn px-2 py-0.5 rounded text-[11px] font-medium text-emerald-300 hover:text-emerald-200 cursor-pointer"
+            className="studio-btn px-2 py-0.5 rounded text-[11px] font-medium whitespace-nowrap text-emerald-300 hover:text-emerald-200 cursor-pointer"
           >
             Open Clip Editor
           </button>

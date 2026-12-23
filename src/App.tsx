@@ -12,6 +12,7 @@ import { TrackMixerDock } from './components/Mixer/TrackMixerDock';
 import { NodePatcher } from './components/NodeEditor/NodePatcher';
 import { ArrangementTimeline } from './components/Timeline/ArrangementTimeline';
 import { MiniMetersDock } from './components/Mixer/MiniMetersDock';
+import { MidiDrop } from './components/MidiDrop';
 import { HintBar } from './components/HintBar';
 import { TransportBar } from './components/TransportBar';
 import { liveParams } from './engine/liveParams';
@@ -130,6 +131,7 @@ export const App: React.FC = () => {
 
   return (
     <div className="w-screen h-screen flex flex-col bg-[var(--surface-0)] text-[var(--text-primary)] overflow-hidden">
+      <MidiDrop />
       {/* Top Transport Bar */}
       <TransportBar
         isPlaying={isPlaying}

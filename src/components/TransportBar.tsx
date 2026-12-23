@@ -48,6 +48,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
   const loadPreset = useProjectStore((s) => s.loadPreset);
   const newEmptyProject = useProjectStore((s) => s.newEmptyProject);
   const importProject = useProjectStore((s) => s.importProject);
+  const importMidi = useProjectStore((s) => s.importMidi);
   const toggleCodeInspector = useProjectStore((s) => s.toggleCodeInspector);
   const toggleMixer = useProjectStore((s) => s.toggleMixer);
 
@@ -130,7 +131,8 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           return;
         }
         setImportError(null);
-        importProject(result.doc);
+        if ('midi' in result) importMidi(result.midi);
+        else importProject(result.doc);
       })
       .catch(() => setImportError('Could not open project file'));
   };
@@ -195,7 +197,8 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             id="import-json-btn"
             type="button"
             onClick={handleImportJson}
-            title="Import project JSON"
+            title="Open project JSON or import MIDI (adds tracks)"
+            aria-label="Open project or import MIDI"
             className="studio-btn p-1.5 rounded text-zinc-300 hover:text-white cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" />

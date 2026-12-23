@@ -18,6 +18,7 @@ import {
   type TrackMixer,
 } from '../types/project';
 import { extractClipSourcePattern, isLosslessGrid, seedGridFromPattern } from '../compiler/seedGrid';
+import { addMidiToProject, type MidiSong } from '../compiler/importMidi';
 import { clonePreset, emptyProject } from './presets';
 import { createTrack } from './newTrack';
 import { instantiateChain, type ChainPreset } from './userPresets';
@@ -42,6 +43,7 @@ interface ProjectStoreState {
   loadPreset: (presetId: string) => void;
   newEmptyProject: () => void;
   importProject: (doc: ProjectDocument) => void;
+  importMidi: (song: MidiSong) => void;
   setBpm: (bpm: number) => void;
   setLoopRange: (start: number, end: number) => void;
   toggleLoop: () => void;
@@ -123,6 +125,12 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
 
   loadPreset: (presetId) => set((state) => openProject(state, clonePreset(presetId))),
   newEmptyProject: () => set((state) => openProject(state, emptyProject())),
+
+  importMidi: (song) =>
+    set((state) => {
+      const next = addMidiToProject(state.project, song, makeId);
+      return { ...openProject(state, next), selectedTrackId: next.tracks[state.project.tracks.length]?.id ?? state.selectedTrackId };
+    }),
 
   importProject: (doc) =>
     set((state) => {
@@ -502,6 +510,11 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
         params: preset ? structuredClone(preset.params) : { ...tpl.defaultParams },
         bypassed: preset?.bypassed,
       };
+      // The first source in a patch with nothing plugged into Track Out would stay silent: plug it in
+      const out = nextNodes.find((n) => n.type === 'trackOut');
+      if (out && tpl.category === 'source' && !nextEdges.some((e) => e.target === out.id)) {
+        nextEdges.push({ id: makeId('e'), source: newNode.id, target: out.id });
+      }
 
       const nextProject: ProjectDocument = {
         ...state.project,

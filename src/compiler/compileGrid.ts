@@ -1,5 +1,6 @@
 import type { ClipGrid, DrumLane, MelodicNote } from '../types/project';
 import { isTunedLane, stepLength, stepPitch } from './lane';
+import { gridResolution, NOTE_UNITS, stepWeight, type Resolution } from './resolution';
 
 /** Mini-notation token for a lane sound; `hh|oh` becomes a random choice `[hh|oh]`. */
 function laneToken(sound: string): string {
@@ -19,7 +20,7 @@ function compressRuns(cells: string[]): string[] {
     let j = i + 1;
     while (j < cells.length && cells[j] === cells[i]) j++;
     const run = j - i;
-    const canReplicate = cells[i] !== '~' && !cells[i].includes('?');
+    const canReplicate = !cells[i].startsWith('~') && !/[?@]/.test(cells[i]);
     if (run > 1 && canReplicate) {
       out.push(`${cells[i]}!${run}`);
     } else {
@@ -30,39 +31,59 @@ function compressRuns(cells: string[]): string[] {
   return out;
 }
 
-function compileDrumLaneBar(lane: DrumLane, barIndex: number, stepsPerBar: number): string | null {
+/** `@n` for a token that lasts `steps` steps from a step of the bar; nothing for a single plain step. */
+function lengthSuffix(res: Resolution, step: number, steps: number): string {
+  let weight = 0;
+  for (let i = 0; i < steps; i++) weight += stepWeight(res, step + i);
+  return weight === 1 ? '' : `@${weight}`;
+}
+
+/** A run of empty steps: spelled out on coarse grids, where it reads like the pads, one long rest on fine ones. */
+function rests(res: Resolution, step: number, steps: number): string[] {
+  if (steps < 1) return [];
+  if (res.stepsPerBar > 16 || res.dotted) return [`~${lengthSuffix(res, step, steps)}`];
+  return Array.from({ length: steps }, () => '~');
+}
+
+function compileDrumLaneBar(lane: DrumLane, barIndex: number, res: Resolution): string | null {
   const token = laneToken(lane.sound);
   if (!token || lane.muted) return null;
 
+  const { stepsPerBar } = res;
   const startStep = barIndex * stepsPerBar;
   const activeSet = new Set(lane.steps);
   let hasHit = false;
   const cells: string[] = [];
+  let empty = 0;
 
   for (let i = 0; i < stepsPerBar; i++) {
     const abs = startStep + i;
     if (activeSet.has(abs)) {
       hasHit = true;
+      cells.push(...rests(res, i - empty, empty));
+      empty = 0;
+      const at = lengthSuffix(res, i, 1);
       const chance = lane.chance?.[abs];
       // `?p` drops the event with probability p, so a play chance c becomes `?(1-c)`
       if (chance !== undefined && chance < 0.999) {
         const drop = Math.round((1 - Math.max(0, chance)) * 100) / 100;
-        cells.push(`${token}?${drop}`);
+        cells.push(`${token}?${drop}${at}`);
       } else {
-        cells.push(token);
+        cells.push(`${token}${at}`);
       }
     } else {
-      cells.push('~');
+      empty++;
     }
   }
+  cells.push(...rests(res, stepsPerBar - empty, empty));
 
   return hasHit ? compressRuns(cells).join(' ') : null;
 }
 
-function compileDrumBar(lanes: DrumLane[], barIndex: number, stepsPerBar: number): string {
+function compileDrumBar(lanes: DrumLane[], barIndex: number, res: Resolution): string {
   const layers: string[] = [];
   for (const lane of lanes) {
-    const barExpr = compileDrumLaneBar(lane, barIndex, stepsPerBar);
+    const barExpr = compileDrumLaneBar(lane, barIndex, res);
     if (barExpr) layers.push(barExpr);
   }
   return layers.join(', ');
@@ -76,15 +97,22 @@ function formatNoteToken(pitch: string, len: number): string {
   return len === 1 ? pitch : `${pitch}@${len}`;
 }
 
-function compileMelodicBar(notes: MelodicNote[], barIndex: number, stepsPerBar: number): string {
-  const barStart = barIndex * stepsPerBar;
-  const barEnd = barStart + stepsPerBar;
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 
-  const barNotes = notes
-    .filter((n) => n.step >= barStart && n.step < barEnd && n.pitch.trim().length > 0)
+function compileMelodicBar(notes: MelodicNote[], barIndex: number, steps: number): string {
+  // Count in the coarsest unit every note of the bar starts and ends on; plain 16ths stay 16ths
+  const fine = steps * NOTE_UNITS;
+  const spans = notes
+    .map((n) => ({ pitch: n.pitch, step: Math.round(n.step * NOTE_UNITS) - barIndex * fine, length: Math.max(1, Math.round(n.length * NOTE_UNITS)) }))
+    .filter((n) => n.step >= 0 && n.step < fine && n.pitch.trim().length > 0);
+  const shared = spans.reduce((u, n) => gcd(gcd(u, n.step), Math.min(n.length, fine - n.step)), fine);
+  const unit = shared % NOTE_UNITS === 0 ? NOTE_UNITS : shared;
+  const stepsPerBar = fine / unit;
+
+  const barNotes = spans
     .map((n) => {
-      const localStep = n.step - barStart;
-      const clampedLen = Math.max(1, Math.min(stepsPerBar - localStep, Math.round(n.length)));
+      const localStep = n.step / unit;
+      const clampedLen = Math.min(stepsPerBar - localStep, n.length / unit);
       return { pitch: n.pitch.trim(), step: localStep, length: clampedLen };
     })
     .sort((a, b) => a.step - b.step || a.pitch.localeCompare(b.pitch));
@@ -147,15 +175,15 @@ function compileMelodicBar(notes: MelodicNote[], barIndex: number, stepsPerBar: 
  * Returns an empty string when every bar in the active length is empty.
  */
 export function compileGridToMini(grid: ClipGrid): string {
-  const stepsPerBar = grid.kind === 'melodic' ? 16 : grid.stepsPerBar === 8 ? 8 : 16;
+  const res = gridResolution(grid);
   const barCount = grid.bars === 4 ? 4 : grid.bars === 2 ? 2 : 1;
 
   const barExprs: string[] = [];
   for (let b = 0; b < barCount; b++) {
     const expr =
       grid.kind === 'drums'
-        ? compileDrumBar(grid.drumLanes, b, stepsPerBar)
-        : compileMelodicBar(grid.notes, b, stepsPerBar);
+        ? compileDrumBar(grid.drumLanes, b, res)
+        : compileMelodicBar(grid.notes, b, res.stepsPerBar);
     barExprs.push(expr);
   }
 
@@ -174,7 +202,8 @@ export function compileGridToMini(grid: ClipGrid): string {
 type GridLayer = { mini: string; velocity: number; note?: string; clip?: boolean };
 
 /** One bar of a tuned lane as parallel sound/note token lists of identical shape. */
-function tunedBar(lane: DrumLane, token: string, barIndex: number, stepsPerBar: number) {
+function tunedBar(lane: DrumLane, token: string, barIndex: number, res: Resolution) {
+  const { stepsPerBar } = res;
   const start = barIndex * stepsPerBar;
   const hits = lane.steps.filter((s) => s >= start && s < start + stepsPerBar).sort((a, b) => a - b);
   const mini: string[] = [];
@@ -183,33 +212,31 @@ function tunedBar(lane: DrumLane, token: string, barIndex: number, stepsPerBar: 
   for (let h = 0; h < hits.length; h++) {
     const step = hits[h];
     if (step < cursor) continue; // duplicate step
-    for (; cursor < step; cursor++) {
-      mini.push('~');
-      note.push('~');
-    }
+    const gap = rests(res, cursor - start, step - cursor);
+    mini.push(...gap);
+    note.push(...gap);
     const next = hits[h + 1] ?? start + stepsPerBar;
     const len = Math.max(1, Math.min(next - step, start + stepsPerBar - step, Math.round(stepLength(lane, step))));
     const chance = lane.chance?.[step];
     const drop = chance !== undefined && chance < 0.999 ? `?${Math.round((1 - Math.max(0, chance)) * 100) / 100}` : '';
-    const at = len === 1 ? '' : `@${len}`;
+    const at = lengthSuffix(res, step - start, len);
     mini.push(`${token}${drop}${at}`);
     const pitch = stepPitch(lane, step);
     note.push(`${pitch.includes(',') ? `[${pitch}]` : pitch}${at}`);
     cursor = step + len;
   }
-  for (; cursor < start + stepsPerBar; cursor++) {
-    mini.push('~');
-    note.push('~');
-  }
+  const tail = rests(res, cursor - start, start + stepsPerBar - cursor);
+  mini.push(...tail);
+  note.push(...tail);
   return { hit: hits.length > 0, mini: mini.join(' '), note: note.join(' ') };
 }
 
 function compileTunedLane(grid: ClipGrid, lane: DrumLane): GridLayer | null {
   const token = laneToken(lane.sound);
   if (!token || lane.muted || grid.kind !== 'drums') return null;
-  const stepsPerBar = grid.stepsPerBar === 8 ? 8 : 16;
+  const res = gridResolution(grid);
   const barCount = grid.bars === 4 ? 4 : grid.bars === 2 ? 2 : 1;
-  const bars = Array.from({ length: barCount }, (_, b) => tunedBar(lane, token, b, stepsPerBar));
+  const bars = Array.from({ length: barCount }, (_, b) => tunedBar(lane, token, b, res));
   if (!bars.some((b) => b.hit)) return null;
   const wrap = (pick: (b: (typeof bars)[number]) => string) =>
     barCount === 1 ? pick(bars[0]) : `<${bars.map((b) => (b.hit ? `[${pick(b)}]` : '~')).join(' ')}>`;

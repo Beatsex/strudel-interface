@@ -24,11 +24,30 @@ export type PatchNodeType =
   | 'color'
   | 'duck'
   | 'ott'
+  | 'phaser'
+  | 'gate'
+  | 'shaper'
+  | 'wobble'
+  | 'transient'
+  | 'pitchShift'
+  | 'djFilter'
   | 'trackOut';
 
 /** Continuous Strudel signals usable as LFO shapes; all run 0..1 before `.range()`. */
 export const LFO_SHAPES = ['sine', 'cosine', 'saw', 'isaw', 'tri', 'square', 'perlin', 'rand'] as const;
 export type LfoShape = (typeof LFO_SHAPES)[number];
+
+/** Waveforms of superdough's audio-rate modulators (`.tremoloshape`, `.lpshape`). */
+export const MOD_SHAPES = ['square', 'saw', 'ramp', 'tri', 'sine'] as const;
+export type ModShape = (typeof MOD_SHAPES)[number];
+
+/** Waveshaping curves of `.distorttype`. */
+export const SHAPER_TYPES = ['soft', 'hard', 'cubic', 'diode', 'asym', 'fold', 'sinefold', 'chebyshev'] as const;
+export type ShaperType = (typeof SHAPER_TYPES)[number];
+
+/** Tempo-synced echo lengths in cycles. */
+export const DELAY_SYNCS = { '1/16': 1 / 16, '1/8T': 1 / 12, '1/8': 1 / 8, '1/8.': 3 / 16, '1/4': 1 / 4, '1/4.': 3 / 8 } as const;
+export type DelaySync = 'free' | keyof typeof DELAY_SYNCS;
 
 /** LFO modulation attached to one numeric knob: `<shape>.slow(rate).range(min, max)`. */
 export interface ParamMod {
@@ -70,6 +89,8 @@ export interface NodeParamValues {
   pw?: number;
   pwrate?: number;
   pwsweep?: number;
+  /** Which built-in bytebeat formula plays (`.n`), 0..14. */
+  beat?: number;
   // rawCode / rawChain
   code?: string;
   chain?: string;
@@ -107,8 +128,12 @@ export interface NodeParamValues {
   amount?: number;
   time?: number;
   feedback?: number;
+  /** Echo length as a note value that follows the tempo; `time` counts when it is 'free' or unset. */
+  delaySync?: DelaySync;
   // reverb
   size?: number;
+  /** Darkens the tail: low-pass in Hz (`.roomlp`); 15000 is superdough's own default. */
+  damp?: number;
   // drive
   distort?: number;
   crush?: number;
@@ -163,6 +188,33 @@ export interface NodeParamValues {
   // ott
   ottDepth?: number;
   ottTime?: number;
+  // phaser
+  phaserRate?: number;
+  phaserDepth?: number;
+  phaserCenter?: number;
+  phaserSweep?: number;
+  // gate: rate in pulses per cycle
+  gateRate?: number;
+  gateDepth?: number;
+  gateShape?: ModShape;
+  gateSkew?: number;
+  // shaper
+  shaperDrive?: number;
+  shaperType?: ShaperType;
+  shaperLevel?: number;
+  // wobble: rate in sweeps per cycle
+  wobbleCutoff?: number;
+  wobbleResonance?: number;
+  wobbleRate?: number;
+  wobbleDepth?: number;
+  wobbleShape?: ModShape;
+  // transient
+  transAttack?: number;
+  transSustain?: number;
+  // pitchShift, in semitones
+  shift?: number;
+  // djFilter: below 0.5 low-pass, above high-pass
+  djf?: number;
   /** LFO modulation per numeric param name. */
   mods?: Record<string, ParamMod>;
 }
@@ -215,13 +267,16 @@ export interface MelodicNote {
 export interface ClipGrid {
   kind: GridKind;
   bars: 1 | 2 | 4;
-  stepsPerBar: 8 | 16;
+  /** 1 to 96; see `compiler/resolution.ts` for the note values behind it. */
+  stepsPerBar: number;
+  /** Steps are dotted notes; the last one of the bar is cut short. */
+  dotted?: boolean;
   drumLanes: DrumLane[];
   notes: MelodicNote[];
 }
 
 /** Waveforms offered by "Synth lane": superdough oscillators play the lane's note, so the roll's pitches are what you hear. */
-export const LANE_SYNTHS = ['sawtooth', 'square', 'triangle', 'sine', 'supersaw'] as const;
+export const LANE_SYNTHS = ['sawtooth', 'square', 'triangle', 'sine', 'supersaw', 'pulse'] as const;
 
 export const DEFAULT_DRUM_SOUNDS = ['sbd', 'sd', 'cp', 'hh', 'oh'] as const;
 
@@ -511,7 +566,7 @@ export const NODE_TEMPLATES: Record<PatchNodeType, NodeTemplate> = {
     shortDesc: 'Stereo echo send, time & feedback',
     hasInput: true,
     hasOutput: true,
-    defaultParams: { amount: 0.35, time: 0.25, feedback: 0.45 },
+    defaultParams: { amount: 0.35, delaySync: '1/8.', time: 0.25, feedback: 0.45 },
   },
   reverb: {
     type: 'reverb',
@@ -634,6 +689,69 @@ export const NODE_TEMPLATES: Record<PatchNodeType, NodeTemplate> = {
     hasInput: true,
     hasOutput: true,
     defaultParams: { ottDepth: 0.5, ottTime: 0.5 },
+  },
+  phaser: {
+    type: 'phaser',
+    category: 'fx',
+    label: 'Phaser',
+    shortDesc: 'Sweeping notch with rate, depth & range',
+    hasInput: true,
+    hasOutput: true,
+    defaultParams: { phaserRate: 0.5, phaserDepth: 0.75, phaserCenter: 1000, phaserSweep: 2000 },
+  },
+  gate: {
+    type: 'gate',
+    category: 'fx',
+    label: 'Trance Gate',
+    shortDesc: 'Chops the sound in time with the beat',
+    hasInput: true,
+    hasOutput: true,
+    defaultParams: { gateRate: 16, gateDepth: 1, gateShape: 'square', gateSkew: 0.5 },
+  },
+  shaper: {
+    type: 'shaper',
+    category: 'fx',
+    label: 'Waveshaper',
+    shortDesc: 'Eight distortion curves, from soft clip to wavefolder',
+    hasInput: true,
+    hasOutput: true,
+    defaultParams: { shaperDrive: 1.5, shaperType: 'fold', shaperLevel: 0.6 },
+  },
+  wobble: {
+    type: 'wobble',
+    category: 'fx',
+    label: 'Wobble Filter',
+    shortDesc: 'Ladder low-pass swept in time with the beat',
+    hasInput: true,
+    hasOutput: true,
+    defaultParams: { wobbleCutoff: 600, wobbleResonance: 6, wobbleRate: 4, wobbleDepth: 2, wobbleShape: 'tri' },
+  },
+  transient: {
+    type: 'transient',
+    category: 'fx',
+    label: 'Transient Shaper',
+    shortDesc: 'More or less punch and tail',
+    hasInput: true,
+    hasOutput: true,
+    defaultParams: { transAttack: 0.5, transSustain: 0 },
+  },
+  pitchShift: {
+    type: 'pitchShift',
+    category: 'fx',
+    label: 'Pitch Shift',
+    shortDesc: 'Shift the finished sound in semitones',
+    hasInput: true,
+    hasOutput: true,
+    defaultParams: { shift: 12 },
+  },
+  djFilter: {
+    type: 'djFilter',
+    category: 'fx',
+    label: 'DJ Filter',
+    shortDesc: 'One knob: low-pass left, high-pass right, whole track',
+    hasInput: true,
+    hasOutput: true,
+    defaultParams: { djf: 0.3 },
   },
   trackOut: {
     type: 'trackOut',

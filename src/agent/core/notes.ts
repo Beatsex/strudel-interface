@@ -66,7 +66,7 @@ function describeNotes({ track, clip, grid }: NoteTarget): string {
   const bars = Array.from({ length: grid.bars }, (_, b) => {
     const chords = new Map<string, { step: number; pitches: string[]; tail: string }>();
     for (const n of grid.notes.filter((x) => Math.floor(x.step / STEPS) === b)) {
-      const tail = `${n.length === 1 ? '' : `@${n.length}`}${n.velocity === undefined || n.velocity === 1 ? '' : `^${n.velocity}`}`;
+      const tail = `${n.length === 1 ? '' : `@${+n.length.toFixed(3)}`}${n.velocity === undefined || n.velocity === 1 ? '' : `^${n.velocity}`}`;
       const key = `${n.step}${tail}`;
       const chord = chords.get(key) ?? { step: n.step, pitches: [], tail };
       chord.pitches.push(n.pitch);
@@ -74,7 +74,7 @@ function describeNotes({ track, clip, grid }: NoteTarget): string {
     }
     const text = [...chords.values()]
       .sort((x, y) => x.step - y.step)
-      .map((c) => `${(c.step % STEPS) + 1}:${c.pitches.sort((x, y) => (noteMidi(x) ?? 0) - (noteMidi(y) ?? 0)).join(',')}${c.tail}`);
+      .map((c) => `${+((c.step % STEPS) + 1).toFixed(3)}:${c.pitches.sort((x, y) => (noteMidi(x) ?? 0) - (noteMidi(y) ?? 0)).join(',')}${c.tail}`);
     return `bar ${b + 1}: ${text.join(' ') || 'empty'}`;
   });
   const loop = grid.bars < clip.lengthBars ? `, repeated over ${clip.lengthBars} bars` : '';

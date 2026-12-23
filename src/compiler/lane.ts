@@ -1,5 +1,6 @@
 import { LANE_SYNTHS, type ClipGrid, type DrumLane, type MelodicNote } from '../types/project';
 import { noteMidi } from './clipPreview';
+import { stepAt, stepStart, type Resolution } from './resolution';
 
 /** The sample root: a step with no stored pitch plays this, and a step with no stored length lasts DEFAULT_LENGTH. */
 export const DEFAULT_PITCH = 'c2';
@@ -109,9 +110,11 @@ export function duplicateLaneBar(lane: DrumLane, fromBar: number, toBar: number,
 }
 
 /** Switch grid resolution: hits keep their pitch, explicit lengths scale; chance is dropped as before. */
-export function remapLaneSteps(lane: DrumLane, from: 8 | 16, to: 8 | 16): DrumLane {
-  if (from === to) return lane;
-  const perBar = (s: number) => Math.floor(s / from) * to + Math.floor(((s % from) * to) / from);
+export function remapLaneSteps(lane: DrumLane, from: Resolution, to: Resolution): DrumLane {
+  if (from.stepsPerBar === to.stepsPerBar && Boolean(from.dotted) === Boolean(to.dotted)) return lane;
+  const perBar = (s: number) =>
+    Math.floor(s / from.stepsPerBar) * to.stepsPerBar + stepAt(to, stepStart(from, s % from.stepsPerBar));
+  const scale = stepStart(from, 1) / stepStart(to, 1);
   const out: DrumLane = { ...lane, steps: [], chance: undefined, pitch: undefined, length: undefined };
   const pitch: Record<number, string> = {};
   const length: Record<number, number> = {};
@@ -126,7 +129,7 @@ export function remapLaneSteps(lane: DrumLane, from: 8 | 16, to: 8 | 16): DrumLa
     // Only explicit lengths scale: a default hit must not turn into a stored length (and a tuned lane)
     const stored = lane.length?.[s];
     if (stored !== undefined) {
-      const len = Math.max(1, Math.round((stored * to) / from));
+      const len = Math.max(1, Math.round(stored * scale));
       if (len !== 1) length[t] = len;
     }
   }

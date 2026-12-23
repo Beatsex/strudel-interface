@@ -20,9 +20,9 @@ No install, no account.
 
 **Arrange.** Tracks and clips on a bar grid with a draggable loop range. Each clip draws its notes or drum hits, so you can read the song at a glance. Double-click a lane to add a clip, drag its right edge to resize it. Click or drag on the bar ruler to move the playhead, even while playing. Ctrl/Cmd + mouse wheel zooms the timeline around the pointer (or use the − / + buttons and `Ctrl/Cmd + =`, `-`, `0`), and *Fit* shows all bars at once. A Live tab turns the same clips into a scene launcher with next-bar quantised launches.
 
-**Patch.** Each track is a small patch of modules: sources (notes, drums, chords, synth voice, sampler, raw code), pattern transforms (speed, euclid, scale, groove, variation, time window for zoom, loop and step), and effects (filter with an optional ladder model, envelope, delay, reverb, drive, colour, sidechain duck, OTT squash). Any knob can be modulated by an LFO. Drag a cable end to another port to rewire it, or onto empty canvas to unplug it. Modules have a preview button. The Synth Voice has pulse width with PWM, vibrato, a pitch envelope, noise and FM envelope, and starting sounds like *Wide pad*, *Zap bass*, *PWM strings* or *FM bell*.
+**Patch.** Each track is a small patch of modules: sources (notes, drums, chords, synth voice, sampler, raw code), pattern transforms (speed, euclid, scale, groove, variation, time window for zoom, loop and step), and effects (filter with 24 dB and ladder models, wobble filter, DJ filter, envelope, tempo-synced delay, reverb, drive, waveshaper, phaser, trance gate, transient shaper, pitch shift, colour, sidechain duck, OTT squash). Any knob can be modulated by an LFO; click its value to type an exact one, double-click the knob to reset it. Drag a cable end to another port to rewire it, or onto empty canvas to unplug it. Modules have a preview button. The Synth Voice has pulse width with PWM, vibrato, a pitch envelope, noise and FM envelope, and starting sounds like *Wide pad*, *Zap bass*, *PWM strings*, *Reese bass*, *Electric piano* or *FM bell*, and shows only the controls the chosen sound reacts to.
 
-**Edit clips.** A drum step sequencer with probability, random choice, repeats, and per-lane volume and mute. Open a drum lane in the piano roll to tune its hits, or add a synth lane (sawtooth, square, triangle, sine, supersaw) to play a short synth line inside a drum clip (stack notes on one step for a chord, which shares one length); the roll previews notes with the lane's own sound. The piano roll has Draw, Paint, Slice and Select tools, a velocity lane, scale highlighting and 1, 2 or 4 bar loops. Ctrl/Cmd + mouse wheel over the grid (or the − / + buttons next to *Range*) changes the row height. Double-click a clip and it opens straight in the editor.
+**Edit clips.** A drum step sequencer with steps from 1/64 to a whole bar, straight, dotted or triplet, plus probability, random choice, repeats, and per-lane volume and mute. Open a drum lane in the piano roll to tune its hits, or add a synth lane (sawtooth, square, triangle, sine, supersaw, pulse) to play a short synth line inside a drum clip (stack notes on one step for a chord, which shares one length); the roll previews notes with the lane's own sound. The piano roll has Draw, Paint, Select, Slice and Chord tools, the same step lengths (changing them leaves notes where they are), a velocity lane, scale highlighting and 1, 2 or 4 bar loops. Ctrl/Cmd + mouse wheel over the grid (or *Rows* in the toolbar) changes the row height. Double-click a clip and it opens straight in the editor. Drop a MIDI file anywhere in the window, or open one with the project files, to add its parts as tracks you can edit; an empty project also takes its tempo and time signature.
 
 ![Step sequencer editing a drum clip](docs/screenshots/clip-editor.png)
 
@@ -38,28 +38,28 @@ No install, no account.
 
 ## Presets
 
-18 demo projects to play, take apart and build on. Each is a full arrangement of three or four tracks with its own patches, so the project menu is also a quick tour of the modules.
+18 demo projects to play, take apart and build on. Each is a full arrangement of three to five tracks with its own patches, so the project menu is also a quick tour of the modules.
 
 | Preset | BPM | What it shows |
 | --- | --- | --- |
-| Midnight Electro | 124 | Acid bass, pluck arp, pad, pattern and code clips |
-| Polyrhythm Techno | 132 | FM percussion over a 4/4 kick, raw modular code |
-| Ambient Chords | 88 | Voiced chords and a generative bell |
-| Lo-Fi Study Beat | 82 | Swung drums, tape crush, Rhodes ii-V-I, upright bass |
-| Deep House Night | 122 | 909 groove, chord stabs and bass ducked by the kick |
-| Liquid Drum & Bass | 174 | Two-step break, LFO-swept Reese bass, strings |
-| Trap 808 | 140 | 808 kit, hat rolls, saturated sub, music box hook |
-| Synthwave Drive | 100 | LinnDrum, octave bass, supersaw arp |
-| Dub Techno Haze | 118 | Filtered chord stabs into long echoes |
-| Ambient Drone | 70 | Pad, choir and scattered celesta, no drums |
-| Big Beat Breaks | 130 | Distorted break, fuzz bass, vowel lead |
-| Minimal Techno | 128 | Euclidean rims, FM bleeps, sidechained bass |
-| UK Garage 2-Step | 132 | Skippy kick, organ stabs, garage swing |
-| Afro Polyrhythms | 120 | Euclid 7/12 toms, 5/8 cowbell, kalimba |
-| Neo Soul Session | 88 | Laid-back kit, Rhodes voicings, walking bass, sax |
-| Chiptune Quest | 150 | Bitcrushed drums, square lead, triangle bass |
-| Roots Dub | 75 | One drop, guitar skank with tape echo, dub bass |
-| Industrial EBM | 125 | TR-707 metal, sequencer bass, brass stabs |
+| Midnight Electro | 124 | 24 dB acid bass, pluck arp that follows the chords, pattern and code clips |
+| Polyrhythm Techno | 132 | Five over sixteen rims, euclidean FM percussion, ladder-filter acid line ducked by the kick |
+| Ambient Chords | 88 | Phased pad, glass-key melody over four chords |
+| Lo-Fi Study Beat | 82 | Swung drums with ghost snares, tape crush, Rhodes ii-V-I, walking bass and pluck |
+| Deep House Night | 122 | 909 groove with shaker accents, syncopated stabs, pad ducked by the kick |
+| Liquid Drum & Bass | 174 | Two-step break with ghost notes, wobble-filtered Reese bass, strings |
+| Trap 808 | 140 | Triplet hat rolls, 808 sub with pitch drop, music box hook |
+| Synthwave Drive | 100 | LinnDrum with tom fill, octave bass, pulse arp and lead melody |
+| Dub Techno Haze | 118 | Phased chord stabs into long synced echoes |
+| Ambient Drone | 70 | Pad, choir and a slow celesta melody, no drums |
+| Big Beat Breaks | 130 | Break with ghost snares and stutter fill, waveshaper bass, vowel lead |
+| Minimal Techno | 128 | Euclidean rims, FM bleeps, rolling bass ducked by the kick |
+| UK Garage 2-Step | 132 | Skippy kick, rim ghosts, organ stabs, wobble sub, vowel chops |
+| Afro Polyrhythms | 120 | Tom call over euclid 7/12, son clave, kalimba, log bass |
+| Neo Soul Session | 88 | Laid-back kit, Rhodes comping with a soft gate, finger bass, sax |
+| Chiptune Quest | 150 | Bitcrushed drums, pulse lead with an answering phrase, fast arp |
+| Roots Dub | 75 | One drop with triplet hats, guitar skank, dub bass, melodica |
+| Industrial EBM | 125 | TR-707 metal, hard-clipped sequencer bass, hoover hits |
 
 Loading a preset replaces the open project; save your own work in **Projects** first. Every preset track is also listed under *Factory chains* in the patcher's **Presets** menu, so you can drop it into another project.
 

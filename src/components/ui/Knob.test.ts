@@ -1,3 +1,4 @@
+import { fromLog, toLog } from './Knob';
 import { describe, expect, it } from 'vitest';
 import { clampValue, dragValue, snap, wheelValue } from './Knob';
 
@@ -33,5 +34,13 @@ describe('Knob wheel', () => {
     expect(wheelValue(0.5, -100, 0, 1, undefined, true)).toBeCloseTo(0.501);
     expect(wheelValue(0, -5000, 0, 100, undefined, false)).toBe(5);
     expect(wheelValue(0.5, 0, 0, 1, undefined, false)).toBe(0.5);
+  });
+});
+
+describe('logarithmic travel', () => {
+  it('gives every octave the same distance and comes back exactly', () => {
+    expect(toLog(200, 100, 1600)).toBeCloseTo(0.25);
+    expect(toLog(400, 100, 1600)).toBeCloseTo(0.5);
+    for (const v of [60, 500, 8000]) expect(fromLog(toLog(v, 60, 8000), 60, 8000)).toBeCloseTo(v);
   });
 });

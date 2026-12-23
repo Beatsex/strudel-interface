@@ -14,6 +14,8 @@ export interface KnobProps {
   format?: (value: number) => string;
   /** Snap to this step (e.g. 1 for whole numbers). */
   step?: number;
+  /** Spread the travel evenly over octaves, for frequencies; `min` must be above 0. Snaps to whole numbers. */
+  log?: boolean;
   size?: number;
   disabled?: boolean;
   /** Adds "MIDI learn" to the right-click menu. */
@@ -58,6 +60,10 @@ export function wheelValue(
   return clampValue(value + moved, min, max);
 }
 
+/** Position 0..1 of a value on a logarithmic travel, and back. */
+export const toLog = (v: number, min: number, max: number): number => Math.log(clampValue(v, min, max) / min) / Math.log(max / min);
+export const fromLog = (t: number, min: number, max: number): number => min * (max / min) ** clampValue(t, 0, 1);
+
 const START = -135;
 const SWEEP = 270;
 
@@ -81,17 +87,19 @@ export const Knob: React.FC<KnobProps> = ({
   onChange,
   defaultValue,
   format = (v) => String(Math.round(v * 1000) / 1000),
-  step,
+  step: stepProp,
+  log = false,
   size = 28,
   disabled,
   onMidiLearn,
   midiId,
 }) => {
+  const step = log ? 1 : stepProp;
   const drag = useRef<{ y: number; value: number } | null>(null);
   const el = useRef<HTMLDivElement>(null);
   // The wheel listener is attached once, so it reads the latest props from here
-  const live = useRef({ value, min, max, step, disabled, onChange, format, label });
-  live.current = { value, min, max, step, disabled, onChange, format, label };
+  const live = useRef({ value, min, max, step, log, disabled, onChange, format, label });
+  live.current = { value, min, max, step, log, disabled, onChange, format, label };
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const { open, menu } = useContextMenu();
@@ -126,7 +134,9 @@ export const Knob: React.FC<KnobProps> = ({
     const d = drag.current;
     if (!d) return;
     // Apply each move incrementally so toggling Shift mid-drag does not make the value jump.
-    d.value = dragValue(d.value, d.y - e.clientY, min, max, e.shiftKey);
+    d.value = log
+      ? fromLog(dragValue(toLog(d.value, min, max), d.y - e.clientY, 0, 1, e.shiftKey), min, max)
+      : dragValue(d.value, d.y - e.clientY, min, max, e.shiftKey);
     d.y = e.clientY;
     show(commit(d.value), 'active');
   };
@@ -142,7 +152,9 @@ export const Knob: React.FC<KnobProps> = ({
     const dir = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowDown' || e.key === 'ArrowLeft' ? -1 : 0;
     if (!dir) return;
     e.preventDefault();
-    show(commit(value + dir * unit), 'active');
+    // On a log travel one press is 2% of it, at least one whole step
+    const next = log ? fromLog(toLog(value, min, max) + (dir * 0.02) / (e.shiftKey ? FINE : 1), min, max) : value + dir * unit;
+    show(commit(Math.abs(next - value) < 1 && log ? value + dir : next), 'active');
   };
 
   // The mouse wheel turns the knob. A native, non-passive listener, so the page and the patch canvas
@@ -155,7 +167,9 @@ export const Knob: React.FC<KnobProps> = ({
       if (k.disabled || e.ctrlKey || e.metaKey) return;
       e.preventDefault();
       e.stopPropagation();
-      const raw = wheelValue(k.value, e.deltaY, k.min, k.max, k.step, e.shiftKey);
+      const raw = k.log
+        ? fromLog(wheelValue(toLog(k.value, k.min, k.max), e.deltaY, 0, 1, undefined, e.shiftKey), k.min, k.max)
+        : wheelValue(k.value, e.deltaY, k.min, k.max, k.step, e.shiftKey);
       const next = clampValue(snap(raw, k.step, k.min), k.min, k.max);
       if (next === k.value) return;
       k.onChange(next);
@@ -171,7 +185,8 @@ export const Knob: React.FC<KnobProps> = ({
   }, [editing]);
 
   const startEdit = () => {
-    setDraft(format(value).replace(/[^\d.+\-eE]/g, ''));
+    // The raw value, since that is what gets committed: "20 ms" must not come back as 20 seconds
+    setDraft(String(Math.round(value * 1e4) / 1e4));
     setEditing(true);
   };
   const finishEdit = (apply: boolean) => {
@@ -180,8 +195,10 @@ export const Knob: React.FC<KnobProps> = ({
     if (apply && Number.isFinite(n)) commit(n, true);
   };
 
-  const t = max === min ? 0 : clampValue((value - min) / (max - min), 0, 1);
+  const t = max === min ? 0 : log ? toLog(value, min, max) : clampValue((value - min) / (max - min), 0, 1);
   const angle = START + SWEEP * t;
+  // A range with both signs fills from its zero, so the arc shows how far from neutral it is
+  const rest = START + SWEEP * (min < 0 && max > 0 ? -min / (max - min) : 0);
   const c = size / 2;
   const r = c - 3;
   const [px, py] = polar(c, c, r - 2, angle);
@@ -241,8 +258,8 @@ export const Knob: React.FC<KnobProps> = ({
       >
         <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden>
           <path d={arc(c, c, r, START, START + SWEEP)} fill="none" stroke="var(--surface-well)" strokeWidth={3} strokeLinecap="round" />
-          {t > 0 && (
-            <path d={arc(c, c, r, START, angle)} fill="none" stroke="var(--accent-amber)" strokeWidth={3} strokeLinecap="round" />
+          {Math.abs(angle - rest) > 0.5 && (
+            <path d={arc(c, c, r, Math.min(rest, angle), Math.max(rest, angle))} fill="none" stroke="var(--accent-amber)" strokeWidth={3} strokeLinecap="round" />
           )}
           <circle cx={c} cy={c} r={r - 3} fill="var(--surface-3)" />
           <line x1={c} y1={c} x2={px} y2={py} stroke="var(--text-primary)" strokeWidth={2} strokeLinecap="round" />
@@ -254,12 +271,12 @@ export const Knob: React.FC<KnobProps> = ({
             data-midi-id={midiId}
             aria-hidden
             tabIndex={-1}
-            min={min}
-            max={max}
-            step={step ?? (max - min) / 200}
-            value={value}
+            min={log ? 0 : min}
+            max={log ? 1 : max}
+            step={log ? 0.005 : (step ?? (max - min) / 200)}
+            value={log ? t : value}
             disabled={disabled}
-            onChange={(e) => commit(Number(e.target.value))}
+            onChange={(e) => commit(log ? fromLog(Number(e.target.value), min, max) : Number(e.target.value))}
             className="absolute w-0 h-0 opacity-0 pointer-events-none"
           />
         )}

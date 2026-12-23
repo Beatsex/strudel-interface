@@ -1,6 +1,6 @@
 import { nodeParamKey } from '../engine/liveParams';
 import { orderDspChain } from './dspOrder';
-import { LFO_SHAPES, type ParamMod, type PatchEdge, type PatchNode, type Track } from '../types/project';
+import { DELAY_SYNCS, LFO_SHAPES, type ParamMod, type PatchEdge, type PatchNode, type Track } from '../types/project';
 
 export type CompileMode = 'clean' | 'runtime';
 
@@ -27,7 +27,7 @@ export interface OrbitPlan {
   explicit?: boolean;
 }
 
-const SEND_CONTROLS = new Set(['delay', 'delaytime', 'delayfeedback', 'room', 'roomsize']);
+const SEND_CONTROLS = new Set(['delay', 'delaytime', 'delaysync', 'delayfeedback', 'room', 'roomsize', 'djf']);
 
 /**
  * Per-event superdough controls. Each one is applied once per event in a fixed signal-chain order,
@@ -37,10 +37,11 @@ const SUPERDOUGH_CONTROLS = new Set([
   'lpf', 'lpq', 'lpenv', 'hpf', 'hpq', 'hpenv', 'bpf', 'bpq', 'bpenv', 'cutoff', 'resonance',
   'hcutoff', 'hresonance', 'bandf', 'bandq', 'vowel', 'ftype',
   'attack', 'decay', 'sustain', 'release', 'adsr',
-  'delay', 'delaytime', 'delayfeedback', 'room', 'roomsize', 'size',
+  'delay', 'delaytime', 'delaysync', 'delayfeedback', 'room', 'roomsize', 'size',
   'distort', 'dist', 'crush', 'coarse', 'shape', 'phaser', 'tremolo', 'compressor',
   'gain', 'velocity', 'postgain', 'pan',
   'begin', 'end', 'speed', 'cut', 'tremolodepth', 'duckorbit', 'unison', 'spread',
+  'stretch', 'transient', 'djf',
 ]);
 
 /** Find superdough controls set by literal `.name(` calls in user-written Strudel code. */
@@ -53,10 +54,13 @@ export function controlsInCode(code: string): string[] {
   return [...found];
 }
 
-/** Low-pass model to emit: an explicit `ftype`, else 'ladder' from the older boolean; the 12db default is left out. */
-function filterModel(p: PatchNode['params']): '24db' | 'ladder' | undefined {
+const ENV_FN = { lpf: 'lpenv', hpf: 'hpenv', bpf: 'bpenv' } as const;
+
+/** Filter model to emit: an explicit `ftype`, else 'ladder' from the older boolean; the 12db default is left out. */
+function filterModel(p: PatchNode['params'], ft: 'lpf' | 'hpf' | 'bpf'): '24db' | 'ladder' | undefined {
   const model = p.ftype ?? (p.ladder ? 'ladder' : '12db');
-  return model === '12db' ? undefined : model;
+  // The ladder only exists as a low-pass
+  return model === '12db' || (model === 'ladder' && ft !== 'lpf') ? undefined : model;
 }
 
 /** Controls a module sets itself, mirroring what `applyNodeTransform` emits. */
@@ -68,14 +72,14 @@ function nodeControls(node: PatchNode): string[] {
       const ft = p.filterType ?? 'lpf';
       const qFn = ft === 'hpf' ? 'hpq' : ft === 'bpf' ? 'bpq' : 'lpq';
       const out = [ft, qFn];
-      if (Math.abs(p.envDepth ?? 0) > 0.05 && ft === 'lpf') out.push('lpenv');
-      if (filterModel(p) && ft === 'lpf') out.push('ftype');
+      if (Math.abs(p.envDepth ?? 0) > 0.05) out.push(ENV_FN[ft]);
+      if (filterModel(p, ft)) out.push('ftype');
       return out;
     }
     case 'envelope':
       return ['attack', 'decay', 'sustain', 'release'];
     case 'delay':
-      return (p.amount ?? 0.35) > 0.001 ? ['delay', 'delaytime', 'delayfeedback'] : [];
+      return (p.amount ?? 0.35) > 0.001 ? ['delay', p.delaySync && p.delaySync !== 'free' ? 'delaysync' : 'delaytime', 'delayfeedback'] : [];
     case 'reverb':
       return (p.amount ?? 0.3) > 0.001 ? ['room', 'roomsize'] : [];
     case 'drive': {
@@ -106,6 +110,20 @@ function nodeControls(node: PatchNode): string[] {
       return ['duckorbit'];
     case 'ott':
       return (p.ottDepth ?? 0.5) > 0.001 ? ['compressor', 'postgain'] : [];
+    case 'phaser':
+      return ['phaser'];
+    case 'gate':
+      return ['tremolo'];
+    case 'shaper':
+      return ['distort'];
+    case 'wobble':
+      return ['lpf', 'lpq', 'ftype'];
+    case 'transient':
+      return p.transAttack || p.transSustain ? ['transient'] : [];
+    case 'pitchShift':
+      return Math.round(p.shift ?? 0) !== 0 ? ['stretch'] : [];
+    case 'djFilter':
+      return ['djf'];
     case 'rawChain':
       return controlsInCode(p.chain ?? '');
     case 'rawCode':
@@ -162,7 +180,7 @@ function isActive(node: PatchNode, paramName: string, value: number, threshold: 
 
 /**
  * OTT-style squash on superdough's single-band compressor: depth lowers the threshold and raises
- * the ratio, time scales attack/release, and make-up gain brings quiet detail back up.
+ * the ratio, time scales attack/release, and the compressor's own make-up gain brings quiet detail up.
  * shortcut: one band, not OTT's three; true multiband needs a custom AudioWorklet in superdough.
  */
 export function ottSettings(depth: number, time: number): { compressor: string; postgain: number } {
@@ -173,8 +191,9 @@ export function ottSettings(depth: number, time: number): { compressor: string; 
   const ratio = Math.round(2 + 18 * d);
   const attack = fmtNum(0.001 + 0.03 * t);
   const release = fmtNum(0.03 + 0.3 * t);
-  // Make-up gain: 3/4 of the reduction a full-scale peak gets, so the squashed signal stays below 0 dBFS
-  const postgain = Math.round(10 ** ((-threshold * (1 - 1 / ratio) * 0.75) / 20) * 100) / 100;
+  // Web Audio's compressor makes up 0.6 of a full-scale peak's reduction by itself, which measures as
+  // +12 dB on a normal note. Taking 0.1 of it back keeps the module louder without clipping.
+  const postgain = Math.round(10 ** ((-threshold * (1 - 1 / ratio) * -0.1) / 20) * 100) / 100;
   return { compressor: `${threshold}:${ratio}:6:${attack}:${release}`, postgain };
 }
 
@@ -259,6 +278,7 @@ function applyNodeTransform(
       if (isActive(node, 'noise', p.noise ?? 0, 0.001)) {
         out += `.noise(${paramExpr(node, 'noise', p.noise ?? 0, mode)})`;
       }
+      if (wave === 'bytebeat') out += `.n(${Math.max(0, Math.round(p.beat ?? 0))})`;
       if (wave === 'pulse') {
         out += `.pw(${paramExpr(node, 'pw', p.pw ?? 0.5, mode)})`;
         if (isActive(node, 'pwsweep', p.pwsweep ?? 0, 0.001)) {
@@ -274,9 +294,9 @@ function applyNodeTransform(
     }
 
     case 'stack': {
-      if (upstreamExprs.length === 0) return 'silence';
-      if (upstreamExprs.length === 1) return upstreamExprs[0];
-      return `stack(${upstreamExprs.join(', ')})`;
+      const layers = upstreamExprs.filter((e) => e !== 'silence');
+      if (layers.length === 0) return 'silence';
+      return layers.length === 1 ? layers[0] : `stack(${layers.join(', ')})`;
     }
 
     case 'speed': {
@@ -291,7 +311,8 @@ function applyNodeTransform(
     case 'euclid': {
       const pulses = Math.max(1, Math.round(p.pulses ?? 3));
       const steps = Math.max(pulses, Math.round(p.steps ?? 8));
-      const rot = Math.round(p.rotation ?? 0);
+      // .euclidRot ignores a rotation larger than the step count
+      const rot = Math.round(p.rotation ?? 0) % steps;
       if (rot === 0) {
         return `${upstream}.euclid(${pulses}, ${steps})`;
       }
@@ -342,11 +363,11 @@ function applyNodeTransform(
       if (res > 0.05 || mode === 'runtime') {
         out += `.${qFn}(${paramExpr(node, 'resonance', res, mode)})`;
       }
-      if ((Math.abs(envDepth) > 0.05 || node.params.mods?.envDepth) && ft === 'lpf') {
-        out += `.lpenv(${paramExpr(node, 'envDepth', envDepth, mode)})`;
+      if (Math.abs(envDepth) > 0.05 || node.params.mods?.envDepth) {
+        out += `.${ENV_FN[ft]}(${paramExpr(node, 'envDepth', envDepth, mode)})`;
       }
-      const model = filterModel(p);
-      if (model && ft === 'lpf') out += `.ftype('${model}')`;
+      const model = filterModel(p, ft);
+      if (model) out += `.ftype('${model}')`;
       return out;
     }
 
@@ -368,14 +389,17 @@ function applyNodeTransform(
       const time = Math.max(0.02, p.time ?? 0.25);
       const feedback = Math.max(0, Math.min(0.92, p.feedback ?? 0.45));
       if (!isActive(node, 'amount', amount, 0.001) && mode === 'clean') return upstream;
-      return `${upstream}.delay(${paramExpr(node, 'amount', amount, mode)}).delaytime(${paramExpr(node, 'time', time, mode)}).delayfeedback(${paramExpr(node, 'feedback', feedback, mode)})`;
+      const synced = p.delaySync && p.delaySync !== 'free' ? DELAY_SYNCS[p.delaySync] : undefined;
+      const length = synced ? `.delaysync(${Math.round(synced * 1e5) / 1e5})` : `.delaytime(${paramExpr(node, 'time', time, mode)})`;
+      return `${upstream}.delay(${paramExpr(node, 'amount', amount, mode)})${length}.delayfeedback(${paramExpr(node, 'feedback', feedback, mode)})`;
     }
 
     case 'reverb': {
       const amount = Math.max(0, p.amount ?? 0.3);
       const size = Math.max(0.1, p.size ?? 2.5);
+      const damped = p.damp !== undefined && p.damp < 14999;
       if (!isActive(node, 'amount', amount, 0.001) && mode === 'clean') return upstream;
-      return `${upstream}.room(${paramExpr(node, 'amount', amount, mode)}).roomsize(${paramExpr(node, 'size', size, mode)})`;
+      return `${upstream}.room(${paramExpr(node, 'amount', amount, mode)}).roomsize(${paramExpr(node, 'size', size, mode)})${damped ? `.roomlp(${paramExpr(node, 'damp', p.damp!, mode)})` : ''}`;
     }
 
     case 'drive': {
@@ -509,6 +533,33 @@ function applyNodeTransform(
       return `${upstream}.compressor("${compressor}").postgain(${fmtNum(postgain)})`;
     }
 
+    case 'phaser':
+      return `${upstream}.phaser(${paramExpr(node, 'phaserRate', p.phaserRate ?? 0.5, mode)}).phaserdepth(${paramExpr(node, 'phaserDepth', p.phaserDepth ?? 0.75, mode)}).phasercenter(${paramExpr(node, 'phaserCenter', p.phaserCenter ?? 1000, mode)}).phasersweep(${paramExpr(node, 'phaserSweep', p.phaserSweep ?? 2000, mode)})`;
+
+    case 'gate':
+      return `${upstream}.tremolosync(${Math.max(1, Math.round(p.gateRate ?? 16))}).tremolodepth(${paramExpr(node, 'gateDepth', p.gateDepth ?? 1, mode)}).tremoloshape('${escapeStr(p.gateShape ?? 'square')}').tremoloskew(${paramExpr(node, 'gateSkew', p.gateSkew ?? 0.5, mode)})`;
+
+    case 'shaper':
+      return `${upstream}.distort(${paramExpr(node, 'shaperDrive', p.shaperDrive ?? 1.5, mode)}).distorttype('${escapeStr(p.shaperType ?? 'fold')}').distortvol(${paramExpr(node, 'shaperLevel', p.shaperLevel ?? 0.6, mode)})`;
+
+    case 'wobble':
+      // The ladder model: swept this fast, the plain filters ring up to full scale
+      return `${upstream}.lpf(${paramExpr(node, 'wobbleCutoff', p.wobbleCutoff ?? 600, mode)}).lpq(${paramExpr(node, 'wobbleResonance', p.wobbleResonance ?? 6, mode)}).lpsync(${paramExpr(node, 'wobbleRate', p.wobbleRate ?? 4, mode)}).lpdepth(${paramExpr(node, 'wobbleDepth', p.wobbleDepth ?? 2, mode)}).lpshape('${escapeStr(p.wobbleShape ?? 'tri')}').ftype('ladder')`;
+
+    case 'transient': {
+      const [attack, sustain] = [p.transAttack ?? 0, p.transSustain ?? 0];
+      return attack || sustain ? `${upstream}.transient("${fmtNum(attack)}:${fmtNum(sustain)}")` : upstream;
+    }
+
+    case 'pitchShift': {
+      const ratio = 2 ** (Math.round(p.shift ?? 0) / 12);
+      // superdough's factor is ratio - 1 upwards and counts four times as much downwards
+      return ratio === 1 ? upstream : `${upstream}.stretch(${fmtNum(ratio > 1 ? ratio - 1 : (ratio - 1) * 4)})`;
+    }
+
+    case 'djFilter':
+      return `${upstream}.djf(${paramExpr(node, 'djf', p.djf ?? 0.5, mode)})`;
+
     case 'duck': {
       const target = Math.max(1, Math.round(p.duckTarget ?? 2));
       return `${upstream}.duckorbit(${target}).duckdepth(${paramExpr(node, 'duckDepth', p.duckDepth ?? 0.8, mode)}).duckattack(${paramExpr(node, 'duckAttack', p.duckAttack ?? 0.15, mode)})`;
@@ -614,6 +665,7 @@ export function compileTrackGraph(
   const controlsMemo = new Map<string, Set<string>>();
   let hasCycle = false;
   let overrideApplied = false;
+  let replacementPlaced = false;
   // Orbit isolation: nodes whose every path already carries an explicit `.orbit(n)`
   const isolated = new Set<string>();
   const sendOrbitsTaken = new Set<number>();
@@ -632,7 +684,9 @@ export function compileTrackGraph(
     if (!node) return 'silence';
 
     if (sourceReplacement && isPureSourceSubtree(nodeId)) {
-      const replaced = buildSourceReplacementExpr();
+      // The clip stands in for all sources together: it plays through the topmost branch, once
+      const replaced = replacementPlaced ? 'silence' : buildSourceReplacementExpr();
+      replacementPlaced = true;
       controlsMemo.set(nodeId, new Set());
       memo.set(nodeId, replaced);
       return replaced;
@@ -648,6 +702,11 @@ export function compileTrackGraph(
     });
 
     const upstreamExprs = sortedEdges.map((edge) => visit(edge.source));
+    if (sourceReplacement && upstreamExprs.length > 0 && upstreamExprs.every((e) => e === 'silence')) {
+      visiting.delete(nodeId);
+      memo.set(nodeId, 'silence');
+      return 'silence';
+    }
 
     // Parallel branches that each set delay or reverb would share one send per orbit, so the last
     // setting wins for all of them. Give each such branch an orbit of its own.

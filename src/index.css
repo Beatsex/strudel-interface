@@ -257,6 +257,10 @@ html[data-theme='panel'] .react-flow__edge-path {
   stroke-linecap: round;
 }
 
+html[data-theme='panel'] .react-flow__edge.selected .react-flow__edge-path {
+  stroke-width: 5;
+}
+
 html[data-theme='panel'] .react-flow__handle {
   width: 13px;
   height: 13px;
@@ -395,7 +399,7 @@ html[data-theme='panel'] ::-webkit-scrollbar-thumb {
 .react-flow {
   --xy-background-color: var(--canvas);
   --xy-background-pattern-dots-color-default: var(--canvas-dots);
-  --xy-edge-stroke-default: hsl(220, 10%, 38%);
+  --xy-edge-stroke-default: hsl(220, 10%, 48%);
   --xy-edge-stroke-selected-default: hsl(34, 92%, 56%);
   --xy-connectionline-stroke-default: hsl(34, 92%, 56%);
   --xy-controls-button-background-color: hsl(220, 9%, 13%);
@@ -412,16 +416,21 @@ html[data-theme='panel'] ::-webkit-scrollbar-thumb {
   stroke-width: 2;
 }
 
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke-width: 3;
+}
+
 .react-flow__handle {
   width: 11px;
   height: 11px;
   border: 2px solid hsl(220, 11%, 7%);
   box-shadow: 0 0 0 1px hsla(0, 0%, 100%, 0.15);
-  transition: transform 0.12s ease;
+  transition: scale 0.12s ease;
 }
 
+/* `scale`, not `transform`: React Flow centres the port on the module edge with transform */
 .react-flow__handle:hover {
-  transform: scale(1.25);
+  scale: 1.25;
 }
 
 .react-flow__attribution {

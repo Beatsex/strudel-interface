@@ -6,6 +6,13 @@ const SYNTH_NAMES: Record<string, string> = {
   pink: 'Pink noise',
   brown: 'Brown noise',
   zzfx: 'ZzFX (game sounds)',
+  z_sine: 'ZzFX sine',
+  z_sawtooth: 'ZzFX sawtooth',
+  z_triangle: 'ZzFX triangle',
+  z_square: 'ZzFX square',
+  z_tan: 'ZzFX tan',
+  z_noise: 'ZzFX noise',
+  goabd: 'Goa kick',
   user: 'Custom partials',
   none: 'None',
 };
@@ -46,10 +53,37 @@ export const SYNTH_SOUNDS: { label: string; params: Partial<NodeParamValues> }[]
   { label: 'Breathy lead', params: { waveform: 'triangle', detune: 0, fm: 0, partials: '', noise: 0.25, vib: 5.5, vibmod: 0.25 } },
   { label: 'PWM strings', params: { waveform: 'pulse', detune: 0, fm: 0, partials: '', pw: 0.5, pwrate: 0.4, pwsweep: 0.3 } },
   { label: 'Pluck bell', params: { waveform: 'sine', detune: 0, fm: 5, fmh: 2, fmdecay: 0.3, fmsustain: 0.1, partials: '' } },
+  { label: 'Reese bass', params: { waveform: 'supersaw', detune: 0.4, unison: 3, spread: 0.3, fm: 0, partials: '' } },
+  { label: 'Hoover', params: { waveform: 'supersaw', detune: 0.6, unison: 9, spread: 0.8, fm: 0, partials: '', penv: -12, pdecay: 0.12, vib: 5, vibmod: 0.2 } },
+  { label: 'FM bass', params: { waveform: 'sine', detune: 0, fm: 4, fmh: 1, fmdecay: 0.18, fmsustain: 0.2, partials: '' } },
+  { label: 'Electric piano', params: { waveform: 'sine', detune: 0, fm: 1.6, fmh: 1, fmdecay: 0.7, fmsustain: 0.15, partials: '' } },
+  { label: 'Glass keys', params: { waveform: 'triangle', detune: 0, fm: 2.5, fmh: 7, fmdecay: 0.25, fmsustain: 0.05, partials: '' } },
+  { label: 'Metal drone', params: { waveform: 'sine', detune: 0, fm: 9, fmh: 1.4, partials: '', vib: 0.5, vibmod: 0.15 } },
+  { label: 'Clarinet', params: { waveform: 'user', detune: 0, fm: 0, partials: '1 0 0.5 0 0.3 0 0.15', noise: 0.04, vib: 5, vibmod: 0.1 } },
+  { label: 'Reedy lead', params: { waveform: 'pulse', detune: 0, fm: 0, partials: '', pw: 0.12, vib: 5.5, vibmod: 0.2 } },
+  { label: 'Chiptune', params: { waveform: 'pulse', detune: 0, fm: 0, partials: '', pw: 0.25 } },
+  { label: 'Laser', params: { waveform: 'sawtooth', detune: 0, fm: 0, partials: '', penv: 24, pdecay: 0.25 } },
+  { label: 'Goa kick', params: { waveform: 'goabd', detune: 0, fm: 0, partials: '' } },
+  { label: 'Bytebeat', params: { waveform: 'bytebeat', detune: 0, fm: 0, partials: '', beat: 6 } },
 ].map((s) => sound(s.label, s.params));
 
+export type VoiceControl = 'unison' | 'fm' | 'vibrato' | 'pitch' | 'noise' | 'partials' | 'pulse' | 'beat';
+
+/** The Synth Voice controls a sound reacts to in superdough; the rest would do nothing. */
+export function voiceControls(sound: string): VoiceControl[] {
+  if (sound === 'supersaw') return ['unison', 'fm', 'vibrato', 'pitch'];
+  if (sound === 'pulse') return ['pulse', 'fm', 'vibrato', 'pitch'];
+  if (sound === 'sine') return ['fm', 'vibrato', 'pitch', 'noise'];
+  if (['sawtooth', 'square', 'triangle', 'user'].includes(sound)) return ['partials', 'fm', 'vibrato', 'pitch', 'noise'];
+  if (sound === 'bytebeat') return ['beat'];
+  if (sound === 'sbd' || sound === 'goabd') return ['pitch'];
+  if (sound.startsWith('gm_')) return ['vibrato', 'pitch'];
+  if (sound.startsWith('wt_')) return ['fm', 'vibrato', 'pitch'];
+  return [];
+}
+
 /** Effects superdough applies once per note, so a second one in the same chain overwrites the first. */
-const SINGLE_USE_FX: PatchNodeType[] = ['filter', 'envelope', 'delay', 'reverb', 'drive', 'color', 'ott'];
+const SINGLE_USE_FX: PatchNodeType[] = ['filter', 'envelope', 'delay', 'reverb', 'drive', 'color', 'ott', 'phaser', 'gate', 'shaper', 'wobble', 'transient', 'pitchShift', 'djFilter'];
 
 /** The active module that a new `type` would duplicate (a high-pass next to a low-pass does not), if any. */
 export function duplicateFx(nodes: PatchNode[], type: PatchNodeType): PatchNode | undefined {
