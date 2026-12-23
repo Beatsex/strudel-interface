@@ -1,8 +1,10 @@
 import { m } from '@strudel/mini';
+import { SOURCE_TYPES } from './compileGraph';
 import { compileGridToMini } from './compileGrid';
 import { NOTE_UNITS, roundStep } from './resolution';
 import {
   createDefaultGrid,
+  detectTrackGridKind,
   type ClipGrid,
   type GridKind,
   type TimelineClip,
@@ -73,13 +75,25 @@ export function extractClipSourcePattern(
 }
 
 /**
- * Seed a structured ClipGrid from a Strudel mini-notation string by quantizing
- * 1 bar of `@strudel/mini` `queryArc(0, 1)` output (zero custom parser).
+ * Bars a grid needs to hold the pattern for a clip of `clipBars`: the shortest of 1, 2 or 4 after
+ * which it repeats, or 4 when it never does.
+ */
+function barsNeeded(pattern: string, kind: GridKind, clipBars: number): 1 | 2 | 4 {
+  const bar = Array.from({ length: Math.max(1, Math.ceil(clipBars)) }, (_, i) => onsets(pattern, kind, i, i + 1).join());
+  return ([1, 2, 4] as const).find((n) => bar.every((events, i) => events === bar[i % n])) ?? 4;
+}
+
+/**
+ * Seed a structured ClipGrid from a Strudel mini-notation string by quantizing what
+ * `@strudel/mini` plays (zero custom parser), over as many bars as a clip of `clipBars` needs.
  */
 export function seedGridFromPattern(
   pattern: string,
   kind: GridKind,
   stepsPerBar: number = 16,
+  clipBars: number = 1,
+  /** Use this grid's bars and steps instead of picking them, so several patterns share one grid. */
+  like?: Pick<ClipGrid, 'bars' | 'stepsPerBar'>,
 ): ClipGrid {
   const grid = createDefaultGrid(kind);
   grid.stepsPerBar = kind === 'melodic' ? 16 : stepsPerBar;
@@ -91,7 +105,8 @@ export function seedGridFromPattern(
   try {
     const pat = m(trimmed) as { queryArc?: (b: number, e: number) => MiniHapLike[] };
     if (typeof pat?.queryArc === 'function') {
-      haps = pat.queryArc(0, 1);
+      grid.bars = like?.bars ?? barsNeeded(trimmed, kind, clipBars);
+      haps = pat.queryArc(0, grid.bars);
     }
   } catch {
     // Gracefully fall back to an empty grid if pattern cannot be parsed
@@ -102,7 +117,7 @@ export function seedGridFromPattern(
     // The coarsest grid that holds every hit exactly (triplets, 32nds, …); otherwise round to the asked one
     const begins = haps.map((h) => h.whole?.begin?.valueOf() ?? 0);
     const fits = (n: number) => begins.every((b) => Math.abs(b * n - Math.round(b * n)) < 1e-6);
-    const effectiveSteps = [stepsPerBar, 12, 24, 32, 48, 64, 96].find(fits) ?? stepsPerBar;
+    const effectiveSteps = like?.stepsPerBar ?? [stepsPerBar, 12, 24, 32, 48, 64, 96].find(fits) ?? stepsPerBar;
     grid.stepsPerBar = effectiveSteps;
     const laneBySound = new Map(grid.drumLanes.map((l) => [l.sound.toLowerCase(), l]));
     for (const hap of haps) {
@@ -113,8 +128,8 @@ export function seedGridFromPattern(
       if (!sound) continue;
 
       const begin = hap.whole.begin?.valueOf() ?? 0;
-      if (begin < 0 || begin >= 1) continue;
-      const step = Math.max(0, Math.min(effectiveSteps - 1, Math.round(begin * effectiveSteps)));
+      if (begin < 0 || begin >= grid.bars) continue;
+      const step = Math.min(grid.bars * effectiveSteps - 1, Math.round(begin * effectiveSteps));
 
       let lane = laneBySound.get(sound.toLowerCase());
       if (!lane) {
@@ -150,15 +165,16 @@ export function seedGridFromPattern(
 
     const begin = hap.whole.begin?.valueOf() ?? 0;
     const end = hap.whole.end?.valueOf() ?? begin + 1 / 16;
-    if (begin < 0 || begin >= 1) continue;
+    if (begin < 0 || begin >= grid.bars) continue;
 
-    const step = Math.max(0, Math.min(16 - shortest, snap(begin * 16)));
+    const barEnd = (Math.floor(begin + 1e-6) + 1) * 16;
+    const step = Math.min(barEnd - shortest, snap(begin * 16));
     const key = `${pitch}@${step}`;
     if (seen.has(key)) continue;
     seen.add(key);
 
     const rawLen = snap((end - begin) * 16);
-    const length = Math.max(shortest, Math.min(16 - step, rawLen));
+    const length = Math.max(shortest, Math.min(barEnd - step, rawLen));
     idx += 1;
     grid.notes.push({
       id: `nt_seed_${idx}_${pitch}_${step}`,
@@ -171,15 +187,18 @@ export function seedGridFromPattern(
   return grid;
 }
 
-function onsets(src: string, kind: GridKind, bars: number): string[] {
-  const haps = (m(src) as { queryArc: (b: number, e: number) => any[] }).queryArc(0, bars);
+/** What `src` starts between two bars, with times counted from the first. */
+function onsets(src: string, kind: GridKind, from: number, to: number): string[] {
+  const time = (t: unknown) => Math.round((Number(t) - from) * 1e6) / 1e6;
+  const haps = (m(src) as { queryArc: (b: number, e: number) => any[] }).queryArc(from, to);
   return haps
     .filter((h) => h.whole && Number(h.whole.begin) === Number(h.part.begin))
     .map((h) =>
       JSON.stringify([
-        Number(h.whole.begin),
-        kind === 'melodic' ? Number(h.whole.end) : 0,
-        h.value,
+        time(h.whole.begin),
+        kind === 'melodic' ? time(h.whole.end) : 0,
+        // Db and C# are the same key
+        (kind === 'melodic' && normalizePitch(String(h.value))) || h.value,
       ]),
     )
     .sort();
@@ -188,10 +207,46 @@ function onsets(src: string, kind: GridKind, bars: number): string[] {
 /** True if the grid plays exactly the same onsets (and note ends if melodic) as `source` over `bars`. */
 export function isLosslessGrid(source: string, kind: GridKind, grid: ClipGrid, bars: number): boolean {
   try {
-    const a = onsets(source, kind, bars);
-    const b = onsets(compileGridToMini(grid), kind, bars);
+    const a = onsets(source, kind, 0, bars);
+    const b = onsets(compileGridToMini(grid), kind, 0, bars);
     return a.length > 0 && a.length === b.length && a.every((x, i) => x === b[i]);
   } catch {
     return false;
   }
+}
+
+/**
+ * The grid for what a clip plays now, and whether it plays exactly the same. Each drum source of a
+ * Patch keeps its own lanes, so they still go through that source's bank and modules.
+ */
+export function gridFromClip(
+  track: Pick<Track, 'nodes'>,
+  clip: Pick<TimelineClip, 'mode' | 'patternOverride' | 'rawCode' | 'lengthBars'>,
+): { grid: ClipGrid; source: string; lossless: boolean } {
+  const kind = detectTrackGridKind(track);
+  const source = extractClipSourcePattern(track, clip, kind);
+  const grid = seedGridFromPattern(source, kind, 16, clip.lengthBars);
+  if (!source) return { grid, source, lossless: false };
+
+  const usesPatch = clip.mode === 'track' || (clip.mode === 'pattern' && !clip.patternOverride.trim());
+  const sources = usesPatch ? track.nodes.filter((n) => SOURCE_TYPES.has(n.type) && !n.bypassed) : [];
+  const drums = sources.filter((n) => n.type === 'drumPattern' && n.params.pattern?.trim());
+  if (kind === 'melodic' || drums.length < 2) {
+    // A source the grid has no place for (a second melody, chords, code) would go missing
+    return { grid, source, lossless: sources.length <= 1 && isLosslessGrid(source, kind, grid, clip.lengthBars) };
+  }
+
+  const parts = drums.map((node) => {
+    const pattern = node.params.pattern!.trim();
+    const part = seedGridFromPattern(pattern, kind, 16, clip.lengthBars, grid);
+    const drumLanes = part.drumLanes.filter((l) => l.steps.length > 0).map((l) => ({ ...l, id: `${l.id}_${node.id}`, source: node.id }));
+    return { drumLanes, exact: isLosslessGrid(pattern, kind, { ...part, drumLanes }, clip.lengthBars) };
+  });
+  const used = parts.flatMap((p) => p.drumLanes);
+  const spare = createDefaultGrid(kind).drumLanes.filter((l) => !used.some((u) => u.sound === l.sound));
+  return {
+    grid: { ...grid, drumLanes: [...used, ...spare] },
+    source,
+    lossless: sources.length === drums.length && parts.every((p) => p.exact),
+  };
 }

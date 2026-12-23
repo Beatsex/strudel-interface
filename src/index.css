@@ -502,3 +502,9 @@ input[type='range'].studio-fader::-webkit-slider-thumb {
 input[type='range'].studio-fader:hover::-webkit-slider-thumb {
   filter: brightness(1.15);
 }
+
+/* Strudel code that draws (.pianoroll(), initHydra()) opens a full-window canvas: keep it behind the app */
+body > #test-canvas,
+body > #hydra-canvas {
+  z-index: -1;
+}

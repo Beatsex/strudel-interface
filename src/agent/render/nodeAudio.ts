@@ -64,10 +64,9 @@ function engine(): Promise<Engine> {
     superdough.registerSynthSounds();
     superdough.registerZZFXSounds();
     const warnings: string[] = [];
-    const loaded = await Promise.allSettled([
-      ...DEFAULT_SAMPLE_PACKS.map((url) => superdough.samples(url)),
-      superdough.aliasBank(DEFAULT_ALIAS_BANK),
-    ]);
+    const loaded = await Promise.allSettled(DEFAULT_SAMPLE_PACKS.map((url) => superdough.samples(url)));
+    // Aliases only reach sounds that are already registered
+    loaded.push(...(await Promise.allSettled([superdough.aliasBank(DEFAULT_ALIAS_BANK)])));
     if (loaded.some((r) => r.status === 'rejected')) warnings.push('Some sample packs could not be loaded; drum and sample sounds may be missing.');
     return { core, transpiler, superdough, warnings };
   })();

@@ -68,7 +68,7 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({ isPlaying, runtimeCode
         <PatternVisualizer
           isPlaying={isPlaying}
           trackIds={project.tracks.map((t) => t.id)}
-          hasHydra={Boolean(project.hydraCode?.trim())}
+          hydraCode={project.hydraCode ?? ''}
         />
         <Toggle
           label="Add visuals to the strudel.cc export"
@@ -197,8 +197,9 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({ isPlaying, runtimeCode
           className="w-full studio-well border border-white/12 rounded p-1.5 font-mono text-[10px] leading-relaxed text-amber-200 focus:outline-none focus:border-amber-400/70 resize-y"
         />
         <span className="text-[10px] text-zinc-500 leading-snug">
-          Press Play and pick Hydra under Visuals to watch it. <code>H(&quot;1 2 4&quot;)</code> steps through values in time with the music;{' '}
-          <code>a.fft</code> listens through the microphone, so the browser asks for access. Hydra loads from unpkg.com.
+          Pick Hydra under Visuals to watch it. <code>H(&quot;1 2 4&quot;)</code> steps through values in time with the music;{' '}
+          <code>a.fft[0]</code> to <code>a.fft[3]</code> follow the music from bass to highs. On strudel.cc they listen through the
+          microphone. Hydra loads from unpkg.com.
         </span>
       </section>
     </div>

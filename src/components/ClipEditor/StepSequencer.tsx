@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Piano, Plus, Trash2, Volume2 } from 'lucide-react';
-import { clearBar, firstSound, remapLaneSteps, setStep, updateLane } from '../../compiler/lane';
+import { clearBar, dropSampleOnLane, firstSound, laneUsesBank, remapLaneSteps, setStep, updateLane } from '../../compiler/lane';
 import {
   describeResolution,
   gridResolution,
@@ -117,14 +117,15 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
   const { stepsPerBar } = res;
   const { value, feel } = describeResolution(res);
   const barOffset = activeBar * stepsPerBar;
-  const primaryDrumBank = track.nodes.find((n) => n.type === 'drumPattern')?.params.bank;
+  const drumSources = track.nodes.filter((n) => n.type === 'drumPattern' && !n.bypassed);
+  const sourceOf = (lane: Pick<ClipGrid['drumLanes'][number], 'source'>) => drumSources.find((n) => n.id === lane.source) ?? drumSources[0];
 
-  const auditionSound = (sound: string) => {
+  const auditionSound = (lane: Pick<ClipGrid['drumLanes'][number], 'sound' | 'ownSound' | 'source'>) => {
     void strudelEngine.audition({
       kind: 'drums',
       // A random-choice lane ("hh|oh") auditions its first alternative
-      token: firstSound(sound),
-      bank: primaryDrumBank,
+      token: firstSound(lane.sound),
+      bank: laneUsesBank(lane) ? sourceOf(lane)?.params.bank : undefined,
       orbit: track.orbit,
     });
   };
@@ -188,7 +189,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
   };
 
   const handleRenameLane = (laneId: string, sound: string) => {
-    updateClipGrid(track.id, clip.id, (prev) => updateLane(prev, laneId, (l) => ({ ...l, sound })));
+    updateClipGrid(track.id, clip.id, (prev) => updateLane(prev, laneId, (l) => ({ ...l, sound, ownSound: undefined })));
   };
 
   const patchLane = (laneId: string, patch: Partial<ClipGrid['drumLanes'][number]>) => {
@@ -209,26 +210,51 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
     onOpenLane(handleAddLane(waveform));
   };
 
-  /** Drag handlers for a browser sample: onto a lane replaces its sound, onto empty space adds a lane. */
-  const dropProps = (target: string, onSample: (name: string) => void) => ({
-    onDragOver: (e: React.DragEvent) => {
-      if (!isSampleDrag(e)) return;
-      e.preventDefault();
-      e.stopPropagation();
-      e.dataTransfer.dropEffect = 'copy';
-      setDropTarget(target);
-    },
-    onDragLeave: () => setDropTarget((cur) => (cur === target ? null : cur)),
-    onDrop: (e: React.DragEvent) => {
-      const name = droppedSample(e);
-      setDropTarget(null);
-      if (!name) return;
-      e.preventDefault();
-      e.stopPropagation();
-      onSample(name);
-      auditionSound(name);
-    },
-  });
+  /** The pad of the bar a drag is over, or null beside the pads. */
+  const padStep = (e: React.DragEvent): number | null => {
+    const pad = (e.target as HTMLElement).closest<HTMLElement>('[data-pad]')?.dataset.pad;
+    return pad ? Number(pad.split(':')[1]) : null;
+  };
+
+  /** Drag handlers for a browser sample: onto a lane replaces its sound (a pad also gets a hit), beside them adds a lane. */
+  const dropProps = (lane?: ClipGrid['drumLanes'][number]) => {
+    const target = lane?.id ?? 'new';
+    const describe = (step: number | null) =>
+      useHintStore.getState().setHint({
+        label: lane ? `Replace ${lane.sound}` : 'Add a lane with this sample',
+        value: step !== null ? `hit on step ${step + 1}` : !lane || lane.steps.length === 0 ? 'hit on step 1' : 'keeps its hits',
+        tone: 'active',
+      });
+    return {
+      onDragOver: (e: React.DragEvent) => {
+        if (!isSampleDrag(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = 'copy';
+        const step = lane ? padStep(e) : null;
+        const next = `${target}:${step ?? ''}`;
+        if (next !== dropTarget) describe(step);
+        setDropTarget(next);
+      },
+      onDragLeave: () => setDropTarget((cur) => (cur?.startsWith(`${target}:`) ? null : cur)),
+      onDrop: (e: React.DragEvent) => {
+        const name = droppedSample(e);
+        setDropTarget(null);
+        if (!name) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const step = lane ? padStep(e) : null;
+        const place = (l: ClipGrid['drumLanes'][number]) =>
+          dropSampleOnLane(l, name, step === null ? null : barOffset + step, barOffset);
+        updateClipGrid(track.id, clip.id, (prev) =>
+          lane
+            ? updateLane(prev, lane.id, place)
+            : { ...prev, drumLanes: [...prev.drumLanes, place({ id: `lane_${Date.now().toString(36)}`, sound: name, steps: [] })] },
+        );
+        auditionSound({ sound: name, ownSound: true });
+      },
+    };
+  };
 
   const handleRemoveLane = (laneId: string) => {
     updateClipGrid(track.id, clip.id, (prev) => ({
@@ -268,7 +294,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
   const opensBeat = (step: number) => step === 0 || beatOf(step) !== beatOf(step - 1);
   const columns = Array.from({ length: stepsPerBar }, (_, i) => `minmax(0, ${stepWeight(res, i)}fr)`).join(' ');
   const gap = stepsPerBar > 32 ? 'gap-0.5' : 'gap-1';
-  const minWidth = Math.max(560, 208 + stepsPerBar * (stepsPerBar > 32 ? 18 : 24));
+  const minWidth = Math.max(608, 256 + stepsPerBar * (stepsPerBar > 32 ? 18 : 24));
 
   /** Arrow keys walk the pads; each lane is one Tab stop. */
   const handlePadKey = (e: React.KeyboardEvent<HTMLButtonElement>, laneIdx: number, stepIdx: number) => {
@@ -325,13 +351,13 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
 
       {/* Step Grid */}
       <div
-        {...dropProps('new', (name) => handleAddLane(name))}
-        className={`screen flex-1 overflow-auto p-3 bg-[var(--surface-well)] ${dropTarget === 'new' ? 'ring-2 ring-inset ring-amber-400/60' : ''}`}
+        {...dropProps()}
+        className={`screen flex-1 overflow-auto p-3 bg-[var(--surface-well)] ${dropTarget === 'new:' ? 'ring-2 ring-inset ring-amber-400/60' : ''}`}
       >
         <div data-step-grid className="flex flex-col gap-1.5" style={{ minWidth }}>
           {/* Step header numbers */}
           <div className="flex items-center gap-2">
-            <div className="sticky left-0 z-10 bg-[var(--surface-well)] w-[200px] shrink-0 text-[10px] text-zinc-500 pl-1">
+            <div className="sticky left-0 z-10 bg-[var(--surface-well)] w-[248px] shrink-0 text-[10px] text-zinc-500 pl-1">
               Sound
             </div>
             <div
@@ -365,12 +391,18 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
             return (
               <div
                 key={lane.id}
-                {...dropProps(lane.id, (name) => handleRenameLane(lane.id, name))}
-                className={`flex items-center gap-2 rounded ${lane.muted ? 'opacity-50' : ''} ${dropTarget === lane.id ? 'ring-2 ring-amber-400/70 bg-amber-400/10' : ''}`}
+                {...dropProps(lane)}
+                className={`flex items-center gap-2 rounded ${lane.muted ? 'opacity-50' : ''} ${dropTarget?.startsWith(`${lane.id}:`) ? 'ring-2 ring-amber-400/70 bg-amber-400/10' : ''}`}
                 onContextMenu={(e) =>
                   contextMenu.open(e, [
                     { label: 'Open in piano roll', run: () => onOpenLane(lane.id) },
                     { label: lane.muted ? 'Unmute' : 'Mute', run: () => patchLane(lane.id, { muted: !lane.muted }) },
+                    ...(drumSources.length > 1
+                      ? drumSources.map((n) => ({
+                          label: `Play through ${n.label}${sourceOf(lane) === n ? ' ✓' : ''}`,
+                          run: () => patchLane(lane.id, { source: n.id }),
+                        }))
+                      : []),
                     {
                       label: 'Remove lane',
                       danger: true,
@@ -381,7 +413,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                 }
               >
                 {/* Audition button + lane sound token & delete */}
-                <div className="sticky left-0 z-10 bg-[var(--surface-well)] w-[200px] shrink-0 flex items-center gap-1.5">
+                <div className="sticky left-0 z-10 bg-[var(--surface-well)] w-[248px] shrink-0 flex items-center gap-1.5">
                   <button
                     type="button"
                     aria-label={`${lane.muted ? 'Unmute' : 'Mute'} ${lane.sound}`}
@@ -397,7 +429,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                   <button
                     type="button"
                     aria-label={`Audition ${lane.sound}`}
-                    onClick={() => auditionSound(lane.sound)}
+                    onClick={() => auditionSound(lane)}
                     {...hintProps(`Audition ${lane.sound}`)}
                     title={`Audition "${lane.sound}"`}
                     className="studio-btn p-1.5 rounded text-zinc-300 hover:text-amber-300 cursor-pointer shrink-0"
@@ -411,7 +443,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                     onChange={(e) => handleRenameLane(lane.id, e.target.value)}
                     placeholder="bd or hh|oh"
                     {...hintProps('Lane sound', { shortcut: 'Use | for a random choice, e.g. hh|oh' })}
-                    title="Use | for a random choice per hit, e.g. hh|oh"
+                    title={`${lane.sound}${drumSources.length > 1 ? `, through ${sourceOf(lane)?.label}` : ''}. Use | for a random choice per hit, e.g. hh|oh`}
                     className="w-full studio-well border border-white/10 rounded px-2 py-1.5 font-mono text-[11px] text-zinc-100 focus:outline-none focus:border-amber-400/70"
                   />
                   <button
@@ -447,6 +479,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                     const isActive = activeSet.has(barOffset + stepIdx);
                     const chance = isActive ? (lane.chance?.[barOffset + stepIdx] ?? 1) : 1;
                     const isPlayhead = activeStep === stepIdx;
+                    const isDropPad = dropTarget === `${lane.id}:${stepIdx}`;
                     const beatAlt = beatOf(stepIdx) % 2 === 1;
                     const groupStart = stepIdx > 0 && opensBeat(stepIdx);
                     const stepHint = hintProps(`${lane.sound}, step ${stepIdx + 1}`, {
@@ -489,7 +522,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                             ? 'inset 0 1px 0 rgba(255,255,255,0.3), inset 0 -1px 2px rgba(0,0,0,0.35)'
                             : 'inset 0 1px 2px rgba(0,0,0,0.45)',
                         }}
-                        className={`${groupStart ? 'ml-1 ' : ''}h-8 rounded-[4px] border transition-colors cursor-pointer ${
+                        className={`${groupStart ? 'ml-1 ' : ''}h-8 rounded-[4px] border cursor-pointer ${isDropPad ? 'ring-2 ring-amber-300 ' : ''}${
                           isActive
                             ? isPlayhead
                               ? 'border-white'

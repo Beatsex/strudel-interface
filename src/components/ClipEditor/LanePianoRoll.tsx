@@ -1,5 +1,5 @@
 import React from 'react';
-import { firstSound, updateLane } from '../../compiler/lane';
+import { firstSound, laneUsesBank, updateLane } from '../../compiler/lane';
 import { rollSteps } from '../../compiler/laneSession';
 import type { Resolution } from '../../compiler/resolution';
 import { useProjectStore } from '../../store/useProjectStore';
@@ -49,7 +49,9 @@ export const LanePianoRoll: React.FC<LanePianoRollProps> = ({ track, clipId, lan
       auditionSound={{
         // A random-choice lane ("hh|oh") previews its first alternative
         token: firstSound(lane.sound),
-        bank: track.nodes.find((n) => n.type === 'drumPattern')?.params.bank,
+        bank: laneUsesBank(lane)
+          ? (track.nodes.find((n) => n.id === lane.source) ?? track.nodes.find((n) => n.type === 'drumPattern'))?.params.bank
+          : undefined,
       }}
       defaultOctave={1}
     />

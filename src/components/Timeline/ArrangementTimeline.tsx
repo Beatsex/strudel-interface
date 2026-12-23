@@ -344,7 +344,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
     useProjectStore.getState().updateClipGrid(track.id, clipId, (g) => ({
       ...g,
       kind: 'drums',
-      drumLanes: [{ id: `lane_${Date.now().toString(36)}`, sound: name, steps: [0] }],
+      drumLanes: [{ id: `lane_${Date.now().toString(36)}`, sound: name, ownSound: true, steps: [0] }],
     }));
     void strudelEngine.audition({ kind: 'drums', token: name, orbit: track.orbit });
   };

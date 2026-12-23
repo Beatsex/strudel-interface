@@ -17,7 +17,7 @@ import {
   type Track,
   type TrackMixer,
 } from '../types/project';
-import { extractClipSourcePattern, isLosslessGrid, seedGridFromPattern } from '../compiler/seedGrid';
+import { gridFromClip } from '../compiler/seedGrid';
 import { addMidiToProject, type MidiSong } from '../compiler/importMidi';
 import { clonePreset, emptyProject } from './presets';
 import { createTrack } from './newTrack';
@@ -212,11 +212,8 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
       const track = state.project.tracks.find((t) => t.id === trackId);
       const clip = track?.clips.find((c) => c.id === clipId);
       if (!track || !clip || clip.mode === 'grid' || clip.mode === 'code') return open;
-      const kind = detectTrackGridKind(track);
-      const src = extractClipSourcePattern(track, clip, kind);
-      if (!src) return open;
-      const grid = seedGridFromPattern(src, kind);
-      if (!isLosslessGrid(src, kind, grid, clip.lengthBars)) return open;
+      const { grid, lossless } = gridFromClip(track, clip);
+      if (!lossless) return open;
       return {
         ...open,
         project: {
@@ -359,7 +356,8 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
                   const nextGrid =
                     patch.grid ??
                     c.grid ??
-                    (nextMode === 'grid' ? createDefaultGrid(detectTrackGridKind(t)) : undefined);
+                    // Going to Grid starts from what the clip plays now, not from silence
+                    (nextMode === 'grid' ? gridFromClip(t, c).grid : undefined);
                   return { ...c, ...patch, mode: nextMode, grid: nextGrid, startBar, lengthBars };
                 }),
               }

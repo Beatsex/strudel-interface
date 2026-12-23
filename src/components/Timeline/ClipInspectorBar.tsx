@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Copy, Trash2, X } from 'lucide-react';
 import { describeResolution, gridResolution } from '../../compiler/resolution';
+import { gridFromClip } from '../../compiler/seedGrid';
 import { useProjectStore } from '../../store/useProjectStore';
 import type { ClipMode, TimelineClip, Track } from '../../types/project';
 
@@ -14,6 +15,7 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
   const deleteClip = useProjectStore((s) => s.deleteClip);
   const duplicateClip = useProjectStore((s) => s.duplicateClip);
   const selectClip = useProjectStore((s) => s.selectClip);
+  const patchGrid = useMemo(() => gridFromClip(track, { ...clip, mode: 'track' }), [track, clip]);
 
   return (
     <div className="studio-chassis border-t border-transparent px-3 py-2 flex flex-wrap items-center gap-3 text-xs">
@@ -37,15 +39,17 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
       <div className="flex items-center studio-well border border-transparent rounded p-0.5 gap-0.5">
         {(
           [
-            ['track', 'Track Patch'],
-            ['pattern', 'Pattern Override'],
-            ['grid', 'Grid'],
-            ['code', 'Raw Strudel Code'],
-          ] as Array<[ClipMode, string]>
-        ).map(([modeKey, label]) => (
+            ['track', 'Track Patch', 'Plays the patterns written in the Patch. Editing them changes every clip in this mode.'],
+            ['pattern', 'Pattern Override', 'Plays its own mini-notation through the Patch\'s sound and effects.'],
+            ['grid', 'Grid', 'Plays its own steps or notes through the Patch\'s sound and effects. Starts as a copy of what the clip plays now.'],
+            ['code', 'Raw Strudel Code', 'Plays its own Strudel code and skips the Patch.'],
+          ] as Array<[ClipMode, string, string]>
+        ).map(([modeKey, label, about]) => (
           <button
             key={modeKey}
             type="button"
+            title={about}
+            aria-pressed={clip.mode === modeKey}
             onClick={() => updateClip(track.id, clip.id, { mode: modeKey })}
             className={`px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer ${
               clip.mode === modeKey
@@ -71,6 +75,16 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
           >
             Open Clip Editor
           </button>
+          {patchGrid.source && (
+            <button
+              type="button"
+              title="Replace this clip's steps with the patterns in the Patch (undo brings them back)"
+              onClick={() => updateClip(track.id, clip.id, { grid: patchGrid.grid })}
+              className="studio-btn px-2 py-0.5 rounded text-[11px] font-medium whitespace-nowrap text-zinc-300 hover:text-zinc-100 cursor-pointer"
+            >
+              Copy from Patch
+            </button>
+          )}
         </div>
       )}
       {clip.mode === 'pattern' && (

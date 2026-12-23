@@ -3,7 +3,7 @@ import { CopyPlus, FileCode2, Ghost, Grid3X3, Plus } from 'lucide-react';
 import { compileGridToMini } from '../../compiler/compileGrid';
 import { duplicateLaneBar, isTunedLane } from '../../compiler/lane';
 import { gridResolution, stepAt } from '../../compiler/resolution';
-import { extractClipSourcePattern, isLosslessGrid, seedGridFromPattern } from '../../compiler/seedGrid';
+import { gridFromClip } from '../../compiler/seedGrid';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useProjectStore } from '../../store/useProjectStore';
 import { useViewStore } from '../../store/useViewStore';
@@ -91,18 +91,10 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
   const gridMini = useMemo(() => (grid ? compileGridToMini(grid) : ''), [grid]);
 
   const detectedKind = track ? detectTrackGridKind(track) : 'drums';
-  const sourcePatternPreview = track && clip ? extractClipSourcePattern(track, clip, detectedKind) : '';
-  const lengthBars = clip?.lengthBars ?? 1;
-  const clipMode = clip?.mode;
-  // Lossy hint only when there is a source the grid would round; chord modules etc. have none
-  const sourceIsLossy = useMemo(
-    () =>
-      clipMode !== 'grid' &&
-      clipMode !== 'code' &&
-      sourcePatternPreview !== '' &&
-      !isLosslessGrid(sourcePatternPreview, detectedKind, seedGridFromPattern(sourcePatternPreview, detectedKind), lengthBars),
-    [clipMode, sourcePatternPreview, detectedKind, lengthBars],
-  );
+  const converted = useMemo(() => (track && clip && clip.mode !== 'grid' ? gridFromClip(track, clip) : null), [track, clip]);
+  const sourcePatternPreview = converted?.source ?? '';
+  // Lossy hint only when there is a source the grid would change; chord modules etc. have none
+  const sourceIsLossy = Boolean(converted?.source) && clip?.mode !== 'code' && !converted?.lossless;
 
   // Only trigger a React update when the active bar or step actually changes
   useEffect(() => {
@@ -215,9 +207,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
   };
 
   const handleConvertToGrid = (seedFromCurrent: boolean) => {
-    const nextGrid = seedFromCurrent
-      ? seedGridFromPattern(sourcePatternPreview, detectedKind)
-      : createDefaultGrid(detectedKind);
+    const nextGrid = seedFromCurrent && converted ? converted.grid : createDefaultGrid(detectedKind);
     updateClip(track.id, clip.id, { mode: 'grid', grid: nextGrid });
   };
 
@@ -225,8 +215,8 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
     if (!grid) return;
     if (
       grid.kind === 'drums' &&
-      grid.drumLanes.some(isTunedLane) &&
-      !window.confirm('Ejecting to a pattern drops the pitch and length of tuned lanes. Continue?')
+      grid.drumLanes.some((l) => isTunedLane(l) || l.source) &&
+      !window.confirm('A pattern plays everything through one source. Pitch, length and separate sources of the lanes are lost. Continue?')
     )
       return;
     updateClip(track.id, clip.id, {
@@ -421,7 +411,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
             </div>
           ) : (
             <div className="text-xs text-zinc-300 max-w-lg">
-              This clip has rhythms the grid can&apos;t show exactly. Converting rounds them.
+              The grid can&apos;t hold everything this clip plays. Converting rounds uneven rhythms and leaves out sources it has no lanes for.
             </div>
           )}
           {sourcePatternPreview && (

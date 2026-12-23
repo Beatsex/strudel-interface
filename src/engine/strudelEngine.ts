@@ -22,6 +22,7 @@ import {
 } from '@strudel/webaudio';
 import { liveParams, mixerKey } from './liveParams';
 import { METER_FFT_SIZE, createStereoTap, stripAnalyzers, type StereoTap } from './stripAnalyzers';
+import { withoutMissingBank } from './bankFallback';
 import { DB_FLOOR, SILENT_LEVEL, nextLevel, type TrackLevel } from './meterMath';
 import { renderWav } from './renderWav';
 import { catalogFromSoundMap, type SampleSound } from './sampleCatalog';
@@ -128,6 +129,7 @@ class StrudelEngine {
           this.trackLastTrigger.set(analyzerId, performance.now());
           this.orbitOwner.set(Number(hap.value.orbit ?? 1), analyzerId);
         }
+        if (hap?.value?.bank) hap.value = withoutMissingBank(hap.value);
         try {
           webaudioOutput(hap, time, cps);
         } catch (err) {
@@ -191,10 +193,9 @@ class StrudelEngine {
 
   private async loadDefaultSamples(): Promise<void> {
     try {
-      const results = await Promise.allSettled([
-        ...DEFAULT_SAMPLE_PACKS.map((url) => samples(url)),
-        aliasBank(DEFAULT_ALIAS_BANK),
-      ]);
+      const results = await Promise.allSettled(DEFAULT_SAMPLE_PACKS.map((url) => samples(url)));
+      // Aliases only reach sounds that are already registered, so they have to come after the packs
+      await aliasBank(DEFAULT_ALIAS_BANK).catch((err) => console.warn('[samples] no bank aliases', err));
       // Only advertise KIT when at least one sample manifest actually loaded
       this.samplesLoaded = results.some((r) => r.status === 'fulfilled');
       // Nothing loaded (offline?): forget this attempt so the next unlock or "Try again" fetches again.
@@ -423,6 +424,7 @@ class StrudelEngine {
       value = { s: token, gain: 0.8, orbit };
       if (params.bank?.trim()) value.bank = params.bank.trim();
       if (params.note?.trim()) value.note = params.note.trim();
+      value = withoutMissingBank(value);
       duration = 0.35;
     } else {
       const synth = params.synth?.trim();

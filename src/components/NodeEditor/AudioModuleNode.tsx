@@ -2,6 +2,7 @@ import React from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { AlertTriangle, Play, Power, X } from 'lucide-react';
 import { strudelEngine } from '../../engine/strudelEngine';
+import { SOURCE_TYPES } from '../../compiler/compileGraph';
 import { formatMeterDb, meterUnit } from '../../engine/meterMath';
 import { useTrackActivity, useTrackLevel } from '../../engine/useTrackTelemetry';
 import { formatSeconds } from '../../engine/units';
@@ -482,6 +483,10 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
   } = data as AudioNodeData;
 
   const trackActivity = useTrackActivity(trackId);
+  const patternUnused = useProjectStore((s) => {
+    const clips = s.project.tracks.find((t) => t.id === trackId)?.clips ?? [];
+    return clips.length > 0 && clips.every((c) => c.mode === 'grid' || c.mode === 'code' || (c.mode === 'pattern' && Boolean(c.patternOverride.trim())));
+  });
 
   const updateNodeParam = useProjectStore((s) => s.updateNodeParam);
   const toggleNodeBypass = useProjectStore((s) => s.toggleNodeBypass);
@@ -618,6 +623,11 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
 
         {/* Module Body */}
         <div className="p-2.5 flex flex-col gap-2 text-xs">
+          {patternUnused && SOURCE_TYPES.has(patchNode.type) && (
+            <p className="text-[10px] leading-snug text-amber-200/90">
+              No clip plays this pattern: they all have their own steps. Sound and effects still apply.
+            </p>
+          )}
           {patchNode.type === 'notePattern' && (
             <>
               <div className="flex flex-col gap-1">

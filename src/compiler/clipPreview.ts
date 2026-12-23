@@ -35,7 +35,7 @@ export function clipPreview(
   track: Pick<Track, 'nodes'>,
   clip: Pick<TimelineClip, 'mode' | 'patternOverride' | 'rawCode' | 'grid' | 'lengthBars'>,
 ): PreviewEvent[] {
-  const source = clip.grid ? compileGridToMini(clip.grid) : extractClipSourcePattern(track, clip, detectTrackGridKind(track));
+  const source = clip.mode === 'grid' && clip.grid ? compileGridToMini(clip.grid) : extractClipSourcePattern(track, clip, detectTrackGridKind(track));
   if (!source.trim()) return [];
   let haps: HapLike[];
   try {

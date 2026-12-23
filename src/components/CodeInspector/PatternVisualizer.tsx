@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { drawPianoroll } from '@strudel/draw';
 import { getAnalyzerData } from '@strudel/webaudio';
+import { showHydra } from '../../engine/hydraView';
 import { strudelEngine } from '../../engine/strudelEngine';
 
 export type VisualMode = 'pianoroll' | 'punchcard' | 'spectrum' | 'hydra';
@@ -8,7 +9,7 @@ export type VisualMode = 'pianoroll' | 'punchcard' | 'spectrum' | 'hydra';
 interface PatternVisualizerProps {
   isPlaying: boolean;
   trackIds: string[];
-  hasHydra: boolean;
+  hydraCode: string;
 }
 
 const MODES: Array<{ value: VisualMode; label: string }> = [
@@ -56,10 +57,11 @@ function drawSpectrum(ctx: CanvasRenderingContext2D, trackIds: string[]): void {
  * Live visual feedback for the running pattern: Strudel's pianoroll/punchcard painters,
  * a summed spectrum of all track analysers, or the Hydra canvas when the project has Hydra code.
  */
-export const PatternVisualizer: React.FC<PatternVisualizerProps> = ({ isPlaying, trackIds, hasHydra }) => {
+export const PatternVisualizer: React.FC<PatternVisualizerProps> = ({ isPlaying, trackIds, hydraCode }) => {
   const [mode, setMode] = useState<VisualMode>('pianoroll');
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const hydraHostRef = useRef<HTMLDivElement | null>(null);
+  const [hydraError, setHydraError] = useState<string | null>(null);
 
   // Draw loop for canvas-based modes
   useEffect(() => {
@@ -117,22 +119,18 @@ export const PatternVisualizer: React.FC<PatternVisualizerProps> = ({ isPlaying,
     };
   }, [mode, isPlaying, trackIds]);
 
-  // Hydra creates its own full-window canvas; move it into this panel while Hydra mode is shown
+  // Typing restarts the sketch only after a short pause
   useEffect(() => {
-    if (mode !== 'hydra') return;
     const host = hydraHostRef.current;
-    if (!host) return;
-    const adopt = () => {
-      const canvas = document.getElementById('hydra-canvas');
-      if (canvas && canvas.parentElement !== host) {
-        canvas.style.cssText = 'width:100%;height:100%;display:block;';
-        host.appendChild(canvas);
-      }
+    if (mode !== 'hydra' || !host || !hydraCode.trim()) return;
+    let hide = () => {};
+    const timer = window.setTimeout(() => (hide = showHydra(host, hydraCode, setHydraError)), 400);
+    return () => {
+      window.clearTimeout(timer);
+      hide();
+      setHydraError(null);
     };
-    adopt();
-    const timer = window.setInterval(adopt, 500);
-    return () => window.clearInterval(timer);
-  }, [mode]);
+  }, [mode, hydraCode]);
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -153,9 +151,9 @@ export const PatternVisualizer: React.FC<PatternVisualizerProps> = ({ isPlaying,
       <div className="h-[150px] rounded border border-transparent bg-[#2A2925] overflow-hidden relative">
         {mode === 'hydra' ? (
           <div ref={hydraHostRef} className="w-full h-full">
-            {!hasHydra && (
+            {!hydraCode.trim() && (
               <div className="absolute inset-0 flex items-center justify-center p-3 text-center text-[10px] text-zinc-400">
-                Add Hydra code below and press Play to see it here.
+                Pick a sketch or write Hydra code below to see it here.
               </div>
             )}
           </div>
@@ -168,6 +166,21 @@ export const PatternVisualizer: React.FC<PatternVisualizerProps> = ({ isPlaying,
           </div>
         )}
       </div>
+      {mode === 'hydra' && (
+        <div className="flex items-start justify-between gap-2">
+          <span role="status" className="text-[10px] text-rose-300 break-words min-w-0">
+            {hydraError && `Hydra: ${hydraError}`}
+          </span>
+          <button
+            type="button"
+            title="Esc leaves full screen"
+            onClick={() => void hydraHostRef.current?.requestFullscreen()}
+            className="studio-btn shrink-0 px-2 py-0.5 rounded text-[10px] font-medium text-zinc-200 cursor-pointer"
+          >
+            Full screen
+          </button>
+        </div>
+      )}
     </div>
   );
 };
