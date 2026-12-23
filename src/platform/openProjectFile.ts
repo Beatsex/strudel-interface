@@ -4,11 +4,11 @@ import { openFiles } from './openFile';
 
 export type ReadProjectResult = { doc: ProjectDocument } | { midi: MidiSong } | { error: string };
 
-/** Lets the user pick a `.patchcycle.json` or MIDI file. Resolves null when the dialog is cancelled. */
+/** Lets the user pick a `.strudel-interface.json` or MIDI file. Resolves null when the dialog is cancelled. */
 export async function openProjectFile(): Promise<ReadProjectResult | null> {
   const [file] = await openFiles({
     accept: '.json,application/json,.mid,.midi,audio/midi',
-    filters: [{ name: 'PatchCycle project or MIDI file', extensions: ['json', 'mid', 'midi'] }],
+    filters: [{ name: 'Strudel Interface project or MIDI file', extensions: ['json', 'mid', 'midi'] }],
   });
   return file ? readProjectFile(file) : null;
 }
@@ -28,5 +28,5 @@ export async function readProjectFile(file: File): Promise<ReadProjectResult> {
   } catch {
     return { error: 'Could not parse JSON file' };
   }
-  return isValidProjectDocument(parsed) ? { doc: parsed } : { error: 'Invalid PatchCycle JSON file' };
+  return isValidProjectDocument(parsed) ? { doc: parsed } : { error: 'Invalid Strudel Interface JSON file' };
 }

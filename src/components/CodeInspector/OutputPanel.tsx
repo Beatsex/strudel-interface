@@ -44,7 +44,7 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({ isPlaying, runtimeCode
     setExportError(null);
     try {
       liveParams.syncFromProject(project);
-      const slug = project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'patchcycle';
+      const slug = project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'strudel-interface';
       await strudelEngine.exportWav(runtimeCode, project.bpm, project.beatsPerCycle, loopLength, slug);
     } catch (err) {
       setExportError(err instanceof Error ? err.message : String(err));

@@ -16,7 +16,7 @@ const shareCode = readShareCodeFromUrl();
 if (shareCode) {
   void decodeShareCode(shareCode).then((doc) => {
     if (doc) useProjectStore.getState().importProject(doc);
-    else alert('This share link is broken or not a PatchCycle song.');
+    else alert('This share link is broken or not a Strudel Interface song.');
     history.replaceState(null, '', window.location.pathname + window.location.search);
   });
 }

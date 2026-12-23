@@ -73,7 +73,7 @@ describe('agent CLI', () => {
   it('refuses to read a file that is not a project', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'pc-agent-'));
     writeFileSync(join(dir, 'x.json'), '{"hello": 1}');
-    expect((await cli(dir, 'project', 'show', 'x.json')).err).toContain('is not a PatchCycle project');
+    expect((await cli(dir, 'project', 'show', 'x.json')).err).toContain('is not a Strudel Interface project');
   });
 
   it('--text prints the summary, candidates and code; --json adds the project to show', async () => {

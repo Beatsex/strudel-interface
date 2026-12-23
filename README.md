@@ -2,7 +2,7 @@
 
 <img src="docs/logo.svg" width="80" alt="">
 
-# PatchCycle
+# Strudel Interface
 
 **A modular DAW in your browser, powered by [Strudel](https://strudel.cc).**
 
@@ -11,7 +11,7 @@ Arrange clips, patch sounds and mix in dB. Every move becomes readable Strudel c
 [![Deploy](https://github.com/Beatsex/strudel-interface/actions/workflows/deploy.yml/badge.svg)](https://github.com/Beatsex/strudel-interface/actions/workflows/deploy.yml)
 [![License: AGPL v3+](https://img.shields.io/badge/license-AGPL--3.0--or--later-f59e0b)](LICENSE)
 
-### [▶ Open PatchCycle](https://beatsex.github.io/strudel-interface/)
+### [▶ Open Strudel Interface](https://beatsex.github.io/strudel-interface/)
 
 No install, no account.
 
@@ -19,7 +19,7 @@ No install, no account.
 
 </div>
 
-![PatchCycle playing Synthwave Drive: arrangement, module patch, mixer and live Strudel code](docs/screenshots/main.png)
+![Strudel Interface playing Synthwave Drive: arrangement, module patch, mixer and live Strudel code](docs/screenshots/main.png)
 
 ## Quick start
 
@@ -74,4 +74,4 @@ npm run dev
 
 ## License
 
-[GNU AGPL-3.0-or-later](LICENSE), like [Strudel](https://codeberg.org/uzu/strudel), which PatchCycle builds on. Thanks to the Strudel and TidalCycles communities for the engine and the sample packs.
+[GNU AGPL-3.0-or-later](LICENSE), like [Strudel](https://codeberg.org/uzu/strudel), which Strudel Interface builds on. Thanks to the Strudel and TidalCycles communities for the engine and the sample packs.

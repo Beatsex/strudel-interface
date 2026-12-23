@@ -28,7 +28,7 @@ Clips are named `Track@bar` (bars count from 1) or by name, lanes by their sound
 MCP: `npm run agent:mcp` serves the same operations as tools (`project_new`, `lane_set_step`, …) over stdio. With Claude Code, from this folder:
 
 ```sh
-claude mcp add patchcycle -- npm run --silent --prefix "$PWD" agent:mcp
+claude mcp add strudel-interface -- npm run --silent --prefix "$PWD" agent:mcp
 ```
 
 File paths are relative to the folder the server was started from.

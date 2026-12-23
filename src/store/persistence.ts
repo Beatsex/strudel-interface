@@ -1,5 +1,6 @@
 import { isValidProjectDocument, type ProjectDocument } from '../types/project';
 
+// Storage keys keep the app's former name; renaming them would lose saved projects.
 const LIBRARY_KEY = 'patchcycle.projects';
 const AUTOSAVE_KEY = 'patchcycle.autosave';
 export const SHARE_PARAM = 'song';
@@ -81,7 +82,7 @@ export async function encodeShareCode(doc: ProjectDocument): Promise<string> {
   return toBase64Url(await pipe(json, new CompressionStream('deflate-raw')));
 }
 
-/** Returns null for anything that is not a valid PatchCycle song (links are untrusted input). */
+/** Returns null for anything that is not a valid Strudel Interface song (links are untrusted input). */
 export async function decodeShareCode(code: string): Promise<ProjectDocument | null> {
   try {
     const json = await pipe(fromBase64Url(code), new DecompressionStream('deflate-raw'));

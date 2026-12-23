@@ -12,7 +12,6 @@ import {
   Sliders,
   Square,
   Upload,
-  Waves,
 } from 'lucide-react';
 import { strudelEngine } from '../engine/strudelEngine';
 import { UndoRedoButtons } from './UndoRedoButtons';
@@ -21,6 +20,8 @@ import { useProjectStore } from '../store/useProjectStore';
 import { ProjectsPopover } from './ProjectsPopover';
 import { MidiLearnButton } from './MidiLearnButton';
 import { SamplesPopover } from './SamplesPopover';
+
+const LOGO = new URL('../../docs/logo.svg', import.meta.url).href;
 
 interface TransportBarProps {
   isPlaying: boolean;
@@ -143,12 +144,12 @@ export const TransportBar: React.FC<TransportBarProps> = ({
       <div className="flex items-center gap-2.5 min-w-0">
         <div className="flex items-center gap-2 shrink-0">
           <div className="w-7 h-7 rounded-md studio-well border border-transparent flex items-center justify-center">
-            <Waves className="w-4 h-4 text-amber-400" />
+            <img src={LOGO} alt="" className="w-7 h-7" />
           </div>
           {/* Brand text stays for screen readers but frees header width below xl. */}
           <div className="leading-tight sr-only xl:not-sr-only">
             <h1 className="text-xs font-semibold text-zinc-100">
-              PatchCycle
+              Strudel Interface
             </h1>
           </div>
         </div>

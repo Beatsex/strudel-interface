@@ -1,6 +1,6 @@
 # User guide
 
-Every part of PatchCycle in detail. New here? Start with the [README](../README.md).
+Every part of Strudel Interface in detail. New here? Start with the [README](../README.md).
 
 ## Arrange
 
