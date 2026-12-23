@@ -1,4 +1,5 @@
 import { nodeParamKey } from '../engine/liveParams';
+import type { GridLayer } from './compileGrid';
 import { orderDspChain } from './dspOrder';
 import { LFO_SHAPES, type ParamMod, type PatchEdge, type PatchNode, type Track } from '../types/project';
 
@@ -105,7 +106,7 @@ function nodeControls(node: PatchNode): string[] {
     case 'duck':
       return ['duckorbit'];
     case 'ott':
-      return (p.ottDepth ?? 0.5) > 0.001 ? ['compressor', 'postgain'] : [];
+      return (p.ottDepth ?? 0.5) > 0.001 ? ['compressor'] : [];
     case 'rawChain':
       return controlsInCode(p.chain ?? '');
     case 'rawCode':
@@ -162,21 +163,23 @@ function isActive(node: PatchNode, paramName: string, value: number, threshold: 
 
 /**
  * OTT-style squash on superdough's single-band compressor: depth lowers the threshold and raises
- * the ratio, time scales attack/release, and make-up gain brings quiet detail back up.
+ * the ratio, time scales attack/release. The browser's compressor adds make-up gain by itself
+ * (Web Audio spec), so none is added here: a second stage on top drove the track into clipping.
  * shortcut: one band, not OTT's three; true multiband needs a custom AudioWorklet in superdough.
  */
-export function ottSettings(depth: number, time: number): { compressor: string; postgain: number } {
+export function ottCompressor(depth: number, time: number): string {
   const d = Math.min(Math.max(depth, 0), 1);
-  if (d <= 0.001) return { compressor: '', postgain: 1 };
+  if (d <= 0.001) return '';
   const t = Math.min(Math.max(time, 0), 1);
   const threshold = Math.round(-6 - 44 * d);
   const ratio = Math.round(2 + 18 * d);
   const attack = fmtNum(0.001 + 0.03 * t);
   const release = fmtNum(0.03 + 0.3 * t);
-  // Make-up gain: 3/4 of the reduction a full-scale peak gets, so the squashed signal stays below 0 dBFS
-  const postgain = Math.round(10 ** ((-threshold * (1 - 1 / ratio) * 0.75) / 20) * 100) / 100;
-  return { compressor: `${threshold}:${ratio}:6:${attack}:${release}`, postgain };
+  return `${threshold}:${ratio}:6:${attack}:${release}`;
 }
+
+/** Every orbit the track with this main orbit plays on, so ducking also reaches its isolated branches. */
+export type DuckOrbits = Map<number, number[]>;
 
 /** Wrap a mini-notation string as a Strudel pattern string literal. */
 function mini(value: string): string {
@@ -196,6 +199,7 @@ function applyNodeTransform(
   upstreamExprs: string[],
   mode: CompileMode,
   patternOverride?: string,
+  duckOrbits?: DuckOrbits,
 ): string {
   const p = node.params;
   const upstream = upstreamExprs[0] ?? 'silence';
@@ -366,7 +370,7 @@ function applyNodeTransform(
     case 'delay': {
       const amount = Math.max(0, p.amount ?? 0.35);
       const time = Math.max(0.02, p.time ?? 0.25);
-      const feedback = Math.max(0, Math.min(0.92, p.feedback ?? 0.45));
+      const feedback = Math.max(0.01, Math.min(0.92, p.feedback ?? 0.45)); // superdough drops the whole delay at 0
       if (!isActive(node, 'amount', amount, 0.001) && mode === 'clean') return upstream;
       return `${upstream}.delay(${paramExpr(node, 'amount', amount, mode)}).delaytime(${paramExpr(node, 'time', time, mode)}).delayfeedback(${paramExpr(node, 'feedback', feedback, mode)})`;
     }
@@ -472,11 +476,18 @@ function applyNodeTransform(
         out += `.slice(${sliceCount}, ${mini(p.slicePattern?.trim() || '0')})`;
       }
       const chop = Math.round(p.chop ?? 1);
-      if (chop > 1) out += `.chop(${chop})`;
       const begin = p.begin ?? 0;
       const end = p.end ?? 1;
-      if (isActive(node, 'begin', begin, 0.001)) out += `.begin(${paramExpr(node, 'begin', begin, mode)})`;
-      if (end < 0.999 || node.params.mods?.end) out += `.end(${paramExpr(node, 'end', end, mode)})`;
+      const hasBegin = isActive(node, 'begin', begin, 0.001);
+      const hasEnd = end < 0.999 || Boolean(node.params.mods?.end);
+      // slice() sets begin and end per slice, so the knobs would undo it. chop() cuts up the part between
+      // them, but only when it comes after both.
+      if (sliceCount <= 1) {
+        const both = chop > 1 && (hasBegin || hasEnd);
+        if (hasBegin || both) out += `.begin(${paramExpr(node, 'begin', begin, mode)})`;
+        if (hasEnd || both) out += `.end(${paramExpr(node, 'end', end, mode)})`;
+      }
+      if (chop > 1) out += `.chop(${chop})`;
       const speed = p.speed ?? 1;
       if (Math.abs(speed - 1) > 0.001 || node.params.mods?.speed || mode === 'runtime') {
         out += `.speed(${paramExpr(node, 'speed', speed, mode)})`;
@@ -504,14 +515,15 @@ function applyNodeTransform(
     }
 
     case 'ott': {
-      const { compressor, postgain } = ottSettings(p.ottDepth ?? 0.5, p.ottTime ?? 0.5);
+      const compressor = ottCompressor(p.ottDepth ?? 0.5, p.ottTime ?? 0.5);
       if (!compressor) return upstream;
-      return `${upstream}.compressor("${compressor}").postgain(${fmtNum(postgain)})`;
+      return `${upstream}.compressor("${compressor}")`;
     }
 
     case 'duck': {
       const target = Math.max(1, Math.round(p.duckTarget ?? 2));
-      return `${upstream}.duckorbit(${target}).duckdepth(${paramExpr(node, 'duckDepth', p.duckDepth ?? 0.8, mode)}).duckattack(${paramExpr(node, 'duckAttack', p.duckAttack ?? 0.15, mode)})`;
+      const orbits = duckOrbits?.get(target) ?? [target];
+      return `${upstream}.duckorbit(${orbits.length > 1 ? mini(orbits.join(':')) : orbits[0]}).duckdepth(${paramExpr(node, 'duckDepth', p.duckDepth ?? 0.8, mode)}).duckattack(${paramExpr(node, 'duckAttack', p.duckAttack ?? 0.15, mode)})`;
     }
 
     case 'trackOut': {
@@ -526,7 +538,7 @@ export interface GraphSourceReplacement {
   kind: 'drums' | 'melodic';
   mini: string;
   /** Velocity layers from compileGridLayers; when given they replace `mini` as the source. */
-  layers?: Array<{ mini: string; velocity: number; note?: string; clip?: boolean }>;
+  layers?: GridLayer[];
 }
 
 /**
@@ -540,6 +552,7 @@ export function compileTrackGraph(
   patternOverride?: string,
   sourceReplacement?: GraphSourceReplacement,
   orbits?: OrbitPlan,
+  duckOrbits?: DuckOrbits,
 ): GraphCompileResult {
   const warnings: string[] = [];
   const overwrites: Record<string, string[]> = {};
@@ -559,24 +572,31 @@ export function compileTrackGraph(
     return { expression: 'silence', warnings, hasCycle: false, controls: [], overwrites, orbitsApplied: false, extraOrbits: [] };
   }
 
+  const warnBankedSynthKick = (pattern: string, bank: string | undefined): void => {
+    if (!bank || !/\bsbd\b/.test(pattern)) return;
+    const w = `"${track.name}" plays the synth kick sbd with the ${bank} bank, which has no such sound, so it is silent. Use bd, or clear the bank.`;
+    if (!warnings.includes(w)) warnings.push(w);
+  };
+
   // Inherit primary source voice/bank when a Grid Clip replaces the source layer
   const buildSourceReplacementExpr = (): string => {
     if (!sourceReplacement || !sourceReplacement.mini.trim()) return 'silence';
     const fn = sourceReplacement.kind === 'drums' ? 's' : 'note';
     const layers = sourceReplacement.layers;
-    const layerExpr = (l: { mini: string; velocity: number; note?: string; clip?: boolean }) =>
-      `${fn}("${escapeStr(l.mini.trim())}")${l.note ? `.note("${escapeStr(l.note)}")` : ''}${l.clip ? '.clip(1)' : ''}${l.velocity < 0.995 ? `.velocity(${fmtNum(l.velocity)})` : ''}`;
+    const bank = sourceReplacement.kind === 'drums' ? track.nodes.find((n) => n.type === 'drumPattern')?.params.bank?.trim() : undefined;
+    const bankCall = bank ? `.bank('${escapeStr(bank)}')` : '';
+    // One bank call for everything, unless synth lanes have to stay out of it
+    const perLayerBank = Boolean(bank) && Boolean(layers?.some((l) => l.noBank));
+    const layerExpr = (l: GridLayer) =>
+      `${fn}("${escapeStr(l.mini.trim())}")${l.note ? `.note("${escapeStr(l.note)}")` : ''}${l.clip ? '.clip(1)' : ''}${l.velocity < 0.995 ? `.velocity(${fmtNum(l.velocity)})` : ''}${l.seed ? `.seed(${l.seed})` : ''}${perLayerBank && !l.noBank ? bankCall : ''}`;
     const base =
       layers && layers.length > 0
         ? layers.length === 1
           ? layerExpr(layers[0])
           : `stack(${layers.map(layerExpr).join(', ')})`
         : `${fn}("${escapeStr(sourceReplacement.mini.trim())}")`;
-    if (sourceReplacement.kind === 'drums') {
-      const primaryDrum = track.nodes.find((n) => n.type === 'drumPattern');
-      const bank = primaryDrum?.params.bank?.trim();
-      return bank ? `${base}.bank('${escapeStr(bank)}')` : base;
-    }
+    if (!layers) warnBankedSynthKick(sourceReplacement.mini, bank);
+    if (sourceReplacement.kind === 'drums') return perLayerBank ? base : `${base}${bankCall}`;
     const primaryNote = track.nodes.find((n) => n.type === 'notePattern');
     const hasSynthVoice = track.nodes.some((n) => n.type === 'synthVoice' && !n.bypassed);
     const synth = primaryNote?.params.synth?.trim();
@@ -681,11 +701,16 @@ export function compileTrackGraph(
       overrideApplied = true;
     }
 
-    const expr = orderDspChain(applyNodeTransform(node, upstreamExprs, mode, overrideForNode));
+    const expr = orderDspChain(applyNodeTransform(node, upstreamExprs, mode, overrideForNode, duckOrbits));
 
     const upstreamControls = new Set<string>();
     for (const edge of sortedEdges) {
       for (const c of controlsMemo.get(edge.source) ?? []) upstreamControls.add(c);
+    }
+    const p = node.params;
+    if (node.type === 'drumPattern' && !node.bypassed) warnBankedSynthKick(overrideForNode ?? p.pattern ?? '', p.bank?.trim());
+    if (node.type === 'sampler' && !node.bypassed && Math.round(p.sliceCount ?? 0) > 1 && ((p.begin ?? 0) > 0.001 || (p.end ?? 1) < 0.999)) {
+      warnings.push(`"${node.label}" on "${track.name}" uses Slice, which sets the start and end of each slice itself. Begin and End have no effect.`);
     }
     const own = nodeControls(node);
     const overwritten = own.filter((c) => upstreamControls.has(c));

@@ -29,6 +29,78 @@ export interface RenderWavOptions {
   tailSeconds?: number;
 }
 
+/** The parts of superdough's mixer the export touches. */
+interface Controller {
+  nodes: Record<string, { output: { gain: AudioParam } }>;
+  duck: (targets: unknown, t: number, onset?: number | number[], attack?: number | number[], depth?: number | number[]) => void;
+}
+
+interface DuckHit {
+  t: number;
+  onset: number;
+  attack: number;
+  depth: number;
+}
+
+type DuckParam = Pick<AudioParam, 'setValueAtTime' | 'exponentialRampToValueAtTime'>;
+
+/** superdough starts ducking this long before the hit, so the drop does not click. */
+const DUCK_LEAD = 0.01;
+
+/**
+ * Write one orbit's ducking as plain automation, with the same curve superdough uses live: a drop that ends
+ * `onset` after the hit, then an exponential rise back to 1 that a following hit cuts short.
+ */
+export function scheduleDucks(gain: DuckParam, hits: DuckHit[]): void {
+  const sorted = [...hits].sort((a, b) => a.t - b.t);
+  let value = 1;
+  sorted.forEach((hit, i) => {
+    const start = Math.max(0, hit.t - DUCK_LEAD);
+    const low = Math.min(Math.max(1 - Math.sqrt(hit.depth), 0.01), value);
+    const bottom = hit.t + hit.onset;
+    const end = bottom + hit.attack;
+    const next = i + 1 < sorted.length ? Math.max(0, sorted[i + 1].t - DUCK_LEAD) : Infinity;
+    if (next <= start) return; // the same hit again, or a second track ducking at the same moment
+    if (bottom > start) {
+      gain.setValueAtTime(value, start);
+      if (next < bottom) {
+        value *= (low / value) ** ((next - start) / (bottom - start));
+        gain.exponentialRampToValueAtTime(value, next);
+        return;
+      }
+      gain.exponentialRampToValueAtTime(low, bottom);
+    } else gain.setValueAtTime(low, bottom);
+    value = next < end ? low ** (1 - (next - bottom) / hit.attack) : 1;
+    gain.exponentialRampToValueAtTime(value, Math.min(next, end));
+  });
+}
+
+/**
+ * Collect ducking instead of letting superdough time it: it waits for a timer in the audio clock, which
+ * throws for a hit at time 0 and fires late or not at all when rendering faster than real time.
+ * Returns the function that writes it all, once every event has created its orbit.
+ */
+function collectDucks(controller: Controller): () => void {
+  const hits = new Map<string, DuckHit[]>();
+  const at = (v: number | number[] | undefined, i: number, fallback: number) => {
+    const list = [v ?? fallback].flat();
+    return Number(list[i] ?? list[0]);
+  };
+  controller.duck = (targets, t, onset, attack, depth) => {
+    [targets].flat().forEach((target, i) => {
+      const list = hits.get(String(target)) ?? [];
+      list.push({ t, onset: at(onset, i, 0), attack: Math.max(at(attack, i, 0.1), 0.002), depth: at(depth, i, 1) });
+      hits.set(String(target), list);
+    });
+  };
+  return () => {
+    for (const [target, list] of hits) {
+      const orbit = controller.nodes[target];
+      if (orbit) scheduleDucks(orbit.output.gain, list);
+    }
+  };
+}
+
 /**
  * Render a pattern offline into a WAV blob.
  *
@@ -50,13 +122,15 @@ export async function renderWav({
   tailSeconds = 2,
 }: RenderWavOptions): Promise<Blob> {
   const liveController = getSuperdoughAudioController() as object;
-  const Controller = liveController.constructor as new (ctx: BaseAudioContext) => unknown;
+  const ControllerClass = liveController.constructor as new (ctx: BaseAudioContext) => Controller;
 
   const seconds = cycles / cps;
   const offline = new OfflineAudioContext(2, Math.ceil((seconds + tailSeconds) * sampleRate), sampleRate);
 
   setAudioContext(offline as unknown as AudioContext);
-  setSuperdoughAudioController(new Controller(offline));
+  const controller = new ControllerClass(offline);
+  const writeDucks = collectDucks(controller);
+  setSuperdoughAudioController(controller);
   try {
     await initAudio({ multiChannelOrbits });
 
@@ -76,6 +150,7 @@ export async function renderWav({
       }
     }
 
+    writeDucks();
     const buffer = await offline.startRendering();
     return new Blob([encodeWav(buffer)], { type: 'audio/wav' });
   } finally {

@@ -569,6 +569,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                   }
                 />
               </div>
+              {/^(supersaw$|wt_)/.test(p.waveform ?? 'supersaw') && (
               <SliderRow
                 modKey="detune"
                 label="Detune"
@@ -579,6 +580,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 step={0.02}
                 onChange={(v) => setConditionalNumeric('detune', v)}
               />
+              )}
               <SliderRow
                 modKey="fm"
                 label="FM amount"
@@ -622,7 +624,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                   />
                 </>
               )}
-              {['sine', 'sawtooth', 'square', 'triangle', 'user'].includes(p.waveform ?? 'supersaw') && (
+              {['sawtooth', 'square', 'triangle', 'user'].includes(p.waveform ?? 'supersaw') && (
                 <div className="flex flex-col gap-1">
                   <label className="text-[10px] text-zinc-400">Partials (harmonic levels)</label>
                   <input
@@ -653,7 +655,9 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                   <SliderRow modKey="vib" label="Vibrato rate" unit=" Hz" hint="How fast the pitch wobbles" value={p.vib ?? 5} min={0.5} max={12} step={0.1} onChange={(v) => setParam({ vib: v }, false)} />
                   <SliderRow modKey="penv" label="Pitch drop" unit=" st" hint="Each note starts this many semitones off and glides to pitch: positive for kicks and zaps, negative to slide up; 0 is off" value={p.penv ?? 0} min={-24} max={24} step={1} onChange={(v) => setConditionalNumeric('penv', v, 0.01)} />
                   <SliderRow modKey="pdecay" label="Pitch glide" unit="s" hint="How long the glide to pitch takes" value={p.pdecay ?? 0.1} min={0.01} max={1} step={0.01} onChange={(v) => setParam({ pdecay: v }, false)} />
+                  {['sine', 'sawtooth', 'square', 'triangle', 'user'].includes(p.waveform ?? 'supersaw') && (
                   <SliderRow modKey="noise" label="Noise" hint="Mixes white noise into the oscillator for breath or grit; 0 is off" value={p.noise ?? 0} min={0} max={1} step={0.02} onChange={(v) => setConditionalNumeric('noise', v)} />
+                  )}
                   <SliderRow modKey="fmdecay" label="FM decay" unit="s" hint="FM brightness fades over this time, for plucks and bells; 0 keeps it steady. Needs FM amount above 0" value={p.fmdecay ?? 0} min={0} max={2} step={0.01} onChange={(v) => setConditionalNumeric('fmdecay', v)} />
                   <SliderRow modKey="fmsustain" label="FM sustain" hint="Where FM brightness settles after the decay, 0..1" value={p.fmsustain ?? 0} min={0} max={1} step={0.02} onChange={(v) => setParam({ fmsustain: v }, false)} />
                 </div>
@@ -1055,7 +1059,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 modKey="feedback"
                 label="Feedback"
                 value={p.feedback ?? 0.45}
-                min={0}
+                min={0.01}
                 max={0.88}
                 step={0.02}
                 onChange={(v) => setParam({ feedback: v }, false)}

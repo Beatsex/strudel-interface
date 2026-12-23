@@ -206,7 +206,7 @@ class StrudelEngine {
 
   /**
    * Left/right analysers on the master output, or null before audio starts.
-   * Superdough builds a fresh output node whenever it resets its global effects (every eval),
+   * An export replaces superdough's output node along with its AudioContext,
    * so the tap is re-attached whenever that node changed.
    */
   getMasterTap(): MasterTap | null {

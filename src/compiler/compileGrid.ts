@@ -1,4 +1,4 @@
-import type { ClipGrid, DrumLane, MelodicNote } from '../types/project';
+import { LANE_SYNTHS, type ClipGrid, type DrumLane, type MelodicNote } from '../types/project';
 import { isTunedLane, stepLength, stepPitch } from './lane';
 
 /** Mini-notation token for a lane sound; `hh|oh` becomes a random choice `[hh|oh]`. */
@@ -11,7 +11,7 @@ function laneToken(sound: string): string {
   return alts.length > 1 ? `[${alts.join('|')}]` : alts[0];
 }
 
-/** Collapse runs of identical hits into replication (`hh!3`), leaving rests and chance hits alone. */
+/** Collapse runs of identical hits into replication (`hh!3`), leaving rests, chance hits and random choices (one pick each) alone. */
 function compressRuns(cells: string[]): string[] {
   const out: string[] = [];
   let i = 0;
@@ -19,7 +19,7 @@ function compressRuns(cells: string[]): string[] {
     let j = i + 1;
     while (j < cells.length && cells[j] === cells[i]) j++;
     const run = j - i;
-    const canReplicate = cells[i] !== '~' && !cells[i].includes('?');
+    const canReplicate = cells[i] !== '~' && !/[?|]/.test(cells[i]);
     if (run > 1 && canReplicate) {
       out.push(`${cells[i]}!${run}`);
     } else {
@@ -171,7 +171,22 @@ export function compileGridToMini(grid: ClipGrid): string {
   return `<${wrappedBars.join(' ')}>`;
 }
 
-type GridLayer = { mini: string; velocity: number; note?: string; clip?: boolean };
+export interface GridLayer {
+  mini: string;
+  velocity: number;
+  note?: string;
+  clip?: boolean;
+  /** Synth sounds: a drum bank must not prefix their names (`RolandTR909_sbd` does not exist). */
+  noBank?: boolean;
+  /** Random seed; without one, equal positions in different layers and tracks make the same random choice. */
+  seed?: number;
+}
+
+/** Every sound of the lane is made by superdough itself instead of a sample. */
+function isSynthLane(lane: DrumLane): boolean {
+  const sounds = lane.sound.split('|').map((s) => s.trim()).filter(Boolean);
+  return sounds.length > 0 && sounds.every((s) => s === 'sbd' || (LANE_SYNTHS as readonly string[]).includes(s));
+}
 
 /** One bar of a tuned lane as parallel sound/note token lists of identical shape. */
 function tunedBar(lane: DrumLane, token: string, barIndex: number, stepsPerBar: number) {
@@ -225,24 +240,30 @@ function compileTunedLane(grid: ClipGrid, lane: DrumLane): GridLayer | null {
  * The grid split into layers that each share one velocity, so lane volumes and note velocities
  * reach Strudel as `.velocity()` (the mixer's trailing `.gain()` would overwrite a gain).
  * Tuned drum lanes (per-step pitch/length) get their own `s().note()` layer after the grouped ones.
+ * `banked` puts synth lanes in layers without the track's drum bank; `seedBase` numbers the layers that use chance.
  */
-export function compileGridLayers(grid: ClipGrid): GridLayer[] {
-  const groups = new Map<number, ClipGrid>();
-  const group = (v: number | undefined) => {
-    const key = Math.round(Math.max(0, Math.min(1, v ?? 1)) * 100) / 100;
-    if (!groups.has(key)) groups.set(key, { ...grid, drumLanes: [], notes: [] });
-    return groups.get(key)!;
+export function compileGridLayers(grid: ClipGrid, opts: { banked?: boolean; seedBase?: number } = {}): GridLayer[] {
+  const groups = new Map<string, { velocity: number; noBank: boolean; grid: ClipGrid }>();
+  const group = (v: number | undefined, noBank = false) => {
+    const velocity = Math.round(Math.max(0, Math.min(1, v ?? 1)) * 100) / 100;
+    const key = `${velocity}:${noBank}`;
+    if (!groups.has(key)) groups.set(key, { velocity, noBank, grid: { ...grid, drumLanes: [], notes: [] } });
+    return groups.get(key)!.grid;
   };
+  const noBank = (lane: DrumLane) => Boolean(opts.banked) && isSynthLane(lane);
   const tuned: DrumLane[] = [];
   if (grid.kind === 'drums') {
     for (const lane of grid.drumLanes) {
       if (isTunedLane(lane)) tuned.push(lane);
-      else group(lane.gain).drumLanes.push(lane);
+      else group(lane.gain, noBank(lane)).drumLanes.push(lane);
     }
   } else for (const note of grid.notes) group(note.velocity).notes.push(note);
-  const plain: GridLayer[] = [...groups]
-    .map(([velocity, g]) => ({ mini: compileGridToMini(g), velocity }))
+  const plain: GridLayer[] = [...groups.values()]
+    .map((g) => ({ mini: compileGridToMini(g.grid), velocity: g.velocity, ...(g.noBank ? { noBank: true } : {}) }))
     .filter((l) => l.mini);
-  const tunedLayers = tuned.map((l) => compileTunedLane(grid, l)).filter((l): l is GridLayer => !!l);
-  return [...plain, ...tunedLayers];
+  const tunedLayers = tuned.flatMap((lane) => {
+    const layer = compileTunedLane(grid, lane);
+    return layer ? [noBank(lane) ? { ...layer, noBank: true } : layer] : [];
+  });
+  return [...plain, ...tunedLayers].map((l, i) => (/[?|]/.test(l.mini) ? { ...l, seed: (opts.seedBase ?? 0) + i + 1 } : l));
 }

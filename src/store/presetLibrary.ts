@@ -173,7 +173,7 @@ const duck = (label: string, duckTarget: number, duckDepth = 0.8, duckAttack = 0
 });
 const sine = (rate: number, min: number, max: number) => ({ shape: 'sine' as const, rate, min, max });
 
-/** Fifteen genre starters, each a full arrangement of three to four tracks. */
+/** Fifteen genre starters, each a full arrangement of three to five tracks. */
 export const LIBRARY_PRESETS: ProjectDocument[] = [
   buildProject({
     id: 'lofi-study',
@@ -210,11 +210,17 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
     bpm: 122,
     tracks: [
       {
+        key: 'kick', name: '909 Kick', color: '#e5e7eb', orbit: 5, gain: 0.9,
+        sources: [drums('Kick', 'bd*4', 'RolandTR909')],
+        chain: [duck('Pump Bass', 3, 0.8, 0.1)],
+        clips: [{ name: 'Kick', start: 0, length: 8 }],
+      },
+      {
         key: 'drums', name: '909 Groove', color: '#22d3ee', orbit: 1, gain: 0.9,
-        sources: [drums('Kick & Clap', 'bd*4, ~ cp ~ cp', 'RolandTR909'), drums('Hats', '[~ oh]*4, hh*16', 'RolandTR909')],
+        sources: [drums('Clap', '~ cp ~ cp', 'RolandTR909'), drums('Hats', '[~ oh]*4, hh*16', 'RolandTR909')],
         chain: [variation('Shuffle', { swing: 0.08 })],
         clips: [
-          { name: 'Build', start: 0, length: 2, pattern: 'bd*4, hh*8' },
+          { name: 'Build', start: 0, length: 2, pattern: 'hh*8' },
           { name: 'Groove', start: 2, length: 6 },
         ],
       },
@@ -225,14 +231,13 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
           { type: 'structMask', label: 'Off-beat Stabs', params: { structPattern: '~ x ~ x ~ x ~ [x x]', maskPattern: '' } },
           lpf('Sweep', 1800, 4, { mods: { cutoff: sine(8, 800, 3200) } }),
           delay('Dub Echo', 0.3, 0.375, 0.45),
-          duck('Kick Pump', 1, 0.7, 0.12),
         ],
         clips: [{ name: 'Stabs', start: 2, length: 6 }],
       },
       {
         key: 'bass', name: 'Deep Bass', color: '#818cf8', orbit: 3, gain: 0.8,
         sources: [notes('Off-beat Bass', '<[~ a1]*4 [~ d2]*4 [~ e2]*4 [~ a1 ~ a1 ~ g1 ~ e1]>')],
-        chain: [voice('Sub', { waveform: 'sine', detune: 0, fm: 0.6, fmh: 1 }), env('Pluck', 0.005, 0.25, 0.3, 0.1), duck('Kick Pump', 1, 0.8, 0.1)],
+        chain: [voice('Sub', { waveform: 'sine', detune: 0, fm: 0.6, fmh: 1 }), env('Pluck', 0.005, 0.25, 0.3, 0.1)],
         clips: [{ name: 'Bassline', start: 0, length: 8 }],
       },
       {
@@ -451,7 +456,7 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
       {
         key: 'kick', name: 'Kick', color: '#e5e7eb', orbit: 1, gain: 0.9,
         sources: [drums('Four to the Floor', 'bd*4', 'RolandTR909')],
-        chain: [],
+        chain: [duck('Sidechain', 4, 0.75, 0.1)],
         clips: [{ name: 'Kick', start: 0, length: 8 }],
       },
       {
@@ -474,7 +479,7 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
       {
         key: 'bass', name: 'Rolling Bass', color: '#3b82f6', orbit: 4, gain: 0.7,
         sources: [notes('16ths', '[~ g1 g1 g1]*4')],
-        chain: [voice('Saw', { waveform: 'sawtooth', detune: 0, fm: 0 }), lpf('Squelch', 400, 10, { mods: { cutoff: sine(4, 250, 1100) } }), env('Tight', 0.003, 0.1, 0.1, 0.05), duck('Sidechain', 1, 0.75, 0.1)],
+        chain: [voice('Saw', { waveform: 'sawtooth', detune: 0, fm: 0 }), lpf('Squelch', 400, 10, { mods: { cutoff: sine(4, 250, 1100) } }), env('Tight', 0.003, 0.1, 0.1, 0.05)],
         clips: [{ name: 'Roll', start: 0, length: 8 }],
       },
     ],

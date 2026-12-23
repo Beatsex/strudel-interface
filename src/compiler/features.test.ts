@@ -3,7 +3,7 @@ import * as core from '@strudel/core';
 import * as mini from '@strudel/mini';
 import * as tonal from '@strudel/tonal';
 import { transpiler } from '@strudel/transpiler';
-import { compileTrackGraph, ottSettings } from './compileGraph';
+import { compileTrackGraph, ottCompressor } from './compileGraph';
 import { compileGridToMini } from './compileGrid';
 import { compileProject } from './compileProject';
 import { clonePreset } from '../store/presets';
@@ -169,7 +169,7 @@ describe('pattern transforms', () => {
       notes: [],
     };
     const miniStr = compileGridToMini(grid);
-    expect(miniStr).toBe('[hh|oh]!3 [hh|oh]?0.75 ~ ~ ~ ~, ~ ~ ~ ~ bd!3 ~');
+    expect(miniStr).toBe('[hh|oh] [hh|oh] [hh|oh] [hh|oh]?0.75 ~ ~ ~ ~, ~ ~ ~ ~ bd!3 ~');
     const haps = (await run(`s("${miniStr}")`)).queryArc(0, 1);
     const bd = haps.filter((h) => h.value.s === 'bd');
     expect(bd).toHaveLength(3);
@@ -189,7 +189,7 @@ describe('sampler, color and ducking', () => {
       },
     );
     expect(compileTrackGraph(track, 'clean').expression).toBe(
-      `s("breaks").slice(8, "0 3 2 1").chop(4).begin(0.25).end(0.75).speed(2).cut(1).loop(1)`,
+      `s("breaks").slice(8, "0 3 2 1").chop(4).speed(2).cut(1).loop(1)`,
     );
   });
 
@@ -284,19 +284,14 @@ describe('synth voice modulation', () => {
 describe('OTT squash', () => {
   const ott = (ottDepth: number): PatchNode => ({ id: 'o', type: 'ott', label: 'OTT', position: { x: 100, y: 0 }, params: { ottDepth, ottTime: 0.5 } });
 
-  it('compresses harder with depth and keeps full-scale peaks under 0 dBFS after make-up gain', async () => {
-    for (const depth of [0.25, 0.5, 1]) {
-      const { compressor, postgain } = ottSettings(depth, 0.5);
-      const [threshold, ratio] = compressor.split(':').map(Number);
-      const peakOut = threshold + (0 - threshold) / ratio + 20 * Math.log10(postgain);
-      expect(peakOut).toBeLessThan(0);
-    }
-    expect(ottSettings(1, 0.5).compressor.split(':').map(Number)[1]).toBeGreaterThan(ottSettings(0.25, 0.5).compressor.split(':').map(Number)[1]);
+  it('compresses harder with depth and leaves make-up gain to the browser', async () => {
+    const ratio = (depth: number) => Number(ottCompressor(depth, 0.5).split(':')[1]);
+    expect(ratio(1)).toBeGreaterThan(ratio(0.25));
 
     const expr = compileTrackGraph(chain(notes('c3'), ott(0.5)), 'clean').expression;
     const v = (await run(expr)).queryArc(0, 1)[0].value;
     expect(v.compressor).toBe(-28);
-    expect(v.postgain).toBeGreaterThan(1);
+    expect(v.postgain).toBeUndefined();
   });
 
   it('is off at depth 0', () => {

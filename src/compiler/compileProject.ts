@@ -1,5 +1,5 @@
 import { detectTrackGridKind, type ProjectDocument, type TimelineClip, type Track } from '../types/project';
-import { compileTrackGraph, controlsInCode, escapeStr, type CompileMode, type OrbitPlan } from './compileGraph';
+import { compileTrackGraph, controlsInCode, escapeStr, type CompileMode, type DuckOrbits, type OrbitPlan } from './compileGraph';
 import { compileGridLayers, compileGridToMini } from './compileGrid';
 
 export interface CompiledTrackResult {
@@ -49,6 +49,7 @@ function compileClipExpression(
   mode: CompileMode,
   warnings: string[],
   orbits?: OrbitPlan,
+  duckOrbits?: DuckOrbits,
 ): { expression: string; hasCycle: boolean } {
   if (clip.mode === 'code') {
     const raw = clip.rawCode.trim();
@@ -59,7 +60,9 @@ function compileClipExpression(
     if (!clip.grid) return { expression: 'silence', hasCycle: false };
     const mini = compileGridToMini(clip.grid);
     if (!mini) return { expression: 'silence', hasCycle: false };
-    const res = compileTrackGraph(track, mode, undefined, { kind: clip.grid.kind, mini, layers: compileGridLayers(clip.grid) }, orbits);
+    const banked = Boolean(track.nodes.find((n) => n.type === 'drumPattern')?.params.bank?.trim());
+    const layers = compileGridLayers(clip.grid, { banked, seedBase: track.orbit * 100 });
+    const res = compileTrackGraph(track, mode, undefined, { kind: clip.grid.kind, mini, layers }, orbits, duckOrbits);
     for (const w of res.warnings) {
       if (!warnings.includes(w)) warnings.push(w);
     }
@@ -67,13 +70,25 @@ function compileClipExpression(
   }
   const override = clip.mode === 'pattern' && clip.patternOverride.trim() ? clip.patternOverride.trim() : undefined;
   const res = override
-    ? compileTrackGraph(track, mode, undefined, { kind: detectTrackGridKind(track), mini: override }, orbits)
-    : compileTrackGraph(track, mode, undefined, undefined, orbits);
+    ? compileTrackGraph(track, mode, undefined, { kind: detectTrackGridKind(track), mini: override }, orbits, duckOrbits)
+    : compileTrackGraph(track, mode, undefined, undefined, orbits, duckOrbits);
   for (const w of res.warnings) {
     if (!warnings.includes(w)) warnings.push(w);
   }
   warnMixerOverride(track, res.controls, warnings);
   return { expression: res.expression, hasCycle: res.hasCycle };
+}
+
+/**
+ * A clip's pattern as it sounds from `offset` bars into the clip, for `length` bars. `arrange` plays each
+ * section on a clock of its own that starts at the section, so a clip cut at its start has to be shifted.
+ * A grid that does not fit the length a whole number of times also has to restart on each pass of the loop.
+ */
+function fromClipBar(expression: string, clip: TimelineClip, offset: number, length: number): string {
+  if (expression === 'silence') return expression;
+  const period = clip.mode === 'grid' ? clip.grid?.bars : undefined;
+  if (period && length % period !== 0) return `${expression}.ribbon(${fmtNum(offset)}, ${fmtNum(length)})`;
+  return (period ? offset % period : offset) > 0 ? `${expression}.early(${fmtNum(offset)})` : expression;
 }
 
 /**
@@ -87,6 +102,7 @@ function buildTrackSegments(
   mode: CompileMode,
   warnings: string[],
   orbits?: OrbitPlan,
+  duckOrbits?: DuckOrbits,
 ): { segments: ArrangementSegment[]; hasCycle: boolean } {
   const windowLength = Math.max(1, windowEnd - windowStart);
   let hasCycle = false;
@@ -103,7 +119,7 @@ function buildTrackSegments(
   let cursor = windowStart;
 
   const compileClipExpr = (clip: TimelineClip): string => {
-    const res = compileClipExpression(track, clip, mode, warnings, orbits);
+    const res = compileClipExpression(track, clip, mode, warnings, orbits, duckOrbits);
     if (res.hasCycle) hasCycle = true;
     return res.expression;
   };
@@ -125,7 +141,7 @@ function buildTrackSegments(
     const effectiveStart = Math.max(cursor, clipStart);
     const len = clipEnd - effectiveStart;
     if (len > 0) {
-      segments.push({ lengthBars: len, expression: compileClipExpr(clip) });
+      segments.push({ lengthBars: len, expression: fromClipBar(compileClipExpr(clip), clip, effectiveStart - clip.startBar, len) });
       cursor = clipEnd;
     }
   }
@@ -152,12 +168,13 @@ function liveTrackExpression(
   mode: CompileMode,
   warnings: string[],
   orbits?: OrbitPlan,
+  duckOrbits?: DuckOrbits,
 ): { expression: string; hasCycle: boolean } {
   let hasCycle = false;
   const clipAt = (clipId: string | null, from: number): string => {
     const clip = clipId ? track.clips.find((c) => c.id === clipId) : undefined;
     if (!clip) return 'silence';
-    const res = compileClipExpression(track, clip, mode, warnings, orbits);
+    const res = compileClipExpression(track, clip, mode, warnings, orbits, duckOrbits);
     if (res.hasCycle) hasCycle = true;
     if (res.expression === 'silence') return 'silence';
     return from ? `(${res.expression}).late(${fmtNum(from)})` : res.expression;
@@ -236,17 +253,20 @@ function wrapMixerChain(expr: string, track: Track, mode: CompileMode, ownsOrbit
   return wrapMixerChainInner(expr, track, mode, ownsOrbit) + outputChain(track);
 }
 
+/** `.pan()` for the mixer strip. `jux` works by panning each side, so there the strip shifts that instead of replacing it. */
+function panCall(expr: string, pan: string): string {
+  return /\.jux(By)?\(/.test(expr) ? `.keep(pan(0.5)).add(pan(${pan})).sub(pan(0.5))` : `.pan(${pan})`;
+}
+
 /** `ownsOrbit`: the patch already put `.orbit(n)` on its branches, and an outer one would overwrite them. */
 function wrapMixerChainInner(expr: string, track: Track, mode: CompileMode, ownsOrbit: boolean): string {
   const orbit = ownsOrbit ? '' : `.orbit(${track.orbit})`;
 
   if (mode === 'clean') {
-    let out = expr;
-    if (Math.abs(track.mixer.gain - 1) > 0.005) {
-      out += `.gain(${fmtNum(track.mixer.gain)})`;
-    }
+    // Always written: Strudel's default gain is 0.8, not 1
+    let out = `${expr}.gain(${fmtNum(track.mixer.gain)})`;
     if (Math.abs(track.mixer.pan - 0.5) > 0.005) {
-      out += `.pan(${fmtNum(track.mixer.pan)})`;
+      out += panCall(expr, fmtNum(track.mixer.pan));
     }
     out += orbit;
     return out;
@@ -255,7 +275,7 @@ function wrapMixerChainInner(expr: string, track: Track, mode: CompileMode, owns
   // Runtime mode: always attach live ref()-backed gain & pan plus orbit & analyser ID
   // so mute/solo/fader/pan changes take effect instantaneously with zero re-evaluation.
   const safeId = escapeStr(track.id);
-  return `${expr}.gain(uiGain('${safeId}', ${fmtNum(track.mixer.gain)})).pan(uiPan('${safeId}', ${fmtNum(track.mixer.pan)}))${orbit}.analyze('${safeId}')`;
+  return `${expr}.gain(uiGain('${safeId}', ${fmtNum(track.mixer.gain)}))${panCall(expr, `uiPan('${safeId}', ${fmtNum(track.mixer.pan)})`)}${orbit}.analyze('${safeId}')`;
 }
 
 function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: Record<string, LiveSlot>): {
@@ -292,12 +312,19 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: R
 
   // Parallel branches with their own delay/reverb get extra orbits above every track's own
   let nextExtraOrbit = Math.max(0, ...project.tracks.map((t) => t.orbit)) + 1;
-  const orbitPlanFor = (track: Track): OrbitPlan | undefined => {
+  const orbitPlanFor = (track: Track): (OrbitPlan & { extras: number[] }) | undefined => {
     const probe = compileTrackGraph(track, 'clean', undefined, undefined, { base: track.orbit, alloc: (i) => -1 - i });
     if (!probe.orbitsApplied) return undefined;
-    const extras: number[] = [];
-    return { base: track.orbit, alloc: (i) => (extras[i] ??= nextExtraOrbit++), explicit: true };
+    const extras = probe.extraOrbits.map(() => nextExtraOrbit++);
+    return { base: track.orbit, alloc: (i) => (extras[i] ??= nextExtraOrbit++), explicit: true, extras };
   };
+
+  // Planned for every track up front, because a duck has to name the extra orbits of a later track too
+  const plans = new Map(project.tracks.map((t) => [t.id, orbitPlanFor(t)]));
+  const duckOrbits: DuckOrbits = new Map();
+  for (const t of project.tracks) {
+    duckOrbits.set(t.orbit, [...new Set([...(duckOrbits.get(t.orbit) ?? [t.orbit]), ...(plans.get(t.id)?.extras ?? [])])]);
+  }
 
   const trackResults: CompiledTrackResult[] = [];
   const activeTrackBlocks: string[] = [];
@@ -305,14 +332,14 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: R
 
   for (const track of project.tracks) {
     const trackWarnings = duckWarnings(track);
-    const orbits = orbitPlanFor(track);
+    const orbits = plans.get(track.id);
     let arrangedExpr: string;
     let hasCycle: boolean;
     if (live) {
-      ({ expression: arrangedExpr, hasCycle } = liveTrackExpression(track, live[track.id], mode, trackWarnings, orbits));
+      ({ expression: arrangedExpr, hasCycle } = liveTrackExpression(track, live[track.id], mode, trackWarnings, orbits, duckOrbits));
       warnings.push(...trackWarnings);
     } else {
-      const built = buildTrackSegments(track, windowStart, windowEnd, mode, trackWarnings, orbits);
+      const built = buildTrackSegments(track, windowStart, windowEnd, mode, trackWarnings, orbits, duckOrbits);
       warnings.push(...trackWarnings);
       hasCycle = built.hasCycle;
       arrangedExpr = arrangeSegments(built.segments);
