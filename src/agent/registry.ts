@@ -29,6 +29,7 @@ import {
   trackRemove,
   trackSet,
 } from './core/operations';
+import { noteAdd, noteList, noteRemove } from './core/notes';
 import type { Applied, OperationResult } from './core/result';
 
 export interface Param {
@@ -318,6 +319,7 @@ export const OPERATIONS: OperationSpec[] = [
       { name: 'start', type: 'number', description: 'New first bar, from 1' },
       { name: 'length', type: 'number', description: 'New length in bars' },
       { name: 'grid', type: 'string', oneOf: ['drums', 'melodic'], description: 'Make it an empty step grid of this kind' },
+      { name: 'grid-bars', type: 'number', description: 'Bars in the grid before it repeats: 1, 2 or 4' },
       { name: 'code', type: 'string', description: 'Make it a code clip with this Strudel code' },
       { name: 'patch', type: 'boolean', description: 'Make it play the track’s patch' },
     ],
@@ -328,6 +330,7 @@ export const OPERATIONS: OperationSpec[] = [
         name: a.name as string | undefined,
         startBar: a.start as number | undefined,
         lengthBars: a.length as number | undefined,
+        gridBars: a['grid-bars'] as number | undefined,
         grid: a.grid as GridKind | undefined,
         code: a.code as string | undefined,
         patch: a.patch === true ? true : undefined,
@@ -339,6 +342,52 @@ export const OPERATIONS: OperationSpec[] = [
     params: [clip],
     changes: true,
     run: (p, a) => clipRemove(p, { clip: str(a, 'clip') }),
+  },
+  {
+    name: 'note add',
+    description:
+      'Write notes and chords into a melodic grid clip. A pitch already on that step is replaced, which is how to change its length or velocity',
+    params: [
+      clip,
+      {
+        name: 'notes',
+        type: 'string',
+        required: true,
+        description:
+          'step:pitch@length^velocity separated by spaces, e.g. "1:c2@4 5:eb2 9:c3,eb3,g3@8^0.6"; steps are 16ths from 1, length (default 1) and velocity (default 1) are optional',
+      },
+      bar,
+      { name: 'replace', type: 'boolean', description: 'Empty the bar first, or the whole grid without --bar' },
+    ],
+    changes: true,
+    run: (p, a) => noteAdd(p, { clip: str(a, 'clip'), notes: str(a, 'notes'), bar: a.bar as number | undefined, replace: a.replace === true }),
+  },
+  {
+    name: 'note remove',
+    description: 'Remove notes from a melodic grid clip: those matching the bar, step and pitch given, or all',
+    params: [
+      clip,
+      bar,
+      { name: 'step', type: 'number', description: 'Step the note starts on; within the bar when --bar is given' },
+      { name: 'pitch', type: 'string', description: 'Only this pitch' },
+      { name: 'all', type: 'boolean', description: 'Every note' },
+    ],
+    changes: true,
+    run: (p, a) =>
+      noteRemove(p, {
+        clip: str(a, 'clip'),
+        bar: a.bar as number | undefined,
+        step: a.step as number | undefined,
+        pitch: a.pitch as string | undefined,
+        all: a.all === true,
+      }),
+  },
+  {
+    name: 'note list',
+    description: 'The notes of a melodic grid clip, in the notation note add takes',
+    params: [clip],
+    changes: false,
+    run: (p, a) => noteList(p, { clip: str(a, 'clip') }),
   },
   {
     name: 'lane add',

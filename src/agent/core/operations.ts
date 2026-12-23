@@ -246,7 +246,7 @@ export function trackList(project: ProjectDocument): OperationResult {
 // Clips and Lanes
 
 /** Replace one Clip of one Track, returning the new Project. */
-function withClip(project: ProjectDocument, trackId: string, clip: TimelineClip): ProjectDocument {
+export function withClip(project: ProjectDocument, trackId: string, clip: TimelineClip): ProjectDocument {
   return {
     ...project,
     tracks: project.tracks.map((t) =>
@@ -322,20 +322,20 @@ function overlapping(track: Track, start: number, end: number, except?: string) 
 
 /**
  * Change a Clip: rename it, move it (`startBar`), resize it (`lengthBars`), or give it other content
- * (a `grid` of a kind, `code`, or `patch` to play the Track's Patch). New content replaces the old,
+ * (a `grid` of a kind, `code`, or `patch` to play the Track's Patch), or set how many bars its Grid has before it repeats. New content replaces the old,
  * except that asking for the kind of grid the Clip already has keeps it.
  */
 export function clipSet(
   project: ProjectDocument,
-  opts: { clip: string; name?: string; startBar?: number; lengthBars?: number; grid?: GridKind; code?: string; patch?: boolean },
+  opts: { clip: string; name?: string; startBar?: number; lengthBars?: number; grid?: GridKind; gridBars?: number; code?: string; patch?: boolean },
 ): Applied {
   const hit = resolveClip(project, opts.clip);
   if ('failed' in hit) return { project, result: hit.failed };
   const { track, clip } = hit.found;
   const contents = [opts.grid !== undefined, opts.code !== undefined, opts.patch === true].filter(Boolean).length;
   if (contents > 1) return { project, result: failResult('Give one of grid, code or patch, not several') };
-  const changes = [opts.name, opts.startBar, opts.lengthBars].filter((v) => v !== undefined).length + contents;
-  if (!changes) return { project, result: failResult('Nothing to change: give name, start, length, grid, code or patch') };
+  const changes = [opts.name, opts.startBar, opts.lengthBars, opts.gridBars].filter((v) => v !== undefined).length + contents;
+  if (!changes) return { project, result: failResult('Nothing to change: give name, start, length, grid, grid-bars, code or patch') };
   if (opts.startBar !== undefined && (!Number.isInteger(opts.startBar) || opts.startBar < 1)) return { project, result: failResult('start counts from 1') };
   if (opts.lengthBars !== undefined && (!Number.isInteger(opts.lengthBars) || opts.lengthBars < 1)) return { project, result: failResult('length must be 1 or more') };
   if (opts.name !== undefined && !opts.name.trim()) return { project, result: failResult('name must not be empty') };
@@ -375,6 +375,13 @@ export function clipSet(
   } else if (opts.patch) {
     next.mode = 'track';
     said.push("now plays the track's patch");
+  }
+  if (opts.gridBars !== undefined) {
+    const bars = ([1, 2, 4] as const).find((b) => b === opts.gridBars);
+    if (!bars) return { project, result: failResult('grid-bars must be 1, 2 or 4') };
+    if (next.mode !== 'grid' || !next.grid) return { project, result: failResult('grid-bars needs a grid clip; give grid too') };
+    next.grid = { ...next.grid, bars };
+    said.push(`grid of ${bars} bar${bars === 1 ? '' : 's'}`);
   }
 
   const moved: ProjectDocument = {
@@ -440,7 +447,7 @@ function drumTarget(project: ProjectDocument, clipRef: string, laneRef: string):
  * A step counted from 1, either across the whole Grid or (with `bar`) within one bar, in the Grid's own
  * steps (8 or 16 per bar). Returns the 0-based absolute step or a failure.
  */
-function gridStep(grid: ClipGrid, step: number, bar?: number): number | OperationResult {
+export function gridStep(grid: ClipGrid, step: number, bar?: number): number | OperationResult {
   const total = grid.bars * grid.stepsPerBar;
   if (bar !== undefined) {
     if (!Number.isInteger(bar) || bar < 1 || bar > grid.bars) return failResult(`bar must be 1-${grid.bars} in this grid`);

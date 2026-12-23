@@ -105,3 +105,5 @@
   - Erledigt (2026-12-23): Mixer und Projekt (`track set`, `track remove`, `project set`); `render` beachtet jetzt Mute und Solo.
   - Erledigt (2026-12-23): Patch-Module, Effekte, LFOs und Kabel (`module types/list/add/set/lfo/remove/connect/disconnect`). Die Bereiche stehen in `src/types/moduleParams.ts` und müssen zu den Reglern in `AudioModuleNode.tsx` passen.
 - Eigenes npm-Paket mit `bin`.
+
+**Nachgezogen (2026-12-23):** Noten in melodischen Grids (`note add/remove/list`) und `clip set --grid-bars`.

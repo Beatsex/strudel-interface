@@ -132,6 +132,8 @@ npm run agent -- clip set beat.json --clip Beat@1 --grid drums --name Groove   #
 npm run agent -- clip remove beat.json --clip Beat@5
 npm run agent -- lane set-step beat.json --clip Beat@5 --lane sd --step 5
 npm run agent -- lane set-pitch beat.json --clip Beat@5 --lane sbd --step 9 --pitch eb2 --length 4 --text
+npm run agent -- clip set beat.json --clip Bass@1 --grid melodic --grid-bars 2
+npm run agent -- note add beat.json --clip Bass@1 --notes "1:c2@4 7:eb2@2 9:c3,eb3,g3@8^0.6"   # step:pitch@length^velocity
 npm run agent -- track set beat.json --track Beat --volume -4 --pan 20      # dB; also --mute, --solo, --name
 npm run agent -- project set beat.json --bpm 128 --loop 5-8 --bars 16
 npm run agent -- module types beat.json --type filter --text               # parameters and ranges
@@ -141,7 +143,7 @@ npm run agent -- module add beat.json --track Beat --type duck --set duckTarget=
 npm run agent -- help
 ```
 
-Clips are named `Track@bar` (bars count from 1) or by name, lanes by their sound. Modules go by their label, or their type when a patch has one of it. `module add` puts an effect in front of Track Out or behind `--after`; `module set`, `module remove`, `module connect` and `module disconnect` do the rest. Patterns and code with commas or quotes are safest as JSON: `--set '{"pattern": "c3 [e3,g3]"}'`. `track remove` takes a track out with its clips. `project set --bars` never cuts anything: it refuses a length that a clip or the loop does not fit in. `--dry-run` shows the result without writing; a file is only written when the result is a valid project. Exit codes: 0 done, 1 the operation failed, 2 the call was wrong.
+Clips are named `Track@bar` (bars count from 1) or by name, lanes by their sound. Notes count in 16ths from 1, across the grid or within `--bar`; writing a pitch on a step it already has replaces it, `--replace` empties the bar first, and `note list` prints the same notation back. Modules go by their label, or their type when a patch has one of it. `module add` puts an effect in front of Track Out or behind `--after`; `module set`, `module remove`, `module connect` and `module disconnect` do the rest. Patterns and code with commas or quotes are safest as JSON: `--set '{"pattern": "c3 [e3,g3]"}'`. `track remove` takes a track out with its clips. `project set --bars` never cuts anything: it refuses a length that a clip or the loop does not fit in. `--dry-run` shows the result without writing; a file is only written when the result is a valid project. Exit codes: 0 done, 1 the operation failed, 2 the call was wrong.
 
 MCP: `npm run agent:mcp` serves the same operations as tools (`project_new`, `lane_set_step`, …) over stdio. With Claude Code, from this folder:
 
