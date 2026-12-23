@@ -132,10 +132,12 @@ npm run agent -- clip set beat.json --clip Beat@1 --grid drums --name Groove   #
 npm run agent -- clip remove beat.json --clip Beat@5
 npm run agent -- lane set-step beat.json --clip Beat@5 --lane sd --step 5
 npm run agent -- lane set-pitch beat.json --clip Beat@5 --lane sbd --step 9 --pitch eb2 --length 4 --text
+npm run agent -- track set beat.json --track Beat --volume -4 --pan 20      # dB; also --mute, --solo, --name
+npm run agent -- project set beat.json --bpm 128 --loop 5-8 --bars 16
 npm run agent -- help
 ```
 
-Clips are named `Track@bar` (bars count from 1) or by name, lanes by their sound. `--dry-run` shows the result without writing; a file is only written when the result is a valid project. Exit codes: 0 done, 1 the operation failed, 2 the call was wrong.
+Clips are named `Track@bar` (bars count from 1) or by name, lanes by their sound. `track remove` takes a track out with its clips. `project set --bars` never cuts anything: it refuses a length that a clip or the loop does not fit in. `--dry-run` shows the result without writing; a file is only written when the result is a valid project. Exit codes: 0 done, 1 the operation failed, 2 the call was wrong.
 
 MCP: `npm run agent:mcp` serves the same operations as tools (`project_new`, `lane_set_step`, …) over stdio. With Claude Code, from this folder:
 
@@ -152,7 +154,7 @@ npm run agent -- render beat.json --text          # about twice the length of th
 npm run agent -- render beat.json --tracks        # also each track alone (slow)
 ```
 
-It renders the loop offline in Node (`node-web-audio-api` stands in for WebAudio; sample packs are fetched on first use) and writes `<name>.wav`, `<name>-spectrogram.png` and `<name>-analysis.json` to `<name>-render/` next to the project, or to `--out`. The result reads out peak and RMS level, loudness (LUFS), clipped samples, silent stretches (with the bar where they start), the balance between low, mid and high energy, and how many hits sit on the 16th-note grid. The spectrogram runs time left to right and frequency bottom to top, so a model that can see images can look at it. Patterns with `?` or `a|b` choices sound a little different on every render. `npm run test:render` renders a real loop as a smoke test.
+It renders the loop offline in Node (`node-web-audio-api` stands in for WebAudio; sample packs are fetched on first use) and writes `<name>.wav`, `<name>-spectrogram.png` and `<name>-analysis.json` to `<name>-render/` next to the project, or to `--out`. The result reads out peak and RMS level, loudness (LUFS), clipped samples, silent stretches (with the bar where they start), the balance between low, mid and high energy, and how many hits sit on the 16th-note grid. The spectrogram runs time left to right and frequency bottom to top, so a model that can see images can look at it. Muted tracks are silent in the render and solo works as in the app; `--tracks` measures every track either way. Patterns with `?` or `a|b` choices sound a little different on every render. `npm run test:render` renders a real loop as a smoke test.
 
 To listen yourself, open the project file in the app (Import).
 

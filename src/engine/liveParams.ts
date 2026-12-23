@@ -1,4 +1,4 @@
-import type { ProjectDocument } from '../types/project';
+import { isTrackAudible, type ProjectDocument } from '../types/project';
 
 /**
  * Mutable in-memory store for real-time numeric parameters (knobs, faders, mutes, solos).
@@ -22,11 +22,8 @@ class LiveParamStore {
    * from a ProjectDocument into the mutable map.
    */
   syncFromProject(project: ProjectDocument): void {
-    const hasSolo = project.tracks.some((t) => t.mixer.solo);
-
     for (const track of project.tracks) {
-      const isAudible = hasSolo ? track.mixer.solo : !track.mixer.muted;
-      const effectiveGain = isAudible ? track.mixer.gain : 0;
+      const effectiveGain = isTrackAudible(project.tracks, track) ? track.mixer.gain : 0;
       this.values.set(mixerKey(track.id, 'gain'), effectiveGain);
       this.values.set(mixerKey(track.id, 'pan'), track.mixer.pan);
 

@@ -49,12 +49,25 @@ describe('agent CLI', () => {
   it('usage errors exit 2: unknown operation, missing or unknown option, wrong type, existing file', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'pc-agent-'));
     await cli(dir, 'project', 'new', 'p.json');
-    expect((await cli(dir, 'track', 'remove', 'p.json')).err).toContain('Unknown operation');
+    expect((await cli(dir, 'track', 'explode', 'p.json')).err).toContain('Unknown operation');
     expect((await cli(dir, 'track', 'add', 'p.json')).err).toContain('--name is required');
     expect((await cli(dir, 'track', 'add', 'p.json', '--name', 'A', '--colour', 'red')).err).toContain('Unknown option --colour');
     expect((await cli(dir, 'clip', 'add', 'p.json', '--track', 'A', '--start', 'one', '--length', '1')).err).toContain('--start must be a number');
     expect((await cli(dir, 'project', 'new', 'p.json')).err).toContain('--force');
     expect((await cli(dir, 'project', 'new', 'p.json', '--force')).code).toBe(0);
+  });
+
+  it('mixes from the command line: negative dB, mute on and off, and no silent false', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pc-agent-'));
+    await cli(dir, 'project', 'new', 'p.json');
+    await cli(dir, 'track', 'add', 'p.json', '--name', 'Bass');
+    expect((await cli(dir, 'track', 'set', 'p.json', '--track', 'Bass', '--volume', '-6', '--pan', '-30', '--mute')).json().summary).toBe(
+      'Track Bass: volume -6.0 dB, pan L30, muted',
+    );
+    expect((await cli(dir, 'track', 'set', 'p.json', '--track', 'Bass', '--mute', 'false')).json().summary).not.toContain('muted');
+    const odd = await cli(dir, 'track', 'set', 'p.json', '--track', 'Bass', '--mute', 'off');
+    expect(odd.code).toBe(2);
+    expect(odd.err).toContain('--mute must be true or false');
   });
 
   it('refuses to read a file that is not a project', async () => {

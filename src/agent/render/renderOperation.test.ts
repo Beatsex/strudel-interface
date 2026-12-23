@@ -2,8 +2,9 @@ import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe as suite, expect, it } from 'vitest';
-import { clipAdd, projectNew, trackAdd } from '../core/operations';
+import { clipAdd, projectNew, trackAdd, trackSet } from '../core/operations';
 import { OPERATIONS } from '../registry';
+import { asHeard } from './nodeAudio';
 import { describe as describeAnalysis, render } from './renderOperation';
 import type { Analysis } from './analyze';
 
@@ -50,6 +51,14 @@ suite('the render operation', () => {
   it('refuses a project without tracks', async () => {
     const result = await render(base(), { projectPath: '/tmp/none.json' });
     expect(result.ok).toBe(false);
+  });
+
+  it('renders muted and not soloed tracks at gain 0, as the app plays them', () => {
+    let project = trackAdd(trackAdd(base(), { name: 'A' }).project, { name: 'B' }).project;
+    const gains = (p: typeof project) => asHeard(p).tracks.map((t) => t.mixer.gain);
+    expect(gains(trackSet(project, { track: 'A', mute: true }).project)).toEqual([0, 0.75]);
+    project = trackSet(project, { track: 'A', solo: true }).project;
+    expect(gains(project)).toEqual([0.75, 0]);
   });
 
   // Renders for real: loads Strudel and node-web-audio-api and fetches sample packs. Run with RENDER_SMOKE=1.

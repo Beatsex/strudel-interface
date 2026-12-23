@@ -10,9 +10,12 @@ import {
   laneSetStep,
   projectCompile,
   projectNew,
+  projectSet,
   projectShow,
   trackAdd,
   trackList,
+  trackRemove,
+  trackSet,
 } from './core/operations';
 import type { Applied, OperationResult } from './core/result';
 
@@ -50,6 +53,7 @@ export interface RunContext {
 }
 
 const clip: Param = { name: 'clip', type: 'string', required: true, description: 'Clip as Track@bar (bars from 1), clip name or id' };
+const track: Param = { name: 'track', type: 'string', required: true, description: 'Track name or id' };
 const lane: Param = { name: 'lane', type: 'string', required: true, description: 'Lane sound (sd, hh, supersaw) or id' };
 const step: Param = { name: 'step', type: 'number', required: true, description: 'Step from 1 in the grid’s own steps; within the bar when --bar is given' };
 const bar: Param = { name: 'bar', type: 'number', description: 'Bar of the grid, from 1 (for multi-bar grids)' };
@@ -77,6 +81,24 @@ export const OPERATIONS: OperationSpec[] = [
     run: (p) => projectShow(p),
   },
   {
+    name: 'project set',
+    description: 'Change the project’s name, tempo, length or loop',
+    params: [
+      { name: 'name', type: 'string', description: 'New name' },
+      { name: 'bpm', type: 'number', description: 'Tempo, 30-240' },
+      { name: 'bars', type: 'number', description: 'Length in bars; must hold every clip and the loop' },
+      { name: 'loop', type: 'string', description: 'Loop bars like 1-8 (switches the loop on), or on / off' },
+    ],
+    changes: true,
+    run: (p, a) =>
+      projectSet(p, {
+        name: a.name as string | undefined,
+        bpm: a.bpm as number | undefined,
+        bars: a.bars as number | undefined,
+        loop: a.loop as string | undefined,
+      }),
+  },
+  {
     name: 'project compile',
     description: 'The whole project as Strudel code, checked by the parser',
     params: [],
@@ -94,8 +116,37 @@ export const OPERATIONS: OperationSpec[] = [
     run: (p, a) => trackAdd(p, { name: str(a, 'name'), kind: a.kind as NewTrackKind | undefined }),
   },
   {
+    name: 'track set',
+    description: 'Rename a track or set its mixer strip: volume, pan, mute, solo',
+    params: [
+      track,
+      { name: 'name', type: 'string', description: 'New unique name' },
+      { name: 'volume', type: 'number', description: 'Fader in dB, -60 to 6; 0 is unity, new tracks start at -2.5' },
+      { name: 'pan', type: 'number', description: '-100 (left) to 100 (right), 0 is the centre' },
+      { name: 'mute', type: 'boolean', description: 'Mute, or false to unmute' },
+      { name: 'solo', type: 'boolean', description: 'Solo, or false to unsolo' },
+    ],
+    changes: true,
+    run: (p, a) =>
+      trackSet(p, {
+        track: str(a, 'track'),
+        name: a.name as string | undefined,
+        volume: a.volume as number | undefined,
+        pan: a.pan as number | undefined,
+        mute: a.mute as boolean | undefined,
+        solo: a.solo as boolean | undefined,
+      }),
+  },
+  {
+    name: 'track remove',
+    description: 'Remove a track with its patch and clips',
+    params: [track],
+    changes: true,
+    run: (p, a) => trackRemove(p, { track: str(a, 'track') }),
+  },
+  {
     name: 'track list',
-    description: 'Every track with its kind, orbit and clips',
+    description: 'Every track with its kind, orbit, mixer strip and clips',
     params: [],
     changes: false,
     run: (p) => trackList(p),
@@ -118,7 +169,7 @@ export const OPERATIONS: OperationSpec[] = [
     name: 'clip add',
     description: 'Add a grid, code or patch clip to a track',
     params: [
-      { name: 'track', type: 'string', required: true, description: 'Track name or id' },
+      track,
       { name: 'start', type: 'number', required: true, description: 'First bar, from 1' },
       { name: 'length', type: 'number', required: true, description: 'Length in bars' },
       { name: 'grid', type: 'string', oneOf: ['drums', 'melodic'], description: 'Make a step grid of this kind' },
@@ -220,6 +271,8 @@ export function checkArgs(spec: OperationSpec, raw: Record<string, unknown>): { 
       if (!Number.isFinite(n)) return { error: `--${param.name} must be a number` };
       args[param.name] = n;
     } else if (param.type === 'boolean') {
+      // Anything else (`--mute off`) must not quietly mean false
+      if (![true, false, 'true', 'false'].includes(value as boolean | string)) return { error: `--${param.name} must be true or false` };
       args[param.name] = value === true || value === 'true';
     } else {
       const s = String(value);

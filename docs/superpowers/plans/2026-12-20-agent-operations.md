@@ -102,4 +102,6 @@
 
 - Die laufende DAW live bedienen (Stufe 2).
 - Patch-Module, Mixer, Effekte und Arrangement-Bearbeitung über Operations (folgen einzeln nach dem Durchstich).
+  - Erledigt (2026-12-23): Mixer und Projekt (`track set`, `track remove`, `project set`); `render` beachtet jetzt Mute und Solo.
+  - Offen: Patch-Module und Effekte.
 - Eigenes npm-Paket mit `bin`.

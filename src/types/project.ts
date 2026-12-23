@@ -332,6 +332,11 @@ export interface ProjectDocument {
   exportVisuals?: boolean;
 }
 
+/** Whether a Track sounds in the mix: while any Track is soloed only soloed ones do, otherwise all but the muted. */
+export function isTrackAudible(tracks: Track[], track: Track): boolean {
+  return tracks.some((t) => t.mixer.solo) ? track.mixer.solo : !track.mixer.muted;
+}
+
 /**
  * Trust-boundary validation for user-imported project JSON files.
  */
