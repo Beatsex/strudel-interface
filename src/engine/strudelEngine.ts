@@ -9,7 +9,6 @@ import { transpiler } from '@strudel/transpiler';
 import * as strudelWebaudio from '@strudel/webaudio';
 import {
   aliasBank,
-  getAnalyzerData,
   getAudioContext,
   getSuperdoughAudioController,
   initAudio,
@@ -22,7 +21,8 @@ import {
   webaudioOutput,
 } from '@strudel/webaudio';
 import { liveParams, mixerKey } from './liveParams';
-import { createMasterTap, stripAnalyzers, type MasterTap } from './stripAnalyzers';
+import { METER_FFT_SIZE, createStereoTap, stripAnalyzers, type StereoTap } from './stripAnalyzers';
+import { DB_FLOOR, SILENT_LEVEL, nextLevel, type TrackLevel } from './meterMath';
 import { renderWav } from './renderWav';
 import { catalogFromSoundMap, type SampleSound } from './sampleCatalog';
 
@@ -30,7 +30,7 @@ export interface EngineTelemetry {
   cycle: number;
   isPlaying: boolean;
   /** Per-track sample peak, linear (1 = 0 dBFS), capped at 2 (+6 dB) like the fader. */
-  trackLevels: Record<string, number>;
+  trackLevels: Record<string, TrackLevel>;
   trackActivity: Record<string, number>;
   masterWave: Float32Array | null;
 }
@@ -66,6 +66,14 @@ class StrudelEngine {
   private statusListeners = new Set<StatusListener>();
   private trackedIds: string[] = [];
   private trackLastTrigger = new Map<string, number>();
+  /** Which track last played on each orbit; a track's parallel branches can use several. */
+  private orbitOwner = new Map<number, string>();
+  private orbitTaps = new Map<number, StereoTap>();
+  private trackLevels = new Map<string, TrackLevel>();
+  private meterL = new Float32Array(METER_FFT_SIZE);
+  private meterR = new Float32Array(METER_FFT_SIZE);
+  private tapBuffer = new Float32Array(METER_FFT_SIZE);
+  private lastMeterMs = 0;
   private rafId: number | null = null;
 
   async ensureScope(): Promise<void> {
@@ -118,6 +126,7 @@ class StrudelEngine {
         const analyzerId = hap?.value?.analyze;
         if (typeof analyzerId === 'string') {
           this.trackLastTrigger.set(analyzerId, performance.now());
+          this.orbitOwner.set(Number(hap.value.orbit ?? 1), analyzerId);
         }
         try {
           webaudioOutput(hap, time, cps);
@@ -202,22 +211,53 @@ class StrudelEngine {
     setMultiChannelOrbits(enabled);
   }
 
-  private masterTap: MasterTap | null = null;
+  private masterTap: StereoTap | null = null;
 
   /**
    * Left/right analysers on the master output, or null before audio starts.
    * Superdough builds a fresh output node whenever it resets its global effects (every eval),
    * so the tap is re-attached whenever that node changed.
    */
-  getMasterTap(): MasterTap | null {
+  getMasterTap(): StereoTap | null {
     if (!this.audioReady) return null;
     const node = getSuperdoughAudioController()?.output?.destinationGain;
     if (!node) return null;
     if (this.masterTap?.source !== node) {
       this.masterTap?.dispose();
-      this.masterTap = createMasterTap(getAudioContext(), node);
+      this.masterTap = createStereoTap(getAudioContext(), node);
     }
     return this.masterTap;
+  }
+
+  /**
+   * Add up what a track puts out on its orbits, after their reverb, delay and ducking, in the meter
+   * buffers. Superdough replaces its orbits on a reset, so each tap follows its orbit's current node.
+   */
+  private readTrackOutput(trackId: string): void {
+    this.meterL.fill(0);
+    this.meterR.fill(0);
+    const nodes = getSuperdoughAudioController()?.nodes;
+    for (const [orbit, owner] of this.orbitOwner) {
+      const source = nodes?.[orbit]?.output;
+      if (owner !== trackId || !source) continue;
+      let tap = this.orbitTaps.get(orbit);
+      if (tap?.source !== source) {
+        tap?.dispose();
+        tap = createStereoTap(getAudioContext(), source);
+        this.orbitTaps.set(orbit, tap);
+      }
+      tap.left.getFloatTimeDomainData(this.tapBuffer);
+      for (let i = 0; i < METER_FFT_SIZE; i++) this.meterL[i] += this.tapBuffer[i];
+      tap.right.getFloatTimeDomainData(this.tapBuffer);
+      for (let i = 0; i < METER_FFT_SIZE; i++) this.meterR[i] += this.tapBuffer[i];
+    }
+  }
+
+  /** Forget a track's highest peak. */
+  resetPeak(trackId: string): void {
+    const level = this.trackLevels.get(trackId);
+    if (level) this.trackLevels.set(trackId, { ...level, peak: DB_FLOOR });
+    this.emitTelemetryFrame();
   }
 
   /** The pattern currently loaded in the scheduler, for visualizers. */
@@ -268,6 +308,7 @@ class StrudelEngine {
 
   setTrackedIds(ids: string[]): void {
     this.trackedIds = ids;
+    for (const id of this.trackLevels.keys()) if (!ids.includes(id)) this.trackLevels.delete(id);
   }
 
   setBpm(bpm: number, beatsPerCycle = 4): void {
@@ -328,6 +369,7 @@ class StrudelEngine {
     // Respect actual scheduler state so eval failures do not leave UI stuck on STOP
     this.isPlaying = Boolean(engine.state?.started);
     if (this.isPlaying) {
+      this.trackLevels.clear();
       this.startTelemetryLoop();
     }
     this.emitStatus();
@@ -492,7 +534,9 @@ class StrudelEngine {
     if (this.rafId !== null) return;
     const tick = () => {
       this.emitTelemetryFrame();
-      if (this.isPlaying && this.telemetryListeners.size > 0) {
+      // After Stop the meters keep following the reverb and delay tails until they are silent
+      const sounding = [...this.trackLevels.values()].some((v) => Math.max(v.l, v.r) > DB_FLOOR);
+      if ((this.isPlaying || sounding) && this.telemetryListeners.size > 0) {
         this.rafId = requestAnimationFrame(tick);
       } else {
         this.rafId = null;
@@ -506,34 +550,28 @@ class StrudelEngine {
     const relativeCycle = this.isPlaying ? Math.max(0, nowCycle - this.playOriginCycle) : this.cueCycle;
     const nowMs = performance.now();
 
-    const trackLevels: Record<string, number> = {};
+    const dt = (nowMs - this.lastMeterMs) / 1000;
+    this.lastMeterMs = nowMs;
+
+    const trackLevels: Record<string, TrackLevel> = {};
     const trackActivity: Record<string, number> = {};
-    let masterWave: Float32Array | null = null;
+    let masterWave: Float32Array<ArrayBuffer> | null = null;
+    const master = this.isPlaying ? this.getMasterTap() : null;
+    if (master) {
+      masterWave = new Float32Array(METER_FFT_SIZE);
+      master.left.getFloatTimeDomainData(masterWave);
+      master.right.getFloatTimeDomainData(this.tapBuffer);
+      for (let i = 0; i < METER_FFT_SIZE; i++) masterWave[i] = (masterWave[i] + this.tapBuffer[i]) / 2;
+    }
 
     for (const trackId of this.trackedIds) {
-      let peak = 0;
-      if (this.isPlaying && this.audioReady) {
-        try {
-          const data = getAnalyzerData('time', trackId);
-          if (data && data.length > 0) {
-            for (let i = 0; i < data.length; i += 4) {
-              const abs = Math.abs(data[i]);
-              if (abs > peak) peak = abs;
-            }
-            if (!masterWave) {
-              masterWave = new Float32Array(data);
-            } else {
-              const len = Math.min(masterWave.length, data.length);
-              for (let i = 0; i < len; i++) {
-                masterWave[i] += data[i];
-              }
-            }
-          }
-        } catch {
-          // Analyser not yet allocated for this track
-        }
+      let level = SILENT_LEVEL;
+      if (this.audioReady) {
+        this.readTrackOutput(trackId);
+        level = nextLevel(this.trackLevels.get(trackId) ?? SILENT_LEVEL, this.meterL, this.meterR, dt);
       }
-      trackLevels[trackId] = Math.min(2, peak);
+      this.trackLevels.set(trackId, level);
+      trackLevels[trackId] = level;
 
       const lastTrig = this.trackLastTrigger.get(trackId) ?? 0;
       const elapsed = nowMs - lastTrig;

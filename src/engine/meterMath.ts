@@ -53,11 +53,36 @@ export function holdPeak(prev: number, current: number, dtSeconds: number, rateD
   return Math.max(current, prev - rateDbPerS * dtSeconds);
 }
 
+/** One track's level in dBFS per channel, plus the highest peak since playback started or the last reset. */
+export interface TrackLevel {
+  l: number;
+  r: number;
+  peak: number;
+}
+
+export const SILENT_LEVEL: TrackLevel = { l: DB_FLOOR, r: DB_FLOOR, peak: DB_FLOOR };
+
+/** Next meter reading from one stereo block: rises at once, falls 24 dB per second. */
+export function nextLevel(prev: TrackLevel, left: ArrayLike<number>, right: ArrayLike<number>, dtSeconds: number): TrackLevel {
+  const l = toDb(peakRms(left).peak);
+  const r = toDb(peakRms(right).peak);
+  return {
+    l: holdPeak(prev.l, l, dtSeconds, 24),
+    r: holdPeak(prev.r, r, dtSeconds, 24),
+    peak: Math.max(prev.peak, l, r),
+  };
+}
+
+/** Position 0..1 on the track meters, which run evenly in dB from -60 to +6. */
+export const meterUnit = (db: number): number => dbToUnit(db, -60, 6);
+
 /** Map dB in [lo, hi] to 0..1. */
 export function dbToUnit(db: number, lo = -90, hi = 0): number {
   return Math.min(1, Math.max(0, (db - lo) / (hi - lo)));
 }
 
 export function formatMeterDb(db: number): string {
-  return db <= DB_FLOOR ? '−∞' : `${db < 0 ? '−' : '+'}${Math.abs(db).toFixed(1)}`;
+  if (db <= DB_FLOOR) return '−∞';
+  const text = Math.abs(db).toFixed(1);
+  return text === '0.0' ? text : `${db < 0 ? '−' : '+'}${text}`;
 }

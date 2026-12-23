@@ -1,8 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Code2, Drum, Minus, Music, Plus, Trash2 } from 'lucide-react';
 import { strudelEngine } from '../../engine/strudelEngine';
-import { useTrackTelemetry } from '../../engine/useTrackTelemetry';
-import { gainToFader } from '../../engine/units';
+import { meterUnit } from '../../engine/meterMath';
+import { useTrackActivity, useTrackLevel } from '../../engine/useTrackTelemetry';
 import { droppedSample, isSampleDrag } from '../Browser/dnd';
 import { HFader } from '../ui/HFader';
 import { Knob } from '../ui/Knob';
@@ -64,7 +64,7 @@ interface ArrangementTimelineProps {
 }
 
 const TrackActivityDot: React.FC<{ trackId: string; color: string }> = ({ trackId, color }) => {
-  const { activity } = useTrackTelemetry(trackId);
+  const activity = useTrackActivity(trackId);
   return (
     <span
       className="w-2 h-2 rounded-full shrink-0 transition-colors"
@@ -76,14 +76,15 @@ const TrackActivityDot: React.FC<{ trackId: string; color: string }> = ({ trackI
 };
 
 const TrackMiniMeter: React.FC<{ trackId: string; color: string }> = ({ trackId, color }) => {
-  const { level } = useTrackTelemetry(trackId);
+  const { l, r } = useTrackLevel(trackId);
+  const db = Math.max(l, r);
   return (
     <div className="mt-1 h-1 w-full studio-well rounded-full overflow-hidden">
       <div
-        className="h-full w-full rounded-full origin-left transition-transform duration-75"
+        className="h-full w-full rounded-full origin-left"
         style={{
-          transform: `scaleX(${Math.round(gainToFader(level) * 100) / 100})`,
-          backgroundColor: level >= 1 ? '#f87171' : color,
+          transform: `scaleX(${meterUnit(db)})`,
+          backgroundColor: db >= 0 ? '#f87171' : color,
         }}
       />
     </div>
