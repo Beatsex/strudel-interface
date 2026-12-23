@@ -1,7 +1,8 @@
 import React, { useEffect, useRef } from 'react';
+import { METER_FFT_SIZE } from '../../engine/stripAnalyzers';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useTheme } from '../../theme';
-import { avgDb, correlation, dbToUnit, formatMeterDb, freqToUnit, holdPeak, peakRms, toDb, unitToBin } from './meterMath';
+import { DB_FLOOR, avgDb, correlation, dbToUnit, formatMeterDb, freqToUnit, holdPeak, peakRms, toDb, unitToBin } from '../../engine/meterMath';
 
 const SPEC_LO = -84;
 const SPEC_HI = -6;
@@ -86,7 +87,7 @@ export const MiniMetersDock: React.FC = () => {
 
   useEffect(() => {
     const colors = readColors(); // re-read when the theme changes (effect re-runs)
-    const N = 2048;
+    const N = METER_FFT_SIZE;
     const l = new Float32Array(N);
     const r = new Float32Array(N);
     const fl = new Float32Array(N / 2);
@@ -98,7 +99,7 @@ export const MiniMetersDock: React.FC = () => {
     let corr = 1;
     let lastT = performance.now();
     let raf = 0;
-    const lvl = { pl: METER_LO, pr: METER_LO, hl: METER_LO, hr: METER_LO, rl: METER_LO, rr: METER_LO };
+    const lvl = { pl: DB_FLOOR, pr: DB_FLOOR, hl: DB_FLOOR, hr: DB_FLOOR, rl: 0, rr: 0 };
 
     const setClip = (on: boolean) => {
       clipped.current = on;
@@ -309,10 +310,13 @@ export const MiniMetersDock: React.FC = () => {
       if (lv) {
         const { ctx, w, h } = lv;
         const rise = (prev: number, cur: number, fall: number) => (cur > prev ? cur : Math.max(cur, prev - fall * dt));
-        lvl.pl = rise(lvl.pl, Math.max(METER_LO, toDb(pl.peak)), 24);
-        lvl.pr = rise(lvl.pr, Math.max(METER_LO, toDb(pr.peak)), 24);
-        lvl.rl += (Math.max(METER_LO, toDb(pl.rms)) - lvl.rl) * Math.min(1, dt * 6);
-        lvl.rr += (Math.max(METER_LO, toDb(pr.rms)) - lvl.rr) * Math.min(1, dt * 6);
+        lvl.pl = rise(lvl.pl, toDb(pl.peak), 24);
+        lvl.pr = rise(lvl.pr, toDb(pr.peak), 24);
+        // RMS averages power over about 300 ms; averaging dB values would read too low
+        lvl.rl += (pl.rms ** 2 - lvl.rl) * Math.min(1, dt / 0.3);
+        lvl.rr += (pr.rms ** 2 - lvl.rr) * Math.min(1, dt / 0.3);
+        const rmsL = toDb(Math.sqrt(lvl.rl));
+        const rmsR = toDb(Math.sqrt(lvl.rr));
         lvl.hl = holdPeak(lvl.hl, lvl.pl, dt, 6);
         lvl.hr = holdPeak(lvl.hr, lvl.pr, dt, 6);
         ctx.fillStyle = colors.well;
@@ -334,8 +338,8 @@ export const MiniMetersDock: React.FC = () => {
         }
         const barW = Math.floor((w - 22) / 2);
         const bars: [number, number, number][] = [
-          [lvl.pl, lvl.rl, lvl.hl],
-          [lvl.pr, lvl.rr, lvl.hr],
+          [lvl.pl, rmsL, lvl.hl],
+          [lvl.pr, rmsR, lvl.hr],
         ];
         bars.forEach(([peak, rms, hold], i) => {
           const x = 2 + i * (barW + 2);
@@ -357,7 +361,9 @@ export const MiniMetersDock: React.FC = () => {
         ctx.fillStyle = colors.text;
         ctx.font = '9px ui-monospace, monospace';
         const peakMax = Math.max(lvl.hl, lvl.hr);
-        ctx.fillText(peakMax <= METER_LO ? '−∞' : formatMeterDb(peakMax), (w - 16) / 2, h - 2);
+        ctx.fillText(`P ${formatMeterDb(peakMax)}`, w / 4, h - 2);
+        ctx.fillStyle = colors.muted;
+        ctx.fillText(`R ${formatMeterDb(Math.max(rmsL, rmsR))}`, (w * 3) / 4, h - 2);
         ctx.textAlign = 'left';
       }
     };
@@ -376,8 +382,8 @@ export const MiniMetersDock: React.FC = () => {
       <canvas ref={waveRef} aria-label="Waveform, coloured by frequency band" className="flex-[2] min-w-0 h-full rounded-sm" />
       <canvas ref={specRef} aria-label="Spectrum" className="flex-[3] min-w-0 h-full rounded-sm" />
       <canvas ref={scopeRef} aria-label="Stereometer and phase correlation" className="w-[80px] h-full shrink-0 rounded-sm" />
-      <div className="w-[64px] h-full shrink-0 flex flex-col gap-1">
-        <canvas ref={levelRef} aria-label="Peak and RMS level, left and right" className="w-full flex-1 min-h-0 rounded-sm" />
+      <div className="w-[96px] h-full shrink-0 flex flex-col gap-1">
+        <canvas ref={levelRef} aria-label="Peak and RMS level in dBFS, left and right" title="P: peak, R: RMS over 300 ms, both in dBFS" className="w-full flex-1 min-h-0 rounded-sm" />
         <button
           ref={clipRef}
           type="button"

@@ -1,24 +1,52 @@
 import React from 'react';
-import { useTrackTelemetry } from '../../engine/useTrackTelemetry';
+import { formatMeterDb, meterUnit } from '../../engine/meterMath';
+import { strudelEngine } from '../../engine/strudelEngine';
+import { useTrackLevel } from '../../engine/useTrackTelemetry';
 import { useProjectStore } from '../../store/useProjectStore';
 import { faderToGain, formatDb, gainToFader } from '../../engine/units';
 
 const DB_TICKS = [6, 0, -6, -12, -24, -48];
 
-const ChannelMeter: React.FC<{ trackId: string; color: string }> = ({ trackId, color }) => {
-  const { level } = useTrackTelemetry(trackId);
+const METER_TICKS = [0, -12, -24, -36, -48];
+
+/** Left and right peak level on an even dB scale, with the highest peak so far on top. */
+const ChannelMeter: React.FC<{ trackId: string; trackName: string; color: string }> = ({ trackId, trackName, color }) => {
+  const { l, r, peak } = useTrackLevel(trackId);
   return (
-    <div className="w-2.5 h-full studio-well rounded-sm border border-transparent p-0.5 flex flex-col justify-end overflow-hidden">
-      <div
-        className="w-full rounded-[1px] transition-all duration-75"
-        style={{
-          height: `${Math.round(gainToFader(level) * 100)}%`,
-          background:
-            level >= 1
-              ? 'linear-gradient(to top, #34d399, #f59e0b, #f87171)'
-              : `linear-gradient(to top, ${color}88, ${color})`,
+    <div className="h-full flex flex-col items-center gap-1">
+      <button
+        type="button"
+        title="Highest peak in dBFS since Play; click to reset"
+        aria-label={`${trackName} highest peak ${formatMeterDb(peak)} dB, click to reset`}
+        onClick={(e) => {
+          e.stopPropagation();
+          strudelEngine.resetPeak(trackId);
         }}
-      />
+        className={`w-9 rounded-sm text-[10px] font-mono tabular-nums cursor-pointer ${
+          peak >= 0 ? 'bg-red-500 text-white' : 'studio-well text-zinc-300'
+        }`}
+      >
+        {formatMeterDb(peak)}
+      </button>
+      <div className="flex-1 min-h-0 flex gap-1" aria-hidden="true">
+        <div className="flex gap-px studio-well rounded-sm overflow-hidden">
+          {[l, r].map((db, i) => (
+            <div key={i} className="relative w-1.5 h-full">
+              <div
+                className="absolute inset-x-0 bottom-0"
+                style={{ height: `${meterUnit(db) * 100}%`, backgroundColor: db >= 0 ? '#f87171' : color }}
+              />
+            </div>
+          ))}
+        </div>
+        <div className="relative w-4 text-[8px] leading-none font-mono text-zinc-400">
+          {METER_TICKS.map((db) => (
+            <span key={db} className="absolute left-0 -translate-y-1/2" style={{ top: `${(1 - meterUnit(db)) * 100}%` }}>
+              {Math.abs(db)}
+            </span>
+          ))}
+        </div>
+      </div>
     </div>
   );
 };
@@ -57,7 +85,7 @@ export const TrackMixerDock: React.FC = () => {
             <div
               key={track.id}
               onClick={() => selectTrack(track.id)}
-              className={`w-[70px] shrink-0 rounded-md flex flex-col justify-between p-1.5 cursor-pointer transition-colors ${
+              className={`w-[84px] shrink-0 rounded-md flex flex-col justify-between p-1.5 cursor-pointer transition-colors ${
                 isSelected
                   ? 'bg-[var(--surface-3)]'
                   : 'bg-[var(--surface-2)] hover:bg-[var(--surface-3)]'
@@ -126,7 +154,7 @@ export const TrackMixerDock: React.FC = () => {
                   />
                 </div>
 
-                <ChannelMeter trackId={track.id} color={track.color} />
+                <ChannelMeter trackId={track.id} trackName={track.name} color={track.color} />
               </div>
 
               {/* Gain readout & Mute/Solo */}

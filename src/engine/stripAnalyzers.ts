@@ -6,8 +6,8 @@ export function stripAnalyzers(code: string): string {
   return code.replace(/\.analyze\((?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\)/g, '');
 }
 
-/** Stereo tap on the master bus: left and right analysers for the MiniMeters. */
-export interface MasterTap {
+/** Left and right analysers on one bus: the master output or a track's orbit. */
+export interface StereoTap {
   left: AnalyserNode;
   right: AnalyserNode;
   sampleRate: number;
@@ -16,14 +16,15 @@ export interface MasterTap {
   dispose: () => void;
 }
 
-export const MASTER_FFT_SIZE = 2048;
+/** 85 ms at 48 kHz, so a slow frame does not make the meters miss a peak. */
+export const METER_FFT_SIZE = 4096;
 
 /** source -> ChannelSplitter(2) -> one AnalyserNode per side. Reads only; nothing is routed on to the output. */
-export function createMasterTap(ctx: BaseAudioContext, source: AudioNode): MasterTap {
+export function createStereoTap(ctx: BaseAudioContext, source: AudioNode): StereoTap {
   const splitter = ctx.createChannelSplitter(2);
   const make = () => {
     const a = ctx.createAnalyser();
-    a.fftSize = MASTER_FFT_SIZE;
+    a.fftSize = METER_FFT_SIZE;
     a.smoothingTimeConstant = 0;
     return a;
   };

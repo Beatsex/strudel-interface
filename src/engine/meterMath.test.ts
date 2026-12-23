@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { avgDb, correlation, dbToUnit, formatMeterDb, freqToUnit, holdPeak, peakRms, toDb, unitToBin } from './meterMath';
+import { SILENT_LEVEL, avgDb, correlation, dbToUnit, formatMeterDb, freqToUnit, holdPeak, meterUnit, nextLevel, peakRms, toDb, unitToBin } from './meterMath';
 
 const sine = (n: number, amp = 1, phase = 0) => Float32Array.from({ length: n }, (_, i) => amp * Math.sin((2 * Math.PI * i) / 64 + phase));
 
@@ -39,5 +39,16 @@ describe('meterMath', () => {
   it('scales dB to 0..1', () => {
     expect(dbToUnit(-45)).toBeCloseTo(0.5);
     expect(dbToUnit(10)).toBe(1);
+  });
+  it('reads both channels in dBFS, falls 24 dB per second and holds the highest peak', () => {
+    const hit = nextLevel(SILENT_LEVEL, sine(1024, 0.5), sine(1024, 0.25), 0.016);
+    expect(hit.l).toBeCloseTo(-6.02, 1);
+    expect(hit.r).toBeCloseTo(-12.04, 1);
+    const later = nextLevel(hit, new Float32Array(8), new Float32Array(8), 0.5);
+    expect(later.l).toBeCloseTo(hit.l - 12);
+    expect(later.peak).toBe(hit.peak);
+    expect(meterUnit(6)).toBe(1);
+    expect(meterUnit(-60)).toBe(0);
+    expect(formatMeterDb(-0.04)).toBe('0.0');
   });
 });

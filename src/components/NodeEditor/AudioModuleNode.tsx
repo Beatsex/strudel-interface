@@ -2,8 +2,9 @@ import React from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { AlertTriangle, Play, Power, X } from 'lucide-react';
 import { strudelEngine } from '../../engine/strudelEngine';
-import { useTrackTelemetry } from '../../engine/useTrackTelemetry';
-import { formatSeconds, gainToFader } from '../../engine/units';
+import { formatMeterDb, meterUnit } from '../../engine/meterMath';
+import { useTrackActivity, useTrackLevel } from '../../engine/useTrackTelemetry';
+import { formatSeconds } from '../../engine/units';
 import { useProjectStore } from '../../store/useProjectStore';
 import { MODULE_PARAMS, type ParamName } from '../../types/moduleParams';
 import { SYNTH_SOUNDS, firstToken, voiceControls, voiceLabel } from './instruments';
@@ -453,6 +454,23 @@ function ChoiceRow<T extends string>({
   );
 }
 
+/** Its own component, so the moving level re-renders the meter and not every module in the patch. */
+const TrackOutMeter: React.FC<{ trackId: string; color: string }> = ({ trackId, color }) => {
+  const { l, r } = useTrackLevel(trackId);
+  const db = Math.max(l, r);
+  return (
+    <div className="flex items-center gap-2">
+      <div className="h-2 flex-1 studio-well rounded-full overflow-hidden border border-transparent">
+        <div
+          className="h-full rounded-full"
+          style={{ width: `${meterUnit(db) * 100}%`, backgroundColor: db >= 0 ? '#f87171' : color }}
+        />
+      </div>
+      <span className="w-14 text-right text-[10px] font-mono text-zinc-300 tabular-nums">{formatMeterDb(db)} dB</span>
+    </div>
+  );
+};
+
 export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
   const {
     trackId,
@@ -463,7 +481,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
     overwrites,
   } = data as AudioNodeData;
 
-  const { level: trackLevel, activity: trackActivity } = useTrackTelemetry(trackId);
+  const trackActivity = useTrackActivity(trackId);
 
   const updateNodeParam = useProjectStore((s) => s.updateNodeParam);
   const toggleNodeBypass = useProjectStore((s) => s.toggleNodeBypass);
@@ -1962,15 +1980,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                   Orbit {trackOrbit}
                 </span>
               </div>
-              <div className="h-2 w-full studio-well rounded-full overflow-hidden border border-transparent">
-                <div
-                  className="h-full rounded-full transition-all duration-75"
-                  style={{
-                    width: `${Math.round(gainToFader(trackLevel) * 100)}%`,
-                    backgroundColor: trackLevel >= 1 ? '#f87171' : trackColor,
-                  }}
-                />
-              </div>
+              <TrackOutMeter trackId={trackId} color={trackColor} />
               <span className="text-[10px] text-zinc-400">
                 Mix gain, pan &amp; mute controlled live in Mixer
               </span>

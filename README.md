@@ -28,7 +28,7 @@ No install, no account.
 
 ![Piano roll on a synth lane with a chord progression stamped across one bar](docs/screenshots/piano-roll.png)
 
-**Mix.** Faders read in dB with 0 dB at unity and +6 dB of headroom, plus pan, mute, solo and level meters. Envelope times show in ms or s. Faders and knobs respond to MIDI learn, and changes apply while the music plays.
+**Mix.** Faders read in dB with 0 dB at unity and +6 dB of headroom, plus pan, mute, solo and stereo peak meters in dBFS. The meters show each track's real output, after its reverb, delay and sidechain; the number on top holds the highest peak since Play (click to reset). Envelope times show in ms or s. Faders and knobs respond to MIDI learn, and changes apply while the music plays.
 
 **Find sounds.** Browse and search the 1,350 sounds in the default sample packs, preview them, and copy their names. Add your own audio files or any Strudel sample pack (`github:user/repo` or a `strudel.json` URL).
 
