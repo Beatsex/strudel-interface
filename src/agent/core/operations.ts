@@ -2,10 +2,12 @@ import { transpiler } from '@strudel/transpiler';
 import { compileProject } from '../../compiler/compileProject';
 import { clonePreset, emptyProject, PRESET_PROJECTS } from '../../store/presets';
 import { createTrack, type NewTrackKind } from '../../store/newTrack';
+import { formatDb } from '../../engine/units';
 import { noteMidi } from '../../compiler/clipPreview';
 import { DEFAULT_LENGTH, DEFAULT_PITCH, isPolyLane, setStep, updateLane } from '../../compiler/lane';
 import {
   createDefaultGrid,
+  isTrackAudible,
   type ClipGrid,
   type DrumLane,
   type GridKind,
@@ -55,8 +57,24 @@ export function trackKind(track: Track): string {
   return 'custom';
 }
 
+/** Pan as the app's mixer counts it: -100 (left) to 100 (right). */
+const panPercent = (pan: number) => Math.round((pan - 0.5) * 200);
+
+/** "volume -2.5 dB, pan L30, muted"; a centred pan is left out. */
+function describeMixer({ mixer }: Track): string {
+  const pan = panPercent(mixer.pan);
+  return [
+    `volume ${formatDb(mixer.gain).replace('−', '-')}`,
+    pan ? `pan ${pan < 0 ? 'L' : 'R'}${Math.abs(pan)}` : '',
+    mixer.muted ? 'muted' : '',
+    mixer.solo ? 'solo' : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
 const describeTrack = (t: Track) =>
-  `${t.name} (${trackKind(t)}, orbit ${t.orbit}${t.mixer.muted ? ', muted' : ''}): ` +
+  `${t.name} (${trackKind(t)}, orbit ${t.orbit}, ${describeMixer(t)}): ` +
   (t.clips.length
     ? t.clips.map((c) => `${c.name} bars ${c.startBar + 1}-${c.startBar + c.lengthBars} [${c.mode}]`).join(', ')
     : 'no clips');
@@ -84,11 +102,58 @@ export function projectNew(opts: { preset?: string; name?: string } = {}): Appli
   };
 }
 
+/** `1-8`, `on` or `off` as loop fields, or null when it is none of these. */
+function parseLoop(text: string): Partial<Pick<ProjectDocument, 'loopStart' | 'loopEnd' | 'loopEnabled'>> | null {
+  const key = text.trim().toLowerCase();
+  if (key === 'on' || key === 'off') return { loopEnabled: key === 'on' };
+  const range = /^(\d+)\s*-\s*(\d+)$/.exec(key);
+  if (!range) return null;
+  const [first, last] = [Number(range[1]), Number(range[2])];
+  return first >= 1 && last >= first ? { loopStart: first - 1, loopEnd: last, loopEnabled: true } : null;
+}
+
+/**
+ * Change the Project itself: name, tempo, length in bars, and the loop (`1-8` sets and switches it on,
+ * `on`/`off` keep its bars). It never cuts Clips or the loop: a length that would is refused.
+ */
+export function projectSet(project: ProjectDocument, opts: { name?: string; bpm?: number; bars?: number; loop?: string }): Applied {
+  const fail = (...args: Parameters<typeof failResult>): Applied => ({ project, result: failResult(...args) });
+  if ([opts.name, opts.bpm, opts.bars, opts.loop].every((v) => v === undefined)) return fail('Nothing to change: give name, bpm, bars or loop');
+  if (opts.name !== undefined && !opts.name.trim()) return fail('name must not be empty');
+  if (opts.bpm !== undefined && (!Number.isInteger(opts.bpm) || opts.bpm < 30 || opts.bpm > 240)) return fail('bpm must be a whole number from 30 to 240');
+  if (opts.bars !== undefined && (!Number.isInteger(opts.bars) || opts.bars < 1)) return fail('bars must be 1 or more');
+  const loop = opts.loop === undefined ? {} : parseLoop(opts.loop);
+  if (!loop) return fail(`loop must be bars like 1-8, on or off, not "${opts.loop}"`);
+
+  const next: ProjectDocument = {
+    ...project,
+    ...loop,
+    name: opts.name?.trim() ?? project.name,
+    bpm: opts.bpm ?? project.bpm,
+    totalBars: opts.bars ?? project.totalBars,
+  };
+  const cut = next.tracks.flatMap((t) =>
+    t.clips
+      .filter((c) => c.startBar + c.lengthBars > next.totalBars)
+      .map((c) => ({ id: c.id, name: `${t.name}@${c.startBar + 1} ${c.name}` })),
+  );
+  if (opts.bars !== undefined && cut.length) return fail(`${opts.bars} bars would cut clips; move, shorten or remove them first`, cut);
+  if ((opts.bars !== undefined || opts.loop !== undefined) && next.loopEnd > next.totalBars) {
+    return fail(`The loop ends at bar ${next.loopEnd} but the project has ${next.totalBars} bars; give a loop and bars that fit`);
+  }
+  const { code, warnings } = compiled(next);
+  return { project: next, result: okResult(describeProject(next), { code, warnings }) };
+}
+
+function describeProject(project: ProjectDocument): string {
+  const loop = project.loopEnabled ? `loop bars ${project.loopStart + 1}-${project.loopEnd}` : 'loop off';
+  return `Project "${project.name}": ${project.bpm} BPM, ${project.beatsPerCycle} beats per bar, ${project.totalBars} bars, ${loop}`;
+}
+
 /** An overview: tempo, loop and every Track with its Clips. Adapters add the full JSON. */
 export function projectShow(project: ProjectDocument): OperationResult {
-  const loop = project.loopEnabled ? `loop bars ${project.loopStart + 1}-${project.loopEnd}` : 'loop off';
   const lines = [
-    `Project "${project.name}": ${project.bpm} BPM, ${project.beatsPerCycle} beats per bar, ${project.totalBars} bars, ${loop}`,
+    describeProject(project),
     ...project.tracks.map((t) => `- ${describeTrack(t)}`),
   ];
   return okResult(lines.join('\n'));
@@ -112,7 +177,65 @@ export function trackAdd(project: ProjectDocument, opts: { name: string; kind?: 
   return { project: next, result: okResult(`Added track ${describeTrack(track)}`, { code, warnings }) };
 }
 
-/** Every Track with its kind, orbit and Clips. */
+/** Fader range an Operation accepts: the app's fader tops out at +6 dB; below -60 dB mute is meant. */
+const VOLUME_DB = { min: -60, max: 6 };
+
+/** Change a Track: its name and its mixer strip (volume in dB, pan -100 to 100, mute, solo). */
+export function trackSet(
+  project: ProjectDocument,
+  opts: { track: string; name?: string; volume?: number; pan?: number; mute?: boolean; solo?: boolean },
+): Applied {
+  const hit = resolveTrack(project, opts.track);
+  if ('failed' in hit) return { project, result: hit.failed };
+  const track = hit.found;
+  const fail = (...args: Parameters<typeof failResult>): Applied => ({ project, result: failResult(...args) });
+  const { volume, pan } = opts;
+  if ([opts.name, volume, pan, opts.mute, opts.solo].every((v) => v === undefined)) return fail('Nothing to change: give name, volume, pan, mute or solo');
+  if (volume !== undefined && !(volume >= VOLUME_DB.min && volume <= VOLUME_DB.max)) {
+    return fail(`volume must be ${VOLUME_DB.min} to ${VOLUME_DB.max} dB (0 is unity); use mute for silence`);
+  }
+  if (pan !== undefined && !(pan >= -100 && pan <= 100)) return fail('pan must be -100 (left) to 100 (right), 0 is the centre');
+  const name = opts.name?.trim() ?? track.name;
+  if (!name) return fail('name must not be empty');
+  const clash = opts.name === undefined ? undefined : project.tracks.find((t) => t.id !== track.id && t.name.trim().toLowerCase() === name.toLowerCase());
+  if (clash) return fail(`A track named "${clash.name}" already exists`, [{ id: clash.id, name: clash.name }]);
+
+  const changed: Track = {
+    ...track,
+    name,
+    mixer: {
+      ...track.mixer,
+      gain: volume === undefined ? track.mixer.gain : 10 ** (volume / 20),
+      pan: pan === undefined ? track.mixer.pan : 0.5 + pan / 200,
+      muted: opts.mute ?? track.mixer.muted,
+      solo: opts.solo ?? track.mixer.solo,
+    },
+  };
+  const next = { ...project, tracks: project.tracks.map((t) => (t.id === track.id ? changed : t)) };
+  const { code, warnings } = trackCode(next, track.id);
+  if (!changed.mixer.muted && !isTrackAudible(next.tracks, changed)) {
+    const soloed = next.tracks.filter((t) => t.mixer.solo).map((t) => t.name);
+    warnings.push(`${name} is silent while ${soloed.join(', ')} ${soloed.length === 1 ? 'is' : 'are'} soloed`);
+  }
+  const renamed = name === track.name ? '' : ` (was "${track.name}")`;
+  return { project: next, result: okResult(`Track ${name}${renamed}: ${describeMixer(changed)}`, { code, warnings }) };
+}
+
+/** Remove a Track with its Patch and Clips. Returns the whole Project's code, since other Tracks may have ducked it. */
+export function trackRemove(project: ProjectDocument, opts: { track: string }): Applied {
+  const hit = resolveTrack(project, opts.track);
+  if ('failed' in hit) return { project, result: hit.failed };
+  const { found } = hit;
+  const next = { ...project, tracks: project.tracks.filter((t) => t.id !== found.id) };
+  const { code, warnings } = compiled(next);
+  const left = next.tracks.map((t) => t.name).join(', ') || 'none';
+  return {
+    project: next,
+    result: okResult(`Removed track ${found.name} with ${found.clips.length} clip${found.clips.length === 1 ? '' : 's'}; tracks left: ${left}`, { code, warnings }),
+  };
+}
+
+/** Every Track with its kind, orbit, mixer strip and Clips. */
 export function trackList(project: ProjectDocument): OperationResult {
   if (!project.tracks.length) return okResult('No tracks');
   return okResult(project.tracks.map(describeTrack).join('\n'));
@@ -123,7 +246,7 @@ export function trackList(project: ProjectDocument): OperationResult {
 // Clips and Lanes
 
 /** Replace one Clip of one Track, returning the new Project. */
-function withClip(project: ProjectDocument, trackId: string, clip: TimelineClip): ProjectDocument {
+export function withClip(project: ProjectDocument, trackId: string, clip: TimelineClip): ProjectDocument {
   return {
     ...project,
     tracks: project.tracks.map((t) =>
@@ -199,20 +322,20 @@ function overlapping(track: Track, start: number, end: number, except?: string) 
 
 /**
  * Change a Clip: rename it, move it (`startBar`), resize it (`lengthBars`), or give it other content
- * (a `grid` of a kind, `code`, or `patch` to play the Track's Patch). New content replaces the old,
+ * (a `grid` of a kind, `code`, or `patch` to play the Track's Patch), or set how many bars its Grid has before it repeats. New content replaces the old,
  * except that asking for the kind of grid the Clip already has keeps it.
  */
 export function clipSet(
   project: ProjectDocument,
-  opts: { clip: string; name?: string; startBar?: number; lengthBars?: number; grid?: GridKind; code?: string; patch?: boolean },
+  opts: { clip: string; name?: string; startBar?: number; lengthBars?: number; grid?: GridKind; gridBars?: number; code?: string; patch?: boolean },
 ): Applied {
   const hit = resolveClip(project, opts.clip);
   if ('failed' in hit) return { project, result: hit.failed };
   const { track, clip } = hit.found;
   const contents = [opts.grid !== undefined, opts.code !== undefined, opts.patch === true].filter(Boolean).length;
   if (contents > 1) return { project, result: failResult('Give one of grid, code or patch, not several') };
-  const changes = [opts.name, opts.startBar, opts.lengthBars].filter((v) => v !== undefined).length + contents;
-  if (!changes) return { project, result: failResult('Nothing to change: give name, start, length, grid, code or patch') };
+  const changes = [opts.name, opts.startBar, opts.lengthBars, opts.gridBars].filter((v) => v !== undefined).length + contents;
+  if (!changes) return { project, result: failResult('Nothing to change: give name, start, length, grid, grid-bars, code or patch') };
   if (opts.startBar !== undefined && (!Number.isInteger(opts.startBar) || opts.startBar < 1)) return { project, result: failResult('start counts from 1') };
   if (opts.lengthBars !== undefined && (!Number.isInteger(opts.lengthBars) || opts.lengthBars < 1)) return { project, result: failResult('length must be 1 or more') };
   if (opts.name !== undefined && !opts.name.trim()) return { project, result: failResult('name must not be empty') };
@@ -252,6 +375,13 @@ export function clipSet(
   } else if (opts.patch) {
     next.mode = 'track';
     said.push("now plays the track's patch");
+  }
+  if (opts.gridBars !== undefined) {
+    const bars = ([1, 2, 4] as const).find((b) => b === opts.gridBars);
+    if (!bars) return { project, result: failResult('grid-bars must be 1, 2 or 4') };
+    if (next.mode !== 'grid' || !next.grid) return { project, result: failResult('grid-bars needs a grid clip; give grid too') };
+    next.grid = { ...next.grid, bars };
+    said.push(`grid of ${bars} bar${bars === 1 ? '' : 's'}`);
   }
 
   const moved: ProjectDocument = {
@@ -317,7 +447,7 @@ function drumTarget(project: ProjectDocument, clipRef: string, laneRef: string):
  * A step counted from 1, either across the whole Grid or (with `bar`) within one bar, in the Grid's own
  * steps (8 or 16 per bar). Returns the 0-based absolute step or a failure.
  */
-function gridStep(grid: ClipGrid, step: number, bar?: number): number | OperationResult {
+export function gridStep(grid: ClipGrid, step: number, bar?: number): number | OperationResult {
   const total = grid.bars * grid.stepsPerBar;
   if (bar !== undefined) {
     if (!Number.isInteger(bar) || bar < 1 || bar > grid.bars) return failResult(`bar must be 1-${grid.bars} in this grid`);

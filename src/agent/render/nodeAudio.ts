@@ -2,7 +2,7 @@
  * Renders a Project to WAV in plain Node: `node-web-audio-api` stands in for WebAudio, and the app's own
  * compiler and `renderWav` do the rest. Everything that fakes a browser lives in this file.
  */
-import type { ProjectDocument } from '../../types/project';
+import { isTrackAudible, type ProjectDocument } from '../../types/project';
 import { DEFAULT_ALIAS_BANK, DEFAULT_SAMPLE_PACKS } from '../../engine/samplePacks';
 
 type Loose = any; // eslint-disable-line @typescript-eslint/no-explicit-any -- Strudel ships without types for most of this
@@ -71,6 +71,17 @@ export interface RenderedWav {
   seconds: number;
 }
 
+/**
+ * The Project with muted (or not soloed) Tracks at gain 0, as the app plays it. They stay in, because a
+ * silent Track still ducks the ones it is sidechained to.
+ */
+export function asHeard(project: ProjectDocument): ProjectDocument {
+  return {
+    ...project,
+    tracks: project.tracks.map((t) => (isTrackAudible(project.tracks, t) ? t : { ...t, mixer: { ...t.mixer, gain: 0 } })),
+  };
+}
+
 /** Render the Project's loop to a WAV; `trackIds` renders just those tracks (each on its own, for stems). */
 export async function renderProjectWav(project: ProjectDocument, opts: { trackIds?: string[] } = {}): Promise<RenderedWav> {
   const { core, transpiler, superdough, warnings } = await engine();
@@ -86,7 +97,7 @@ export async function renderProjectWav(project: ProjectDocument, opts: { trackId
           .filter((t) => opts.trackIds!.includes(t.id))
           .map((t) => ({ ...t, mixer: { ...t.mixer, muted: false, solo: false } })),
       }
-    : project;
+    : asHeard(project);
   const compiled = compileProject(source);
   const instance = core.repl({ transpiler, getTime: () => 0, onSchedule: () => {} });
   const pattern = await instance.evaluate(stripAnalyzers(compiled.runtimeCode), false, true);
