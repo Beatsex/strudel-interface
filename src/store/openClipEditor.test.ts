@@ -29,7 +29,7 @@ describe('openClipEditor', () => {
     const clip = track.clips.find((c) => c.name === 'Four-on-Floor')!;
     useProjectStore.getState().updateClip(track.id, clip.id, {
       mode: 'pattern',
-      patternOverride: 'hh*8 [hh*3] hh*2 [hh*6]',
+      patternOverride: 'hh*8 [hh*5]',
     });
     useProjectStore.getState().openClipEditor(track.id, clip.id);
     const s = useProjectStore.getState();

@@ -34,9 +34,10 @@ interface NodePatcherProps {
 
 const PALETTE_GROUPS: Array<{ title: string; dotColor: string; types: PatchNodeType[] }> = [
   { title: 'Source', dotColor: '#38bdf8', types: ['notePattern', 'drumPattern', 'chordPattern', 'synthVoice', 'rawCode'] },
-  { title: 'Mix', dotColor: '#94a3b8', types: ['stack'] },
+  { title: 'Space & motion', dotColor: '#34d399', types: ['delay', 'reverb', 'phaser', 'gate', 'pitchShift', 'sampler', 'duck'] },
   { title: 'Transform', dotColor: '#f59e0b', types: ['speed', 'euclid', 'scale', 'groove', 'variation', 'structMask', 'timeWindow', 'rawChain'] },
-  { title: 'FX', dotColor: '#34d399', types: ['filter', 'envelope', 'delay', 'reverb', 'drive', 'color', 'ott', 'sampler', 'duck'] },
+  { title: 'Tone & dynamics', dotColor: '#34d399', types: ['filter', 'wobble', 'djFilter', 'envelope', 'drive', 'shaper', 'color', 'transient', 'ott'] },
+  { title: 'Mix', dotColor: '#94a3b8', types: ['stack'] },
 ];
 
 const QUICK_ADD_TYPES: PatchNodeType[] = ['filter', 'delay', 'reverb'];
@@ -55,7 +56,7 @@ const PatchCable: React.FC<EdgeProps> = ({ id, sourceX, sourceY, targetX, target
             title="Delete connection (Del)"
             onClick={() => (data as { onDelete: () => void }).onDelete()}
             style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
-            className="nodrag nopan absolute pointer-events-auto w-5 h-5 rounded-full flex items-center justify-center bg-[var(--surface-3)] text-zinc-100 hover:bg-rose-500 shadow cursor-pointer focus-visible:outline focus-visible:outline-amber-400"
+            className="nodrag nopan absolute pointer-events-auto w-6 h-6 rounded-full flex items-center justify-center bg-[var(--surface-3)] text-zinc-100 hover:bg-rose-500 shadow cursor-pointer focus-visible:outline focus-visible:outline-amber-400"
           >
             <X className="w-3 h-3" />
           </button>
@@ -120,8 +121,17 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
         setMenuOpen(false);
       }
     };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setMenuOpen(false);
+      document.getElementById('add-module-btn')?.focus();
+    };
     window.addEventListener('mousedown', handlePointerDown);
-    return () => window.removeEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      window.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKey);
+    };
   }, [menuOpen]);
 
   // Auto-fit when switching tracks, loading a preset, or adding/removing nodes
@@ -176,10 +186,8 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
         selected,
         animated: isPlaying && !selected,
         data: { onDelete: () => deleteEdge(track.id, e.id) },
-        style: {
-          stroke: selected ? 'var(--color-amber-400)' : isPlaying ? track.color : '#525b6b',
-          strokeWidth: selected ? 3 : 2,
-        },
+        // idle and selected colours come from the theme's --xy-edge-stroke variables
+        style: isPlaying && !selected ? { stroke: track.color } : undefined,
       };
     });
   }, [track, isPlaying, selectedEdgeId, deleteEdge]);
@@ -254,13 +262,13 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
     <div className="flex-1 flex flex-col min-w-0 min-h-0 bg-[var(--surface-well)]">
       {contextMenu.menu}
       {/* Compact Single-Row Patch Header */}
-      <div className="h-9 shrink-0 studio-chassis border-b border-transparent px-3 flex items-center justify-between gap-2 select-none">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="@container h-9 shrink-0 studio-chassis border-b border-transparent px-3 flex items-center justify-between gap-2 select-none">
+        <div className="flex items-center gap-2 min-w-0 overflow-hidden">
           <span
             className="w-2.5 h-2.5 rounded-sm shrink-0"
             style={{ backgroundColor: track.color }}
           />
-          <span className="text-xs font-semibold text-zinc-100 truncate">
+          <span className="text-xs font-semibold text-zinc-100 truncate min-w-12">
             {track.name} Patch
           </span>
           <span className="text-[10px] font-mono text-zinc-500 tabular-nums shrink-0">
@@ -292,7 +300,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
 
         {/* Quick Inserts + Categorized Add Module Menu */}
         <div className="flex items-center gap-1.5 shrink-0">
-          <div className="hidden md:flex items-center gap-1">
+          <div className="hidden @[600px]:flex items-center gap-1">
             {QUICK_ADD_TYPES.map((t) => (
               <button
                 key={t}
@@ -315,6 +323,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
             <button
               id="add-module-btn"
               type="button"
+              aria-expanded={menuOpen}
               onClick={() => setMenuOpen((o) => !o)}
               className={`flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium border transition-colors cursor-pointer ${
                 menuOpen
@@ -328,7 +337,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
             </button>
 
             {menuOpen && (
-              <div className="absolute right-0 top-8 z-50 w-[330px] rounded-lg studio-module border border-transparent p-2.5 grid grid-cols-2 gap-2.5 text-xs">
+              <div className="absolute right-0 top-8 z-50 w-[360px] max-h-[min(420px,45vh)] overflow-y-auto rounded-lg studio-module border border-white/10 p-2.5 grid grid-cols-2 gap-2.5 text-xs">
                 {PALETTE_GROUPS.map((group) => (
                   <div key={group.title} className="flex flex-col gap-1">
                     <div className="flex items-center gap-1.5 px-1 text-[10px] font-semibold text-zinc-400">
@@ -378,7 +387,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
             type="button"
             aria-label="Dismiss"
             onClick={() => setNotice(null)}
-            className="shrink-0 text-amber-300 hover:text-white cursor-pointer"
+            className="shrink-0 p-1.5 -m-1.5 text-amber-300 hover:text-white cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>

@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, Minus, Plus } from 'lucide-react';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { noteMidi } from '../../compiler/clipPreview';
+import { NOTE_VALUES, describeResolution, resolutionOf, roundStep, stepStart, type NoteValue, type StepFeel } from '../../compiler/resolution';
 import { useHintStore } from '../../store/useHintStore';
 import { hintProps } from '../../tooltips';
 import type { MelodicNote, Track } from '../../types/project';
@@ -30,6 +30,10 @@ interface PianoRollProps {
   notes: MelodicNote[];
   onChangeNotes: (fn: (notes: MelodicNote[]) => MelodicNote[]) => void;
   activeBar: number;
+  /** Steps per bar (default 16). */
+  steps?: number;
+  /** Offer the step picker (off for drum lanes, whose steps the sequencer sets). */
+  snappable?: boolean;
   /** Bars in the clip, for stamping a progression across all of them (default 1). */
   bars?: number;
   activeStep: number | null;
@@ -47,18 +51,23 @@ interface PianoRollProps {
   auditionSound?: { token: string; bank?: string };
 }
 
-const STEPS = 16;
 const VISIBLE_OCTAVES = 3;
 const MIN_BASE_OCTAVE = 1;
 const MAX_BASE_OCTAVE = 4; // C4..B6
 /** Pitch row heights in px (view zoom, kept in localStorage); 24 is the classic h-6 row. */
 const ROW_HEIGHTS: readonly number[] = [16, 20, 24, 32, 40];
+const ROW_LABELS = ['Tiny', 'Small', 'Medium', 'Large', 'Huge'];
 const DEFAULT_ROW_HEIGHT = 24;
 const ROW_HEIGHT_KEY = 'patchcycle.rollRowHeight.v1';
 /** Key and note labels need at least this much row height. */
 const MIN_LABEL_ROW_HEIGHT = 20;
 /** Wheel delta collected before one step: a mouse notch (~100) steps at once, a trackpad pinch needs a few events. */
 const WHEEL_STEP_DELTA = 40;
+
+/** Step length of the roll (view setting, kept in localStorage): notes already drawn stay where they are. */
+const SNAP_VALUE_KEY = 'patchcycle.rollStep.v1';
+const SNAP_FEEL_KEY = 'patchcycle.rollStepFeel.v1';
+const FEEL_IDS: readonly StepFeel[] = ['straight', 'dotted', 'triplet'];
 
 const NOTE_NAMES = ['c', 'c#', 'd', 'eb', 'e', 'f', 'f#', 'g', 'ab', 'a', 'bb', 'b'] as const;
 const BLACK_KEY_INDEXES = new Set([1, 3, 6, 8, 10]);
@@ -87,6 +96,17 @@ const ROOT_LABELS = [
   { label: 'Bb', pc: 10 },
   { label: 'B', pc: 11 },
 ];
+
+/** One column of the visible bar. */
+interface Cell {
+  start: number;
+  length: number;
+}
+
+const EPS = 1e-6;
+const overlaps = (n: MelodicNote, step: number, length: number) => step < n.step + n.length - EPS && n.step < step + length - EPS;
+/** A step position or length for labels: 1.33 rather than 1.3333333. */
+const readable = (steps: number) => Math.round(steps * 100) / 100;
 
 interface NoteDrag {
   mode: 'resize' | 'move';
@@ -120,11 +140,34 @@ const newNoteId = () => `nt_${Date.now().toString(36)}_${Math.random().toString(
 
 const PROGRESSION_PRESETS = ['I V vi IV', 'I vi IV V', 'ii V I', 'I IV V', 'vi IV I V', 'i VI III VII', 'i iv v i', 'I V vi iii IV I IV V'];
 
+const OPTION = 'bg-[var(--surface-2)] text-zinc-100';
+
+/** A labelled dropdown of the piano roll's toolbar. */
+const RollSelect: React.FC<{ label: string; value: string | number; onChange: (value: string) => void; children: React.ReactNode }> = ({
+  label,
+  value,
+  onChange,
+  children,
+}) => (
+  <label className="flex items-center gap-1.5">
+    <span className="text-[10px] font-semibold text-zinc-400">{label}</span>
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className="studio-well border border-white/10 rounded px-1.5 min-h-6 text-[11px] font-mono text-amber-300 focus:outline-none focus:border-amber-400/70 cursor-pointer"
+    >
+      {children}
+    </select>
+  </label>
+);
+
 export const PianoRoll: React.FC<PianoRollProps> = ({
   track,
   notes,
   onChangeNotes,
   activeBar,
+  steps: STEPS = 16,
+  snappable = true,
   bars = 1,
   activeStep,
   showVelocity = true,
@@ -134,7 +177,27 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   auditionSound,
   allowChords = true,
 }) => {
+  const beatSteps = Math.max(1, Math.round(STEPS / 4));
   const barOffset = activeBar * STEPS;
+
+  const [snapValue, setSnapValue] = useState(() => loadZoom(SNAP_VALUE_KEY, 16, NOTE_VALUES) as NoteValue);
+  const [snapFeel, setSnapFeel] = useState(() => FEEL_IDS[loadZoom(SNAP_FEEL_KEY, 0, [0, 1, 2])]);
+  /** The columns of the bar, in steps: one per step, or as long as the step picker says. */
+  const cells = useMemo(() => {
+    const res = snappable ? resolutionOf(snapValue, snapFeel) : { stepsPerBar: STEPS };
+    const starts = Array.from({ length: res.stepsPerBar }, (_, i) => roundStep(stepStart(res, i) * STEPS));
+    return starts.map((start, i) => ({ start, length: roundStep((starts[i + 1] ?? STEPS) - start) }));
+  }, [snappable, snapValue, snapFeel, STEPS]);
+  const unit = cells[0].length;
+  const columns = cells.map((c) => `minmax(0, ${c.length}fr)`).join(' ');
+  const pickSnap = (value: NoteValue, feel: StepFeel) => {
+    setSnapValue(value);
+    setSnapFeel(feel);
+    saveZoom(SNAP_VALUE_KEY, value);
+    saveZoom(SNAP_FEEL_KEY, FEEL_IDS.indexOf(feel));
+    // The next note is one new step long again
+    lastLenRef.current = null;
+  };
 
   // Default C2..B4; seed scale highlight from Track's Scale Module if present
   const scaleNode = track.nodes.find((n) => n.type === 'scale');
@@ -166,7 +229,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     if (!allowChords) setTool((t) => (t === 'chord' ? 'draw' : t));
   }, [allowChords]);
   // FL-style: new notes take the length of the last note you drew, stretched or clicked
-  const lastLenRef = useRef(1);
+  const lastLenRef = useRef<number | null>(null);
   const paintingRef = useRef(false);
   // Right button held: every note the pointer passes over is erased
   const erasingRef = useRef(false);
@@ -184,11 +247,10 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     if (el && pendingScrollTopRef.current !== null) el.scrollTop = pendingScrollTopRef.current;
     pendingScrollTopRef.current = null;
   }, [rowHeight]);
-  /** Step the row height, keeping the pitch at `anchorY` (px from the scroller's top; default: its middle) in place. */
-  const stepRowHeight = useRef((direction: 1 | -1, anchorY?: number) => {
+  /** Set the row height, keeping the pitch at `anchorY` (px from the scroller's top; default: its middle) in place. */
+  const applyRowHeight = useRef((next: number, anchorY?: number) => {
     const el = scrollRef.current;
     const current = rowHeightRef.current;
-    const next = stepZoom(current, direction, ROW_HEIGHTS);
     if (next === current) return;
     if (el) {
       const y = anchorY ?? el.clientHeight / 2;
@@ -210,11 +272,11 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
       if (Math.abs(acc) < WHEEL_STEP_DELTA) return;
       const direction = acc < 0 ? 1 : -1;
       acc = 0;
-      stepRowHeight(direction, e.clientY - el.getBoundingClientRect().top);
+      applyRowHeight(stepZoom(rowHeightRef.current, direction, ROW_HEIGHTS), e.clientY - el.getBoundingClientRect().top);
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, [stepRowHeight]);
+  }, [applyRowHeight]);
 
   // Low notes (drum lanes sit on c2) render at the bottom of the rows: bring the lowest into view on open.
   // Rows run high to low pitch, so the last note in DOM order is the lowest. Only this scroller moves.
@@ -337,7 +399,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
       for (const midi of chords[index]) {
         const pitch = pitchName(midi);
         // A tone already sounding at that pitch and time stays as it is
-        if (kept.some((o) => o.pitch === pitch && step < o.step + o.length && o.step < step + length)) continue;
+        if (kept.some((o) => o.pitch === pitch && overlaps(o, step, length))) continue;
         stamped.push({ id: newNoteId(), pitch, step, length });
       }
     }
@@ -350,7 +412,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     auditionPitch(stamped[0].pitch);
   };
 
-  const handleCellClick = (pitch: string, localStep: number) => {
+  const handleCellClick = (pitch: string, { start: localStep, length }: Cell) => {
     const absStep = barOffset + localStep;
     let added = false;
     onChangeNotes((prev) => {
@@ -366,7 +428,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
         id: newNoteId(),
         pitch,
         step: absStep,
-        length: 1,
+        length,
       };
       return [...prev, nextNote];
     });
@@ -375,6 +437,12 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
 
   const handleDeleteNote = (noteId: string) => {
     onChangeNotes((prev) => prev.filter((n) => n.id !== noteId));
+  };
+
+  /** A note length kept between one step and the end of the bar. */
+  const resized = (note: Pick<MelodicNote, 'step'>, length: number) => {
+    const room = STEPS - (note.step - barOffset);
+    return roundStep(Math.max(Math.min(unit, room), Math.min(room, length)));
   };
 
   const startDrag = (
@@ -394,7 +462,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
       origStep: note.step,
       origLen: note.length,
       origRow: pitchRows.findIndex((r) => r.pitch === note.pitch),
-      stepWidth: Math.max(8, width / STEPS),
+      stepWidth: width / STEPS,
       moved: false,
       group:
         mode === 'move' && selected.has(note.id) && selected.size > 1
@@ -405,10 +473,12 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     };
   };
 
-  const addNote = (pitch: string, localStep: number): MelodicNote | null => {
-    const step = barOffset + localStep;
-    const length = Math.max(1, Math.min(STEPS - localStep, lastLenRef.current));
-    if (notes.some((n) => n.pitch === pitch && step < n.step + n.length && n.step < step + length)) return null;
+  const newLength = (cell: Cell) => roundStep(Math.min(STEPS - cell.start, lastLenRef.current ?? cell.length));
+
+  const addNote = (pitch: string, cell: Cell): MelodicNote | null => {
+    const step = barOffset + cell.start;
+    const length = newLength(cell);
+    if (notes.some((n) => n.pitch === pitch && overlaps(n, step, length))) return null;
     const note: MelodicNote = { id: newNoteId(), pitch, step, length };
     onChangeNotes((prev) => [...prev, note]);
     auditionPitch(pitch);
@@ -416,11 +486,11 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   };
 
   /** Chord tool: stamps `chordType` on `pitch`; resolves to the notes added, root first. */
-  const stampChord = (pitch: string, localStep: number): MelodicNote[] => {
+  const stampChord = (pitch: string, cell: Cell): MelodicNote[] => {
     const rootMidi = noteMidi(pitch);
     if (rootMidi === null) return [];
-    const step = barOffset + localStep;
-    const length = Math.max(1, Math.min(STEPS - localStep, lastLenRef.current));
+    const step = barOffset + cell.start;
+    const length = newLength(cell);
     const top = noteMidi(pitchRows[0]?.pitch) ?? Infinity;
     const hint = useHintStore.getState().setHint;
     // Name the chord from its root-position tones: wrapping a tone below the top row would turn it into an inversion
@@ -447,7 +517,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     const stamped = tones
       .map((midi): MelodicNote => ({ id: newNoteId(), pitch: pitchName(midi), step, length }))
       // A tone already sounding at that pitch and time stays as it is
-      .filter((n) => !notes.some((o) => o.pitch === n.pitch && step < o.step + o.length && o.step < step + length));
+      .filter((n) => !notes.some((o) => o.pitch === n.pitch && overlaps(o, step, length)));
     if (stamped.length === 0) return [];
     onChangeNotes((prev) => [...prev, ...stamped]);
     for (const n of stamped) auditionPitch(n.pitch);
@@ -455,11 +525,11 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   };
 
   // Draw: press places a note, dragging right stretches it in the same gesture. Paint: drag lays a run of notes.
-  const beginDraw = (e: React.PointerEvent, pitch: string, localStep: number) => {
+  const beginDraw = (e: React.PointerEvent, pitch: string, cell: Cell) => {
     if (e.button === 2) {
       // Right button erases in every tool; dragging on keeps erasing the notes it passes over
       erasingRef.current = true;
-      const absStep = barOffset + localStep;
+      const absStep = barOffset + cell.start;
       const hit = notes.find((n) => n.pitch === pitch && absStep >= n.step && absStep < n.step + n.length);
       if (hit) handleDeleteNote(hit.id);
       return;
@@ -473,29 +543,31 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     }
     if (tool === 'paint') {
       paintingRef.current = true;
-      addNote(pitch, localStep);
+      addNote(pitch, cell);
       return;
     }
     if (tool === 'chord') {
-      const [root, ...rest] = stampChord(pitch, localStep);
+      const [root, ...rest] = stampChord(pitch, cell);
       if (!root) return;
       startDrag(e, 'resize', root);
       if (dragRef.current) dragRef.current.siblings = rest.map((n) => n.id);
       return;
     }
-    const note = addNote(pitch, localStep);
+    const note = addNote(pitch, cell);
     if (note) startDrag(e, 'resize', note);
   };
 
   const sliceNote = (e: React.PointerEvent, note: MelodicNote) => {
     const rect = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
-    const at = barOffset + Math.round(((e.clientX - rect.left) / rect.width) * STEPS);
+    const x = ((e.clientX - rect.left) / rect.width) * STEPS;
+    // The step line nearest to the pointer
+    const at = barOffset + cells.reduce((best, c) => (Math.abs(c.start - x) < Math.abs(best - x) ? c.start : best), 0);
     if (at <= note.step || at >= note.step + note.length) return;
     onChangeNotes((prev) => prev.flatMap((n) =>
         n.id === note.id
           ? [
-              { ...n, length: at - n.step },
-              { ...n, id: newNoteId(), step: at, length: n.step + n.length - at },
+              { ...n, length: roundStep(at - n.step) },
+              { ...n, id: newNoteId(), step: at, length: roundStep(n.step + n.length - at) },
             ]
           : [n],
       ));
@@ -522,8 +594,8 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     const hi = Math.max(...targets.map((n) => n.step - barOffset + n.length));
     const patchOf = (n: MelodicNote): Partial<MelodicNote> | null => {
       if (e.altKey && dy) return { velocity: Math.round(Math.max(0.05, Math.min(1, (n.velocity ?? 1) + dy * 0.1)) * 100) / 100 };
-      if (e.shiftKey && dx) return { length: Math.max(1, Math.min(STEPS - (n.step - barOffset), n.length + dx)) };
-      if (dx) return lo + dx < 0 || hi + dx > STEPS ? null : { step: n.step + dx };
+      if (e.shiftKey && dx) return { length: resized(n, n.length + dx * unit) };
+      if (dx) return lo + dx * unit < -EPS || hi + dx * unit > STEPS + EPS ? null : { step: roundStep(n.step + dx * unit) };
       const midi = noteMidi(n.pitch);
       return midi === null ? null : { pitch: pitchName(midi + dy) };
     };
@@ -573,8 +645,9 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     lastVelRef.current = { step, velocity };
     const ramp = prev ? rampVelocities(prev.step, prev.velocity, step, velocity) : new Map([[step, velocity]]);
     useHintStore.getState().setHint({ label: 'Note velocity', value: `${Math.round(velocity * 100)}%`, shortcut: 'Drag across notes to draw a ramp', tone: 'active' });
-    if (!notes.some((n) => ramp.has(n.step))) return;
-    onChangeNotes((all) => all.map((n) => (ramp.has(n.step) ? { ...n, velocity: ramp.get(n.step) } : n)));
+    const at = (n: MelodicNote) => Math.floor(n.step + EPS);
+    if (!notes.some((n) => ramp.has(at(n)))) return;
+    onChangeNotes((all) => all.map((n) => (ramp.has(at(n)) ? { ...n, velocity: ramp.get(at(n)) } : n)));
   };
 
   const onDragMove = (e: React.PointerEvent) => {
@@ -584,7 +657,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     }
     const drag = dragRef.current;
     if (!drag) return;
-    const dSteps = Math.round((e.clientX - drag.startX) / drag.stepWidth);
+    const dSteps = Math.round((e.clientX - drag.startX) / drag.stepWidth / unit) * unit;
     const dRows = Math.round((e.clientY - drag.startY) / rowHeight);
     if (drag.group) {
       if (dSteps === 0 && dRows === 0 && !drag.moved) return;
@@ -595,20 +668,19 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
       const byId = new Map(drag.group.map((g) => [g.id, g]));
       onChangeNotes((prev) => prev.map((n) => {
           const g = byId.get(n.id);
-          return g ? { ...n, step: g.step + ds, pitch: pitchName(g.midi - dRows) } : n;
+          return g ? { ...n, step: roundStep(g.step + ds), pitch: pitchName(g.midi - dRows) } : n;
         }));
       return;
     }
     if (drag.mode === 'resize') {
-      const maxLen = STEPS - (drag.origStep - barOffset);
-      const length = Math.max(1, Math.min(maxLen, drag.origLen + dSteps));
+      const length = resized({ step: drag.origStep }, drag.origLen + dSteps);
       const ids = new Set([drag.noteId, ...(drag.siblings ?? [])]);
       onChangeNotes((prev) => prev.map((n) => (ids.has(n.id) && n.length !== length ? { ...n, length } : n)));
       return;
     }
     if (dSteps === 0 && dRows === 0 && !drag.moved) return;
     drag.moved = true;
-    const step = Math.max(barOffset, Math.min(barOffset + STEPS - drag.origLen, drag.origStep + dSteps));
+    const step = roundStep(Math.max(barOffset, Math.min(barOffset + STEPS - drag.origLen, drag.origStep + dSteps)));
     const row = pitchRows[Math.max(0, Math.min(pitchRows.length - 1, drag.origRow + dRows))];
     const current = notes.find((n) => n.id === drag.noteId);
     if (!current || !row || (current.step === step && current.pitch === row.pitch)) return;
@@ -641,6 +713,9 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     if (note && (drag.mode === 'resize' || !drag.moved)) lastLenRef.current = note.length;
   };
 
+
+  // The playhead arrives in whole steps: light the column it falls in
+  const isPlaying = (cell: Cell) => activeStep !== null && activeStep > cell.start - EPS && activeStep < cell.start + cell.length - EPS;
 
   const handleClear = () => {
     const barEnd = barOffset + STEPS;
@@ -677,24 +752,41 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
       {/* Toolbar */}
       <div className="shrink-0 px-3 py-1.5 bg-[var(--surface-1)] border-b border-transparent flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-3">
-          <div role="radiogroup" aria-label="Piano roll tool" className="flex items-center studio-well rounded p-0.5">
+          <RollSelect
+            label="Tool"
+            value={tool}
+            onChange={(v) => {
+              setTool(v as Tool);
+              // Back to the notes, so the tool letters work straight away
+              scrollRef.current?.focus({ preventScroll: true });
+            }}
+          >
             {tools.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="radio"
-                aria-checked={tool === t.id}
-                title={`${t.hint} (${t.key})`}
-                aria-keyshortcuts={t.key}
-                onClick={() => setTool(t.id)}
-                className={`px-2 py-1 rounded text-[10px] font-semibold cursor-pointer transition-colors ${
-                  tool === t.id ? 'bg-amber-400 text-zinc-950' : 'text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                {t.label}
-              </button>
+              <option key={t.id} value={t.id} title={t.hint} className={OPTION}>
+                {`${t.label} (${t.key})`}
+              </option>
             ))}
-          </div>
+          </RollSelect>
+          {snappable && (
+            <RollSelect
+              label="Step"
+              value={`${snapValue}:${snapFeel}`}
+              onChange={(v) => {
+                const [value, feel] = v.split(':');
+                pickSnap(Number(value) as NoteValue, feel as StepFeel);
+              }}
+            >
+              {FEEL_IDS.map((feel) => (
+                <optgroup key={feel} label={feel[0].toUpperCase() + feel.slice(1)}>
+                  {NOTE_VALUES.filter((v) => v > 1 || feel === 'straight').map((v) => (
+                    <option key={v} value={`${v}:${feel}`} className={OPTION}>
+                      {describeResolution(resolutionOf(v, feel)).label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </RollSelect>
+          )}
           {tool === 'chord' && (
             <select
               aria-label="Chord type"
@@ -804,57 +896,20 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
               </label>
             </div>
           )}
-          {/* Octave range control */}
-          <div className="flex items-center gap-1">
-            <span className="text-[10px] font-semibold text-zinc-400">
-              Range
-            </span>
-            <div className="flex items-center studio-well border border-transparent rounded px-1 py-0.5 gap-1">
-              <button
-                type="button"
-                aria-label="Shift octave down"
-                disabled={baseOctave <= MIN_BASE_OCTAVE}
-                onClick={() => setBaseOctave((o) => Math.max(MIN_BASE_OCTAVE, o - 1))}
-                className="p-0.5 rounded text-zinc-300 hover:bg-white/10 disabled:opacity-35 cursor-pointer"
-              >
-                <ChevronDown className="w-3 h-3" />
-              </button>
-              <span className="font-mono text-[10px] text-amber-300 min-w-[44px] text-center tabular-nums">
-                C{baseOctave}–B{baseOctave + VISIBLE_OCTAVES - 1}
-              </span>
-              <button
-                type="button"
-                aria-label="Shift octave up"
-                disabled={baseOctave >= MAX_BASE_OCTAVE}
-                onClick={() => setBaseOctave((o) => Math.min(MAX_BASE_OCTAVE, o + 1))}
-                className="p-0.5 rounded text-zinc-300 hover:bg-white/10 disabled:opacity-35 cursor-pointer"
-              >
-                <ChevronUp className="w-3 h-3" />
-              </button>
-            </div>
-            <div className="flex items-center studio-well border border-transparent rounded px-1 py-0.5 gap-1">
-              <button
-                type="button"
-                title="Row height −"
-                aria-label="Row height −"
-                disabled={rowHeight <= ROW_HEIGHTS[0]}
-                onClick={() => stepRowHeight(-1)}
-                className="p-0.5 rounded text-zinc-300 hover:bg-white/10 disabled:opacity-35 cursor-pointer"
-              >
-                <Minus className="w-3 h-3" />
-              </button>
-              <button
-                type="button"
-                title="Row height +"
-                aria-label="Row height +"
-                disabled={rowHeight >= ROW_HEIGHTS[ROW_HEIGHTS.length - 1]}
-                onClick={() => stepRowHeight(1)}
-                className="p-0.5 rounded text-zinc-300 hover:bg-white/10 disabled:opacity-35 cursor-pointer"
-              >
-                <Plus className="w-3 h-3" />
-              </button>
-            </div>
-          </div>
+          <RollSelect label="Range" value={baseOctave} onChange={(v) => setBaseOctave(Number(v))}>
+            {Array.from({ length: MAX_BASE_OCTAVE - MIN_BASE_OCTAVE + 1 }, (_, i) => MIN_BASE_OCTAVE + i).map((o) => (
+              <option key={o} value={o} className={OPTION}>
+                {`C${o}–B${o + VISIBLE_OCTAVES - 1}`}
+              </option>
+            ))}
+          </RollSelect>
+          <RollSelect label="Rows" value={rowHeight} onChange={(v) => applyRowHeight(Number(v))}>
+            {ROW_HEIGHTS.map((h, i) => (
+              <option key={h} value={h} className={OPTION}>
+                {ROW_LABELS[i]}
+              </option>
+            ))}
+          </RollSelect>
 
           {/* Scale Highlight selector */}
           <div className="flex items-center gap-1.5">
@@ -914,8 +969,8 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
       </div>
 
       {/* Piano Roll Grid */}
-      <div ref={scrollRef} className="screen flex-1 overflow-auto">
-        <div className="min-w-[580px] flex flex-col">
+      <div ref={scrollRef} tabIndex={-1} className="screen flex-1 overflow-auto outline-none">
+        <div className="flex flex-col" style={{ minWidth: Math.max(580, 56 + cells.length * 16) }}>
           {/* Sticky step numbers header */}
           <div className="sticky top-0 z-20 flex bg-[var(--surface-1)] border-b border-transparent">
             <div className="w-14 shrink-0 border-r border-transparent px-2 py-1 text-[10px] text-zinc-500">
@@ -924,11 +979,11 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
             <div
               ref={gridAreaRef}
               className="flex-1 grid"
-              style={{ gridTemplateColumns: `repeat(${STEPS}, minmax(0, 1fr))` }}
+              style={{ gridTemplateColumns: columns }}
             >
-              {Array.from({ length: STEPS }, (_, stepIdx) => {
-                const isPlayhead = activeStep === stepIdx;
-                const isBeatStart = stepIdx % 4 === 0;
+              {cells.map((cell, stepIdx) => {
+                const isPlayhead = isPlaying(cell);
+                const isBeatStart = cell.start % beatSteps === 0;
                 return (
                   <div
                     key={stepIdx}
@@ -940,7 +995,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                           : 'text-zinc-500'
                     }`}
                   >
-                    {stepIdx + 1}
+                    {cells.length <= 32 || isBeatStart ? stepIdx + 1 : ''}
                   </div>
                 );
               })}
@@ -1005,11 +1060,11 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                   <div className="flex-1 relative">
                     <div
                       className="absolute inset-0 grid"
-                      style={{ gridTemplateColumns: `repeat(${STEPS}, minmax(0, 1fr))` }}
+                      style={{ gridTemplateColumns: columns }}
                     >
-                      {Array.from({ length: STEPS }, (_, stepIdx) => {
-                        const isPlayhead = activeStep === stepIdx;
-                        const beatAlt = Math.floor(stepIdx / 4) % 2 === 1;
+                      {cells.map((cell, stepIdx) => {
+                        const isPlayhead = isPlaying(cell);
+                        const beatAlt = Math.floor(cell.start / beatSteps + EPS) % 2 === 1;
                         const bgClass = isPlayhead
                           ? 'bg-amber-500/14'
                           : !inScale
@@ -1027,12 +1082,12 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                             key={stepIdx}
                             type="button"
                             aria-label={`${row.label} step ${stepIdx + 1}`}
-                            onPointerDown={(e) => beginDraw(e, row.pitch, stepIdx)}
-                            onPointerEnter={() => paintingRef.current && addNote(row.pitch, stepIdx)}
+                            onPointerDown={(e) => beginDraw(e, row.pitch, cell)}
+                            onPointerEnter={() => paintingRef.current && addNote(row.pitch, cell)}
                             // keyboard activation only (detail 0); pointer presses draw via onPointerDown
-                            onClick={(e) => e.detail === 0 && handleCellClick(row.pitch, stepIdx)}
+                            onClick={(e) => e.detail === 0 && handleCellClick(row.pitch, cell)}
                             className={`h-full border-r cursor-pointer touch-none transition-colors hover:bg-amber-400/12 ${
-                              (stepIdx + 1) % 4 === 0
+                              roundStep(cell.start + cell.length) % beatSteps === 0
                                 ? 'border-transparent'
                                 : 'border-white/[0.045]'
                             } ${bgClass}`}
@@ -1096,7 +1151,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                           tabIndex={0}
                           data-note-id={note.id}
                           role="button"
-                          aria-label={`${row.label} at step ${localStep + 1}, ${note.length} steps, velocity ${Math.round((note.velocity ?? 1) * 100)}%. Arrows move, Shift plus arrows change length, Alt plus up or down changes velocity, Delete removes.`}
+                          aria-label={`${row.label} at step ${readable(localStep + 1)}, ${readable(note.length)} steps, velocity ${Math.round((note.velocity ?? 1) * 100)}%. Arrows move, Shift plus arrows change length, Alt plus up or down changes velocity, Delete removes.`}
                           onKeyDown={(e) => onNoteKey(e, note)}
                           style={{
                             opacity: 0.45 + 0.55 * (note.velocity ?? 1),
@@ -1105,7 +1160,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                             backgroundColor: track.color,
                             boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.32)',
                           }}
-                          title={`${row.label}, step ${localStep + 1}, ${note.length} steps, velocity ${Math.round((note.velocity ?? 1) * 100)}%. Drag to move, right-click or right-drag to erase, drag the right edge to resize.`}
+                          title={`${row.label}, step ${readable(localStep + 1)}, ${readable(note.length)} steps, velocity ${Math.round((note.velocity ?? 1) * 100)}%. Drag to move, right-click or right-drag to erase, drag the right edge to resize.`}
                           className={`absolute top-0.5 bottom-0.5 rounded-[3px] border flex items-center justify-between px-1.5 text-[10px] font-mono font-bold text-zinc-950 touch-none z-10 overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-400 ${tool === 'slice' ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'} ${
                             selected.has(note.id) ? 'border-amber-400 ring-2 ring-amber-400' : isSounding ? 'border-white' : 'border-black/30'
                           }`}
@@ -1119,9 +1174,9 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                           <div
                             role="slider"
                             aria-label={`Resize ${row.label} note length`}
-                            aria-valuemin={1}
-                            aria-valuemax={STEPS - localStep}
-                            aria-valuenow={note.length}
+                            aria-valuemin={readable(Math.min(unit, STEPS - localStep))}
+                            aria-valuemax={readable(STEPS - localStep)}
+                            aria-valuenow={readable(note.length)}
                             onPointerDown={(e) => startDrag(e, 'resize', note)}
                             className="absolute right-0 top-0 bottom-0 w-2 cursor-ew-resize bg-black/25 hover:bg-white/60"
                           />
@@ -1156,7 +1211,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                     key={n.id}
                     className="absolute bottom-1 w-[3px] -ml-px pointer-events-none"
                     style={{
-                      left: `calc(${((n.step - barOffset + 0.5) / STEPS) * 100}%)`,
+                      left: `calc(${((n.step - barOffset + Math.min(0.5, n.length / 2)) / STEPS) * 100}%)`,
                       height: `calc(${(n.velocity ?? 1) * 100}% - 8px)`,
                       backgroundColor: track.color,
                     }}

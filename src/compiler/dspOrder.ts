@@ -1,13 +1,15 @@
 /**
  * Superdough applies every per-event effect in one fixed order, whatever order the method calls are
- * written in (verified against superdough.mjs): source/ADSR, gain, lpf, hpf, bpf, vowel, coarse, crush,
- * shape, distort, tremolo, compressor, pan, phaser, postgain, then the delay/reverb sends of the orbit.
+ * written in (verified against superdough.mjs): source/ADSR, stretch, transient, gain, lpf, hpf, bpf, vowel, coarse, crush,
+ * shape, distort, tremolo, compressor, pan, phaser, postgain, then the delay/reverb sends and DJ filter of the orbit.
  * The compiler writes chains in that order so the code reads the way it sounds.
  */
 const DSP_GROUPS: string[][] = [
   ['adsr', 'attack', 'att', 'decay', 'dec', 'sustain', 'sus', 'release', 'rel'],
+  ['stretch'],
+  ['transient'],
   ['gain', 'velocity'],
-  ['lpf', 'cutoff', 'lp', 'lpq', 'resonance', 'lpenv', 'lpe', 'lpattack', 'lpa', 'lpdecay', 'lpd', 'lpsustain', 'lps', 'lprelease', 'lpr', 'ftype'],
+  ['lpf', 'cutoff', 'lp', 'lpq', 'resonance', 'lpenv', 'lpe', 'lpattack', 'lpa', 'lpdecay', 'lpd', 'lpsustain', 'lps', 'lprelease', 'lpr', 'ftype', 'lprate', 'lpsync', 'lpdepth', 'lpshape', 'lpskew'],
   ['hpf', 'hcutoff', 'hp', 'hpq', 'hresonance', 'hpenv', 'hpe', 'hpattack', 'hpa', 'hpdecay', 'hpd', 'hpsustain', 'hps', 'hprelease', 'hpr'],
   ['bpf', 'bandf', 'bp', 'bpq', 'bandq', 'bpenv', 'bpe', 'bpattack', 'bpa', 'bpdecay', 'bpd', 'bpsustain', 'bps', 'bprelease', 'bpr'],
   ['vowel'],
@@ -22,6 +24,7 @@ const DSP_GROUPS: string[][] = [
   ['postgain'],
   ['delay', 'delaytime', 'delayfeedback', 'delaysync'],
   ['room', 'roomsize', 'rsize', 'size', 'sz', 'roomfade', 'roomlp', 'roomdim'],
+  ['djf'],
   ['orbit'],
   ['duckorbit', 'duckdepth', 'duckattack', 'duckonset'],
 ];

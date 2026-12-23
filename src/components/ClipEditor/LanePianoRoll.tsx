@@ -1,5 +1,7 @@
 import React from 'react';
 import { firstSound, updateLane } from '../../compiler/lane';
+import { rollSteps } from '../../compiler/laneSession';
+import type { Resolution } from '../../compiler/resolution';
 import { useProjectStore } from '../../store/useProjectStore';
 import type { DrumLane, Track } from '../../types/project';
 import { PianoRoll } from './PianoRoll';
@@ -10,7 +12,7 @@ interface LanePianoRollProps {
   track: Track;
   clipId: string;
   lane: DrumLane;
-  stepsPerBar: 8 | 16;
+  resolution: Resolution;
   bars: number;
   activeBar: number;
   activeStep: number | null;
@@ -18,25 +20,30 @@ interface LanePianoRollProps {
 }
 
 /**
- * Piano roll over one drum lane. The lane edit session keeps the notes (in 16 roll steps per bar)
+ * Piano roll over one drum lane. The lane edit session keeps the notes (in roll steps)
  * and their ids; this component only wires it to the store and the roll.
  */
-export const LanePianoRoll: React.FC<LanePianoRollProps> = ({ track, clipId, lane, stepsPerBar, bars, activeBar, activeStep, ghosts }) => {
+export const LanePianoRoll: React.FC<LanePianoRollProps> = ({ track, clipId, lane, resolution, bars, activeBar, activeStep, ghosts }) => {
   const updateClipGrid = useProjectStore((s) => s.updateClipGrid);
-  const { notes, onChangeNotes, poly, toRollStep } = useLaneNotes(lane, stepsPerBar, (next) =>
+  const { notes, onChangeNotes, poly, toRollStep } = useLaneNotes(lane, resolution, (next) =>
     updateClipGrid(track.id, clipId, (g) => updateLane(g, next.id, () => next)),
   );
 
+  const steps = rollSteps(resolution);
+
   return (
     <PianoRoll
-      key={lane.id}
+      key={`${lane.id}:${steps}`}
+      steps={steps}
+      snappable={false}
       track={track}
       notes={notes}
       onChangeNotes={onChangeNotes}
       activeBar={activeBar}
       bars={bars}
       activeStep={toRollStep(activeStep)}
-      ghosts={ghosts}
+      // Ghosts come in 16ths; the uneven last step of a dotted bar has no place for them
+      ghosts={resolution.dotted ? undefined : ghosts?.map((g) => ({ ...g, step: (g.step * steps) / 16, length: (g.length * steps) / 16 }))}
       showVelocity={false}
       allowChords={poly}
       auditionSound={{

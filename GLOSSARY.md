@@ -37,7 +37,7 @@ One sound row of a drum **Grid**: the steps where that sound plays, with optiona
 _Avoid_: Channel, row, Track
 
 **Step Sequencer**:
-The drum-oriented editor view for a **Grid**, arranged as **Lanes** across quantized steps per bar.
+The drum-oriented editor view for a **Grid**, arranged as **Lanes** across quantized steps, from 1/64 to one bar, straight, dotted or triplet.
 _Avoid_: Drum machine, beat grid
 
 **Piano Roll**:

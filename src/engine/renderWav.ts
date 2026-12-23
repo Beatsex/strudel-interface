@@ -53,7 +53,9 @@ export async function renderWav({
   const Controller = liveController.constructor as new (ctx: BaseAudioContext) => unknown;
 
   const seconds = cycles / cps;
-  const offline = new OfflineAudioContext(2, Math.ceil((seconds + tailSeconds) * sampleRate), sampleRate);
+  // superdough starts pitch-shifted notes 40 ms early and drops any that would fall before 0; cut off again below
+  const lead = Math.round(0.05 * sampleRate);
+  const offline = new OfflineAudioContext(2, lead + Math.ceil((seconds + tailSeconds) * sampleRate), sampleRate);
 
   setAudioContext(offline as unknown as AudioContext);
   setSuperdoughAudioController(new Controller(offline));
@@ -70,19 +72,31 @@ export async function renderWav({
       hap.ensureObjectValue?.();
       const t = hap.whole!.begin.valueOf() / cps;
       try {
-        await superdough(hap.value, t, hap.duration.valueOf() / cps, cps, t);
+        await superdough(hap.value, t + lead / sampleRate, hap.duration.valueOf() / cps, cps, t);
       } catch (err) {
         console.warn('[renderWav] skipped event', err);
       }
     }
 
+    await reverbsReady(getSuperdoughAudioController());
     const buffer = await offline.startRendering();
-    return new Blob([encodeWav(buffer)], { type: 'audio/wav' });
+    return new Blob([encodeWav({ numberOfChannels: buffer.numberOfChannels, sampleRate, length: buffer.length - lead, getChannelData: (c) => buffer.getChannelData(c).subarray(lead) })], { type: 'audio/wav' });
   } finally {
     // A fresh live context and mixer are created lazily on the next play
     setAudioContext(null);
     setSuperdoughAudioController(null);
     resetGlobalEffects();
+  }
+}
+
+/**
+ * superdough computes each reverb's impulse response in the background. Live playback catches up, but an
+ * offline render that starts first comes out dry, so wait for them (5 s at most).
+ */
+async function reverbsReady(controller: unknown): Promise<void> {
+  const orbits = Object.values((controller as { nodes?: Record<string, { reverbNode?: { buffer: unknown } }> }).nodes ?? {});
+  for (let i = 0; i < 100 && orbits.some((o) => o.reverbNode && !o.reverbNode.buffer); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
   }
 }
 

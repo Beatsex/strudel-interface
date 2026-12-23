@@ -87,13 +87,14 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
     {
       id: 'project.openFile',
       group: 'Project',
-      label: 'Open project from file…',
+      label: 'Open project or import MIDI file…',
       shortcut: 'Mod+O',
       run: () =>
         void openProjectFile()
           .then((result) => {
             if (!result) return;
             if ('error' in result) alert(result.error);
+            else if ('midi' in result) s().importMidi(result.midi);
             else s().importProject(result.doc);
           })
           .catch((err) => console.error('[openFile] could not open project', err)),

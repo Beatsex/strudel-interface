@@ -575,10 +575,12 @@ describe('Piano Roll chords', () => {
 });
 
 describe('isLosslessGrid', () => {
-  it('is lossless for plain 16ths and lossy for triplets and slow alternation', () => {
+  it('is lossless for plain 16ths and for triplets, and lossy for quintuplets and slow alternation', () => {
     const ok = 'bd ~ bd bd, ~ sd ~ [sd sd], hh*8';
     expect(isLosslessGrid(ok, 'drums', seedGridFromPattern(ok, 'drums'), 4)).toBe(true);
-    const tri = 'hh*8 [hh*3] hh*2 [hh*6]';
+    const triplets = 'hh*8 [hh*3] hh*2 [hh*6]';
+    expect(isLosslessGrid(triplets, 'drums', seedGridFromPattern(triplets, 'drums'), 1)).toBe(true);
+    const tri = 'hh*8 [hh*5]';
     expect(isLosslessGrid(tri, 'drums', seedGridFromPattern(tri, 'drums'), 1)).toBe(false);
     const slow = '<[d4,a4] [d4,b4] [e4,b4] [e4,a4]>/2';
     expect(isLosslessGrid(slow, 'melodic', seedGridFromPattern(slow, 'melodic'), 4)).toBe(false);

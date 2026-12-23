@@ -284,19 +284,22 @@ describe('synth voice modulation', () => {
 describe('OTT squash', () => {
   const ott = (ottDepth: number): PatchNode => ({ id: 'o', type: 'ott', label: 'OTT', position: { x: 100, y: 0 }, params: { ottDepth, ottTime: 0.5 } });
 
-  it('compresses harder with depth and keeps full-scale peaks under 0 dBFS after make-up gain', async () => {
+  it('compresses harder with depth and leaves the make-up gain to the compressor', async () => {
     for (const depth of [0.25, 0.5, 1]) {
       const { compressor, postgain } = ottSettings(depth, 0.5);
       const [threshold, ratio] = compressor.split(':').map(Number);
-      const peakOut = threshold + (0 - threshold) / ratio + 20 * Math.log10(postgain);
+      // Web Audio adds 0.6 of a full-scale peak's reduction back by itself
+      const reduction = -threshold * (1 - 1 / ratio);
+      const peakOut = -0.4 * reduction + 20 * Math.log10(postgain);
       expect(peakOut).toBeLessThan(0);
+      expect(postgain).toBeLessThanOrEqual(1);
     }
     expect(ottSettings(1, 0.5).compressor.split(':').map(Number)[1]).toBeGreaterThan(ottSettings(0.25, 0.5).compressor.split(':').map(Number)[1]);
 
     const expr = compileTrackGraph(chain(notes('c3'), ott(0.5)), 'clean').expression;
     const v = (await run(expr)).queryArc(0, 1)[0].value;
     expect(v.compressor).toBe(-28);
-    expect(v.postgain).toBeGreaterThan(1);
+    expect(v.postgain).toBeLessThanOrEqual(1);
   });
 
   it('is off at depth 0', () => {
@@ -414,5 +417,51 @@ describe('tuned drum lanes', () => {
     expect(res.expression).toContain('s("808 808 808');
     expect(res.expression).toContain('.note("c2 c2 c2');
     expect(res.expression).toContain('.clip(1)');
+  });
+});
+
+describe('modulation and tone effects', () => {
+  const fx = (type: PatchNode['type'], params: PatchNode['params']): PatchNode => ({ id: 'x', type, label: type, position: { x: 100, y: 0 }, params });
+  const value = async (type: PatchNode['type'], params: PatchNode['params']) => {
+    const { expression } = compileTrackGraph(chain(notes('c3'), fx(type, params)), 'clean');
+    return (await run(expression)).queryArc(0, 1)[0].value;
+  };
+
+  it('reach superdough under the names it reads', async () => {
+    expect(await value('phaser', { phaserRate: 2, phaserDepth: 0.5, phaserCenter: 800, phaserSweep: 1000 })).toMatchObject({ phaserrate: 2, phaserdepth: 0.5, phasercenter: 800, phasersweep: 1000 });
+    expect(await value('gate', { gateRate: 8, gateDepth: 1, gateShape: 'square', gateSkew: 0.3 })).toMatchObject({ tremolosync: 8, tremolodepth: 1, tremoloshape: 'square', tremoloskew: 0.3 });
+    expect(await value('shaper', { shaperDrive: 2, shaperType: 'fold', shaperLevel: 0.5 })).toMatchObject({ distort: 2, distorttype: 'fold', distortvol: 0.5 });
+    expect(await value('wobble', { wobbleCutoff: 500, wobbleRate: 3 })).toMatchObject({ cutoff: 500, lpsync: 3, lpdepth: 2, lpshape: 'tri', ftype: 'ladder' });
+    expect(await value('transient', { transAttack: 0.5, transSustain: -0.25 })).toMatchObject({ transient: 0.5, transsustain: -0.25 });
+    expect(await value('djFilter', { djf: 0.3 })).toMatchObject({ djf: 0.3 });
+    expect(await value('delay', { amount: 0.4, delaySync: '1/8.', feedback: 0.3 })).toMatchObject({ delaysync: 0.1875 });
+    expect(await value('reverb', { amount: 0.4, size: 2, damp: 3000 })).toMatchObject({ roomlp: 3000 });
+    expect(await value('filter', { filterType: 'hpf', cutoff: 500, envDepth: 2, ftype: '24db' })).toMatchObject({ hpenv: 2, ftype: '24db' });
+  });
+
+  it('shifts pitch by octaves with the factors superdough documents, and is off at 0', async () => {
+    expect((await value('pitchShift', { shift: 12 })).stretch).toBe(1);
+    expect((await value('pitchShift', { shift: -12 })).stretch).toBe(-2);
+    expect(await value('pitchShift', { shift: 0 })).not.toHaveProperty('stretch');
+  });
+
+  it('flags a waveshaper after a drive, and turns a euclid past its step count', () => {
+    const drive = { ...fx('drive', { distort: 1 }), id: 'd' };
+    expect(compileTrackGraph(chain(notes('c3'), drive, fx('shaper', {})), 'clean').overwrites).toEqual({ x: ['distort'] });
+    expect(compileTrackGraph(chain(notes('c3'), fx('euclid', { pulses: 3, steps: 8, rotation: 10 })), 'clean').expression).toContain('.euclidRot(3, 8, 2)');
+  });
+});
+
+describe('clips over layered sources', () => {
+  it('play their pattern once, not once per layer with modules of its own', () => {
+    const node = (id: string, type: PatchNode['type'], y: number, params: PatchNode['params'] = {}): PatchNode => ({ id, type, label: id, position: { x: 0, y }, params });
+    const track = {
+      id: 't',
+      name: 'T',
+      nodes: [node('a', 'drumPattern', 0, { pattern: 'sd', bank: '' }), node('b', 'drumPattern', 100, { pattern: 'bd', bank: '' }), node('v', 'rawChain', 100, { chain: 'velocity(".5")' }), node('s', 'stack', 50), node('o', 'trackOut', 50)],
+      edges: [['a', 's'], ['b', 'v'], ['v', 's'], ['s', 'o']].map(([source, target], i) => ({ id: `e${i}`, source, target })),
+    };
+    expect(compileTrackGraph(track, 'clean', undefined, { kind: 'drums', mini: 'hh*8' }).expression).toBe('s("hh*8")');
+    expect(compileTrackGraph(track, 'clean').expression).toContain('stack(s("sd"), s("bd").velocity(".5"))');
   });
 });

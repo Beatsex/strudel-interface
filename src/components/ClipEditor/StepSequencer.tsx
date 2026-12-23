@@ -1,12 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Piano, Plus, Trash2, Volume2 } from 'lucide-react';
 import { clearBar, firstSound, remapLaneSteps, setStep, updateLane } from '../../compiler/lane';
+import {
+  describeResolution,
+  gridResolution,
+  resolutionOf,
+  stepStart,
+  stepWeight,
+  type NoteValue,
+  type Resolution,
+  type StepFeel,
+} from '../../compiler/resolution';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useProjectStore } from '../../store/useProjectStore';
 import { LANE_SYNTHS, type ClipGrid, type TimelineClip, type Track } from '../../types/project';
 import { useHintStore } from '../../store/useHintStore';
 import { hintProps } from '../../tooltips';
 import { droppedSample, isSampleDrag } from '../Browser/dnd';
+import { StepPicker } from './StepPicker';
 import { useContextMenu } from '../ContextMenu';
 
 /** 100% → 75% → 50% → 25% → back to 100% (mini-notation `?`). */
@@ -102,7 +113,9 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
     return () => window.removeEventListener('pointerup', onPointerUp);
   }, []);
 
-  const stepsPerBar = grid.stepsPerBar;
+  const res = gridResolution(grid);
+  const { stepsPerBar } = res;
+  const { value, feel } = describeResolution(res);
   const barOffset = activeBar * stepsPerBar;
   const primaryDrumBank = track.nodes.find((n) => n.type === 'drumPattern')?.params.bank;
 
@@ -224,13 +237,23 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
     }));
   };
 
-  const handleSetStepsPerBar = (nextSteps: 8 | 16) => {
-    if (nextSteps === stepsPerBar) return;
-    updateClipGrid(track.id, clip.id, (prev) => ({
-      ...prev,
-      stepsPerBar: nextSteps,
-      drumLanes: prev.drumLanes.map((lane) => remapLaneSteps(lane, stepsPerBar, nextSteps)),
-    }));
+  // Trying out step lengths always starts from the hits as last edited, so clicking through them loses nothing
+  const editedRef = useRef<{ res: Resolution; lanes: ClipGrid['drumLanes']; shown: ClipGrid['drumLanes'] } | null>(null);
+  const setResolution = (value: NoteValue, feel: StepFeel) => {
+    const next = resolutionOf(value, feel);
+    if (next.stepsPerBar === stepsPerBar && Boolean(next.dotted) === Boolean(res.dotted)) return;
+    const hits = (lanes: ClipGrid['drumLanes']) => lanes.reduce((n, l) => n + l.steps.length, 0);
+    const from = editedRef.current?.shown === grid.drumLanes ? editedRef.current : { res, lanes: grid.drumLanes };
+    const drumLanes = from.lanes.map((lane) => remapLaneSteps(lane, from.res, next));
+    editedRef.current = { res: from.res, lanes: from.lanes, shown: drumLanes };
+    const merged = hits(from.lanes) - hits(drumLanes);
+    updateClipGrid(track.id, clip.id, (prev) => ({ ...prev, stepsPerBar: next.stepsPerBar, dotted: next.dotted, drumLanes }));
+    useHintStore.getState().setHint({
+      label: `Step length ${describeResolution(next).label}`,
+      value: merged > 0 ? `${merged} ${merged === 1 ? 'hit' : 'hits'} merged` : `${next.stepsPerBar} per bar`,
+      shortcut: merged > 0 ? 'Pick a finer step to get them back' : undefined,
+      tone: merged > 0 ? 'warn' : 'active',
+    });
   };
 
   const handleClear = () => {
@@ -240,34 +263,30 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
     }));
   };
 
-  const beatGroupSize = stepsPerBar === 16 ? 4 : 2;
+  // Four beats to the bar: a step opens a group when it starts in a later beat than the step before it
+  const beatOf = (step: number) => Math.floor(stepStart(res, step) * 4 + 1e-6);
+  const opensBeat = (step: number) => step === 0 || beatOf(step) !== beatOf(step - 1);
+  const columns = Array.from({ length: stepsPerBar }, (_, i) => `minmax(0, ${stepWeight(res, i)}fr)`).join(' ');
+  const gap = stepsPerBar > 32 ? 'gap-0.5' : 'gap-1';
+  const minWidth = Math.max(560, 208 + stepsPerBar * (stepsPerBar > 32 ? 18 : 24));
+
+  /** Arrow keys walk the pads; each lane is one Tab stop. */
+  const handlePadKey = (e: React.KeyboardEvent<HTMLButtonElement>, laneIdx: number, stepIdx: number) => {
+    const move = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key];
+    if (!move) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.currentTarget
+      .closest('[data-step-grid]')
+      ?.querySelector<HTMLElement>(`[data-pad="${laneIdx + move[0]}:${stepIdx + move[1]}"]`)
+      ?.focus();
+  };
 
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden select-none">
       {/* Toolbar */}
       <div className="shrink-0 px-3 py-1.5 bg-[var(--surface-1)] border-b border-transparent flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] font-semibold text-zinc-400">
-            Steps / Bar
-          </span>
-          <div className="flex items-center studio-well border border-transparent rounded p-0.5">
-            {([8, 16] as const).map((n) => (
-              <button
-                key={n}
-                type="button"
-                onClick={() => handleSetStepsPerBar(n)}
-                {...hintProps(`${n} steps per bar`, { value: stepsPerBar === n ? 'active' : undefined })}
-                className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold cursor-pointer transition-colors ${
-                  stepsPerBar === n
-                    ? 'bg-white/12 text-amber-300'
-                    : 'text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                {n}
-              </button>
-            ))}
-          </div>
-        </div>
+        <StepPicker value={value} feel={feel} onPick={setResolution} />
 
         <div className="flex items-center gap-1.5">
           <button
@@ -309,19 +328,19 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
         {...dropProps('new', (name) => handleAddLane(name))}
         className={`screen flex-1 overflow-auto p-3 bg-[var(--surface-well)] ${dropTarget === 'new' ? 'ring-2 ring-inset ring-amber-400/60' : ''}`}
       >
-        <div className="min-w-[560px] flex flex-col gap-1.5">
+        <div data-step-grid className="flex flex-col gap-1.5" style={{ minWidth }}>
           {/* Step header numbers */}
           <div className="flex items-center gap-2">
-            <div className="w-[200px] shrink-0 text-[10px] text-zinc-500 pl-1">
+            <div className="sticky left-0 z-10 bg-[var(--surface-well)] w-[200px] shrink-0 text-[10px] text-zinc-500 pl-1">
               Sound
             </div>
             <div
-              className="flex-1 grid gap-1"
-              style={{ gridTemplateColumns: `repeat(${stepsPerBar}, minmax(0, 1fr))` }}
+              className={`flex-1 grid ${gap}`}
+              style={{ gridTemplateColumns: columns }}
             >
               {Array.from({ length: stepsPerBar }, (_, stepIdx) => {
                 const isPlayhead = activeStep === stepIdx;
-                const isBeatStart = stepIdx % beatGroupSize === 0;
+                const isBeatStart = opensBeat(stepIdx);
                 return (
                   <div
                     key={stepIdx}
@@ -333,7 +352,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                           : 'text-zinc-500'
                     }`}
                   >
-                    {stepIdx + 1}
+                    {stepsPerBar <= 32 || isBeatStart ? stepIdx + 1 : ''}
                   </div>
                 );
               })}
@@ -341,7 +360,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
           </div>
 
           {/* Drum lanes */}
-          {grid.drumLanes.map((lane) => {
+          {grid.drumLanes.map((lane, laneIdx) => {
             const activeSet = new Set(lane.steps);
             return (
               <div
@@ -362,7 +381,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                 }
               >
                 {/* Audition button + lane sound token & delete */}
-                <div className="w-[200px] shrink-0 flex items-center gap-1.5">
+                <div className="sticky left-0 z-10 bg-[var(--surface-well)] w-[200px] shrink-0 flex items-center gap-1.5">
                   <button
                     type="button"
                     aria-label={`${lane.muted ? 'Unmute' : 'Mute'} ${lane.sound}`}
@@ -421,15 +440,15 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
 
                 {/* Tactile Hardware Step Pads */}
                 <div
-                  className="flex-1 grid gap-1"
-                  style={{ gridTemplateColumns: `repeat(${stepsPerBar}, minmax(0, 1fr))` }}
+                  className={`flex-1 grid ${gap}`}
+                  style={{ gridTemplateColumns: columns }}
                 >
                   {Array.from({ length: stepsPerBar }, (_, stepIdx) => {
                     const isActive = activeSet.has(barOffset + stepIdx);
                     const chance = isActive ? (lane.chance?.[barOffset + stepIdx] ?? 1) : 1;
                     const isPlayhead = activeStep === stepIdx;
-                    const beatAlt = Math.floor(stepIdx / beatGroupSize) % 2 === 1;
-                    const groupStart = stepIdx > 0 && stepIdx % beatGroupSize === 0;
+                    const beatAlt = beatOf(stepIdx) % 2 === 1;
+                    const groupStart = stepIdx > 0 && opensBeat(stepIdx);
                     const stepHint = hintProps(`${lane.sound}, step ${stepIdx + 1}`, {
                       value: isActive ? `${Math.round(chance * 100)}% chance` : 'off',
                       shortcut: 'Drag to paint, right-drag to erase, Alt+click for chance',
@@ -442,6 +461,11 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                         type="button"
                         aria-label={`${lane.sound} step ${stepIdx + 1}${chance < 1 ? ` (${Math.round(chance * 100)}% chance)` : ''}`}
                         aria-pressed={isActive}
+                        data-pad={`${laneIdx}:${stepIdx}`}
+                        tabIndex={stepIdx === 0 ? 0 : -1}
+                        onKeyDown={(e) => handlePadKey(e, laneIdx, stepIdx)}
+                        // Enter and Space only (detail 0); the pointer paints through onPointerDown
+                        onClick={(e) => e.detail === 0 && setCell(lane.id, stepIdx, isActive ? 'remove' : 'add')}
                         onPointerDown={(e) => handleCellPointerDown(e, lane.id, stepIdx, isActive)}
                         onContextMenu={(e) => {
                           // Right button erases; Shift+Right-Click falls through to the lane menu

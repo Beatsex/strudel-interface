@@ -5,6 +5,7 @@ import { createTrack, type NewTrackKind } from '../../store/newTrack';
 import { formatDb } from '../../engine/units';
 import { noteMidi } from '../../compiler/clipPreview';
 import { DEFAULT_LENGTH, DEFAULT_PITCH, isPolyLane, setStep, updateLane } from '../../compiler/lane';
+import { describeResolution } from '../../compiler/resolution';
 import {
   createDefaultGrid,
   isTrackAudible,
@@ -445,7 +446,7 @@ function drumTarget(project: ProjectDocument, clipRef: string, laneRef: string):
 
 /**
  * A step counted from 1, either across the whole Grid or (with `bar`) within one bar, in the Grid's own
- * steps (8 or 16 per bar). Returns the 0-based absolute step or a failure.
+ * steps. Returns the 0-based absolute step or a failure.
  */
 export function gridStep(grid: ClipGrid, step: number, bar?: number): number | OperationResult {
   const total = grid.bars * grid.stepsPerBar;
@@ -471,7 +472,7 @@ function describeLane(t: DrumTarget, lane: DrumLane): string {
       });
     return `bar ${b + 1}: ${hits.length ? hits.join(', ') : 'empty'}`;
   });
-  return `Lane ${lane.sound} in ${t.track.name}@${t.clip.startBar + 1} (${t.grid.stepsPerBar} steps/bar): ${bars.join('; ')}`;
+  return `Lane ${lane.sound} in ${t.track.name}@${t.clip.startBar + 1} (${t.grid.stepsPerBar} steps/bar${t.grid.dotted ? `, ${describeResolution(t.grid).label} notes` : ''}): ${bars.join('; ')}`;
 }
 
 function applyLane(project: ProjectDocument, t: DrumTarget, lane: DrumLane): Applied {

@@ -4,6 +4,7 @@ import { liveParams } from '../../engine/liveParams';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useProjectStore } from '../../store/useProjectStore';
 import type { TrackOutputTarget } from '../../types/project';
+import { HYDRA_EFFECTS, HYDRA_SKETCHES, addHydraEffect } from './hydraHelper';
 import { PatternVisualizer } from './PatternVisualizer';
 
 interface OutputPanelProps {
@@ -156,8 +157,39 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({ isPlaying, runtimeCode
 
       <section className="flex flex-col gap-1.5">
         <h3 className="text-[11px] font-semibold text-zinc-200">Hydra visuals</h3>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <select
+            aria-label="Start from a Hydra sketch"
+            title="Replaces the code below; Ctrl+Z brings it back"
+            value=""
+            onChange={(e) => updateProjectOptions({ hydraCode: HYDRA_SKETCHES[Number(e.target.value)].code })}
+            className={`${inputClass} min-h-6 w-28 cursor-pointer`}
+          >
+            <option value="" disabled>Start from…</option>
+            {HYDRA_SKETCHES.map((sketch, i) => (
+              <option key={sketch.label} value={i} className="bg-[var(--surface-2)]">{sketch.label}</option>
+            ))}
+          </select>
+          <select
+            aria-label="Add a Hydra effect"
+            title="Adds the effect before .out()"
+            value=""
+            onChange={(e) => updateProjectOptions({ hydraCode: addHydraEffect(project.hydraCode ?? '', e.target.value) })}
+            className={`${inputClass} min-h-6 w-28 cursor-pointer`}
+          >
+            <option value="" disabled>+ Effect</option>
+            {Object.entries(HYDRA_EFFECTS).map(([group, effects]) => (
+              <optgroup key={group} label={group}>
+                {effects.map((effect) => (
+                  <option key={effect} value={effect} className="bg-[var(--surface-2)]">{effect}</option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </div>
         <textarea
-          rows={4}
+          rows={6}
+          aria-label="Hydra code"
           value={project.hydraCode ?? ''}
           onChange={(e) => updateProjectOptions({ hydraCode: e.target.value })}
           spellCheck={false}
@@ -165,8 +197,8 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({ isPlaying, runtimeCode
           className="w-full studio-well border border-white/12 rounded p-1.5 font-mono text-[10px] leading-relaxed text-amber-200 focus:outline-none focus:border-amber-400/70 resize-y"
         />
         <span className="text-[10px] text-zinc-500 leading-snug">
-          Runs with <code>await initHydra({'{ detectAudio: true }'})</code>, so <code>a.fft</code> follows the audio. Use{' '}
-          <code>H(&quot;1 2 4&quot;)</code> to drive Hydra from a pattern. Hydra loads from unpkg.com.
+          Press Play and pick Hydra under Visuals to watch it. <code>H(&quot;1 2 4&quot;)</code> steps through values in time with the music;{' '}
+          <code>a.fft</code> listens through the microphone, so the browser asks for access. Hydra loads from unpkg.com.
         </span>
       </section>
     </div>

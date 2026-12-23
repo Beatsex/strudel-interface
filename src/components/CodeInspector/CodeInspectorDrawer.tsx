@@ -139,7 +139,7 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
 
       {/* Compiler Warnings */}
       {warnings.length > 0 && (
-        <div className="px-3 py-1.5 bg-amber-950/40 border-b border-amber-500/30 flex flex-col gap-1 text-[10px] text-amber-200">
+        <div className="screen px-3 py-1.5 bg-amber-950/40 border-b border-amber-500/30 flex flex-col gap-1 text-[10px] text-amber-200">
           {warnings.map((w, i) => (
             <div key={i} className="flex items-center gap-1.5">
               <AlertTriangle className="w-3 h-3 text-amber-400 shrink-0" />

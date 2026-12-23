@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NODE_TEMPLATES, type PatchNode, type PatchNodeType } from '../../types/project';
-import { duplicateFx, duplicateFxNotice, firstToken, voiceLabel } from './instruments';
+import { duplicateFx, duplicateFxNotice, firstToken, SYNTH_SOUNDS, voiceControls, voiceLabel } from './instruments';
 
 describe('voiceLabel', () => {
   it('turns sound ids into readable names', () => {
@@ -46,5 +46,20 @@ describe('duplicateFx', () => {
   });
   it('words a notice naming the module in the way', () => {
     expect(duplicateFxNotice(node('r', 'reverb'), 'reverb')).toContain('overwrites the first');
+  });
+});
+
+describe('voiceControls', () => {
+  it('offers every control a starting sound sets', () => {
+    for (const { label, params: p } of SYNTH_SOUNDS) {
+      const has = voiceControls(p.waveform!);
+      if (p.fm) expect(has, label).toContain('fm');
+      if (p.noise) expect(has, label).toContain('noise');
+      if (p.vibmod) expect(has, label).toContain('vibrato');
+      if (p.penv) expect(has, label).toContain('pitch');
+      if (p.partials) expect(has, label).toContain('partials');
+      if (p.detune) expect(has, label).toContain('unison');
+    }
+    expect(voiceControls('white')).toEqual([]);
   });
 });

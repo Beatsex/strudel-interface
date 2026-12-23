@@ -1,5 +1,6 @@
 import { m } from '@strudel/mini';
 import { compileGridToMini } from './compileGrid';
+import { NOTE_UNITS, roundStep } from './resolution';
 import {
   createDefaultGrid,
   type ClipGrid,
@@ -78,11 +79,10 @@ export function extractClipSourcePattern(
 export function seedGridFromPattern(
   pattern: string,
   kind: GridKind,
-  stepsPerBar: 8 | 16 = 16,
+  stepsPerBar: number = 16,
 ): ClipGrid {
-  const effectiveSteps: 8 | 16 = kind === 'melodic' ? 16 : stepsPerBar;
   const grid = createDefaultGrid(kind);
-  grid.stepsPerBar = effectiveSteps;
+  grid.stepsPerBar = kind === 'melodic' ? 16 : stepsPerBar;
 
   const trimmed = pattern.trim();
   if (!trimmed) return grid;
@@ -99,6 +99,11 @@ export function seedGridFromPattern(
   }
 
   if (kind === 'drums') {
+    // The coarsest grid that holds every hit exactly (triplets, 32nds, …); otherwise round to the asked one
+    const begins = haps.map((h) => h.whole?.begin?.valueOf() ?? 0);
+    const fits = (n: number) => begins.every((b) => Math.abs(b * n - Math.round(b * n)) < 1e-6);
+    const effectiveSteps = [stepsPerBar, 12, 24, 32, 48, 64, 96].find(fits) ?? stepsPerBar;
+    grid.stepsPerBar = effectiveSteps;
     const laneBySound = new Map(grid.drumLanes.map((l) => [l.sound.toLowerCase(), l]));
     for (const hap of haps) {
       if (!hap.whole || typeof hap.value !== 'string') continue;
@@ -131,7 +136,11 @@ export function seedGridFromPattern(
     return grid;
   }
 
-  // Melodic seeding (quantized to 16th notes with exact duration clamped to the bar)
+  // Melodic seeding: exact where the finest step holds every note, else quantized to 16ths; clamped to the bar
+  const edges = haps.flatMap((h) => [h.whole?.begin?.valueOf() ?? 0, h.whole?.end?.valueOf() ?? 0]);
+  const exact = edges.every((e) => Math.abs(e * 16 * NOTE_UNITS - Math.round(e * 16 * NOTE_UNITS)) < 1e-6);
+  const snap = exact ? roundStep : Math.round;
+  const shortest = exact ? 1 / NOTE_UNITS : 1;
   const seen = new Set<string>();
   let idx = 0;
   for (const hap of haps) {
@@ -143,13 +152,13 @@ export function seedGridFromPattern(
     const end = hap.whole.end?.valueOf() ?? begin + 1 / 16;
     if (begin < 0 || begin >= 1) continue;
 
-    const step = Math.max(0, Math.min(15, Math.round(begin * 16)));
+    const step = Math.max(0, Math.min(16 - shortest, snap(begin * 16)));
     const key = `${pitch}@${step}`;
     if (seen.has(key)) continue;
     seen.add(key);
 
-    const rawLen = Math.round((end - begin) * 16);
-    const length = Math.max(1, Math.min(16 - step, rawLen || 1));
+    const rawLen = snap((end - begin) * 16);
+    const length = Math.max(shortest, Math.min(16 - step, rawLen));
     idx += 1;
     grid.notes.push({
       id: `nt_seed_${idx}_${pitch}_${step}`,
