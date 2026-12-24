@@ -35,6 +35,7 @@ export const App: React.FC = () => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [samplesLoaded, setSamplesLoaded] = useState(false);
   const [evalError, setEvalError] = useState<string | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
 
   const liveEnabled = useLiveStore((s) => s.enabled);
   const liveSlots = useLiveStore((s) => s.slots);
@@ -72,6 +73,7 @@ export const App: React.FC = () => {
       setIsPlaying(st.isPlaying);
       setSamplesLoaded(st.samplesLoaded);
       setEvalError(st.evalError);
+      setIsExporting(st.isExporting);
     });
   }, []);
 
@@ -110,6 +112,12 @@ export const App: React.FC = () => {
     strudelEngine.stop();
   }, []);
 
+  const handleExportWav = () => {
+    liveParams.syncFromProject(project);
+    const slug = project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'strudel-interface';
+    return strudelEngine.exportWav(compiled.runtimeCode, project.bpm, project.beatsPerCycle, compiled.loopLength, slug);
+  };
+
   const selectedTrackCompiled = compiled.tracks.find((t) => t.trackId === selectedTrackId);
 
   const [sizes, setSize] = usePanelSizes();
@@ -140,6 +148,8 @@ export const App: React.FC = () => {
         loopLength={compiled.loopLength}
         onPlay={() => void handlePlay()}
         onStop={handleStop}
+        isExporting={isExporting}
+        onExportWav={handleExportWav}
       />
 
       {showMiniMeters && <MiniMetersDock />}
@@ -313,7 +323,6 @@ export const App: React.FC = () => {
                 warnings={compiled.warnings}
                 evalError={evalError}
                 isPlaying={isPlaying}
-                loopLength={compiled.loopLength}
               />
             </div>
           </>

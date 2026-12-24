@@ -2,9 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { openProjectFile } from '../platform/openProjectFile';
 import { saveProjectFile } from '../platform/saveProjectFile';
 import {
+  AudioLines,
   Code2,
   Download,
   FastForward,
+  Loader2,
   Play,
   Rewind,
   SkipBack,
@@ -32,6 +34,8 @@ interface TransportBarProps {
   loopLength: number;
   onPlay: () => void;
   onStop: () => void;
+  isExporting: boolean;
+  onExportWav: () => Promise<void>;
 }
 
 export const TransportBar: React.FC<TransportBarProps> = ({
@@ -41,6 +45,8 @@ export const TransportBar: React.FC<TransportBarProps> = ({
   loopLength,
   onPlay,
   onStop,
+  isExporting,
+  onExportWav,
 }) => {
   const project = useProjectStore((s) => s.project);
   const showCodeInspector = useProjectStore((s) => s.showCodeInspector);
@@ -57,7 +63,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
   const toggleMixer = useProjectStore((s) => s.toggleMixer);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [importError, setImportError] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
 
   const effectiveStart = project.loopEnabled ? project.loopStart : 0;
   const formatClock = (cycle: number) => {
@@ -66,6 +72,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
   };
 
   const signature = signatureLabel(project);
+  const wavLabel = isExporting ? tr('Rendering…') : tr('Export WAV ({0} bars)', loopLength);
   const hasLocalFiles = (project.customSamples ?? []).some((s) => s.kind === 'file');
 
   const [clockText, setClockText] = useState(() => formatClock(0));
@@ -122,7 +129,12 @@ export const TransportBar: React.FC<TransportBarProps> = ({
   }, [effectiveStart, loopLength, signature]);
 
   const handleExportJson = () => {
-    saveProjectFile(project).catch(() => setImportError(tr('Could not save project file')));
+    saveProjectFile(project).catch(() => setFileError(tr('Could not save project file')));
+  };
+
+  const handleExportWav = () => {
+    setFileError(null);
+    onExportWav().catch((err) => setFileError(trMessage(err instanceof Error ? err.message : String(err))));
   };
 
   const handleImportJson = () => {
@@ -130,18 +142,18 @@ export const TransportBar: React.FC<TransportBarProps> = ({
       .then((result) => {
         if (!result) return;
         if ('error' in result) {
-          setImportError(trMessage(result.error));
+          setFileError(trMessage(result.error));
           return;
         }
-        setImportError(null);
+        setFileError(null);
         if ('midi' in result) importMidi(result.midi);
         else importProject(result.doc);
       })
-      .catch(() => setImportError(tr('Could not open project file')));
+      .catch(() => setFileError(tr('Could not open project file')));
   };
 
   return (
-    <header className="h-12 shrink-0 studio-chassis border-b border-transparent px-3 flex items-center justify-between gap-3 select-none">
+    <header className="h-12 shrink-0 studio-chassis border-b border-transparent px-3 flex items-center justify-between gap-2 min-[1280px]:gap-3 select-none">
       {/* Left: Brand & Presets */}
       <div className="flex items-center gap-2.5 min-w-0">
         <div className="flex items-center gap-2 shrink-0">
@@ -149,14 +161,14 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             <img src={LOGO} alt="" className="w-7 h-7" />
           </div>
           {/* Brand text stays for screen readers but frees header width below xl. */}
-          <div className="leading-tight sr-only min-[1400px]:not-sr-only">
+          <div className="leading-tight sr-only min-[1480px]:not-sr-only">
             <h1 className="text-xs font-semibold text-zinc-100">
               {tr('Strudel Interface')}
             </h1>
           </div>
         </div>
 
-        <div className="h-5 w-px bg-white/10 shrink-0" />
+        <div className="hidden min-[1280px]:block h-5 w-px bg-white/10 shrink-0" />
 
         <select
           id="preset-select"
@@ -164,11 +176,11 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           value={PRESET_PROJECTS.some((p) => p.id === project.id) ? project.id : 'custom'}
           onChange={(e) => {
             if (e.target.value === 'custom') return;
-            setImportError(null);
+            setFileError(null);
             if (e.target.value === 'new-empty') newEmptyProject();
             else loadPreset(e.target.value);
           }}
-          className="studio-well border border-white/12 text-xs text-zinc-200 rounded px-2 py-1 focus:outline-none focus:border-amber-400/70 cursor-pointer min-w-[84px] max-w-[190px] truncate"
+          className="studio-well border border-white/12 text-xs text-zinc-200 rounded px-2 py-1 focus:outline-none focus:border-amber-400/70 cursor-pointer min-w-[56px] max-w-[190px] truncate"
         >
           <option value="new-empty" className="bg-[var(--surface-2)] text-zinc-100">
             {tr('New empty project')}
@@ -185,7 +197,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           )}
         </select>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="relative flex items-center gap-1 shrink-0">
           <UndoRedoButtons />
           <button
             id="export-json-btn"
@@ -198,6 +210,17 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             <Download className="w-3.5 h-3.5" />
           </button>
           <button
+            id="export-wav-btn"
+            type="button"
+            onClick={handleExportWav}
+            disabled={isExporting}
+            title={`${wavLabel}. ${tr('Renders the loop range offline. Playback stops while it renders. MIDI and OSC tracks are not in the file.')}`}
+            aria-label={wavLabel}
+            className="studio-btn p-1.5 rounded text-zinc-300 enabled:hover:text-white enabled:cursor-pointer"
+          >
+            {isExporting ? <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-300" /> : <AudioLines className="w-3.5 h-3.5" />}
+          </button>
+          <button
             id="import-json-btn"
             type="button"
             onClick={handleImportJson}
@@ -207,15 +230,18 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           >
             <Upload className="w-3.5 h-3.5" />
           </button>
-          {importError && (
-            <button
-              type="button"
-              onClick={() => setImportError(null)}
-              title={tr('Click to dismiss')}
-              className="ml-1 px-2 py-0.5 rounded text-[10px] bg-rose-500/20 text-rose-200 border border-rose-500/35 cursor-pointer"
-            >
-              {importError} ×
-            </button>
+          {fileError && (
+            // Below the buttons, where a long message has room
+            <div role="alert" className="absolute left-0 top-full mt-2 z-50 w-max max-w-80 rounded bg-[var(--surface-2)] shadow-lg">
+              <button
+                type="button"
+                onClick={() => setFileError(null)}
+                title={tr('Click to dismiss')}
+                className="px-2 py-1 rounded text-left text-[11px] break-words max-w-full bg-rose-500/20 text-rose-200 border border-rose-500/35 cursor-pointer"
+              >
+                {fileError} ×
+              </button>
+            </div>
           )}
         </div>
       </div>
@@ -244,8 +270,9 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             id="play-btn"
             type="button"
             onClick={isPlaying ? onStop : onPlay}
+            disabled={isExporting}
             title={isPlaying ? tr('Stop (Space)') : tr('Play (Space)')}
-            className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs font-semibold transition-colors cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-default ${
               isPlaying
                 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/35'
                 : 'bg-amber-500 hover:bg-amber-400 text-zinc-950 border border-amber-300/40'
@@ -376,14 +403,14 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           title={tr('Mixer')}
           aria-pressed={showMixer}
           onClick={toggleMixer}
-          className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
+          className={`flex items-center gap-1.5 px-1.5 min-[1480px]:px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
             showMixer
               ? 'bg-white/10 text-amber-300 border-white/20'
               : 'studio-btn text-zinc-400 hover:text-zinc-100'
           }`}
         >
           <Sliders className="w-3.5 h-3.5" />
-          <span className="hidden min-[1400px]:inline">{tr('Mixer')}</span>
+          <span className="hidden min-[1480px]:inline">{tr('Mixer')}</span>
         </button>
 
         <button
@@ -392,14 +419,14 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           title={tr('Strudel code')}
           aria-pressed={showCodeInspector}
           onClick={toggleCodeInspector}
-          className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
+          className={`flex items-center gap-1.5 px-1.5 min-[1480px]:px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
             showCodeInspector
               ? 'bg-white/10 text-amber-300 border-white/20'
               : 'studio-btn text-zinc-400 hover:text-zinc-100'
           }`}
         >
           <Code2 className="w-3.5 h-3.5" />
-          <span className="hidden min-[1400px]:inline">{tr('Strudel')}</span>
+          <span className="hidden min-[1480px]:inline">{tr('Strudel')}</span>
         </button>
       </div>
     </header>

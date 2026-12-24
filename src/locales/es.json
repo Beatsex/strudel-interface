@@ -226,7 +226,7 @@
   "Visuals": "Visuales",
   "Add visuals to the strudel.cc export": "Incluir visuales en la exportación a strudel.cc",
   "Puts ._punchcard() under every track in the exported code.": "Pone ._punchcard() debajo de cada pista en el código exportado.",
-  "Render": "Renderizar",
+  "Code did not produce a pattern.": "El código no produjo ningún pattern.",
   "Rendering…": "Renderizando…",
   "Export WAV ({0} bars)": "Exportar WAV ({0} compases)",
   "Renders the loop range offline. Playback stops while it renders. MIDI and OSC tracks are not in the file.": "Renderiza el rango del loop sin conexión. La reproducción se detiene mientras tanto. Las pistas MIDI y OSC no están en el archivo.",

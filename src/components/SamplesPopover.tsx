@@ -233,14 +233,14 @@ export const SamplesPopover: React.FC = () => {
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         title={tr('Load custom Strudel sample packs or local audio files')}
-        className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
+        className={`flex items-center gap-1.5 px-1.5 min-[1480px]:px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
           open || customSamples.length > 0
             ? 'bg-white/10 text-amber-300 border-white/20'
             : 'studio-btn text-zinc-300 hover:text-white'
         }`}
       >
         <FileAudio className="w-3.5 h-3.5" />
-        <span className="hidden min-[1400px]:inline">{tr('Samples')}</span>
+        <span className="hidden min-[1480px]:inline">{tr('Samples')}</span>
         {customSamples.length > 0 && (
           <span className="px-1 rounded bg-amber-500/20 text-[10px] font-mono text-amber-200 tabular-nums">
             {customSamples.length}

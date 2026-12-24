@@ -42,6 +42,7 @@ type StatusListener = (status: {
   isPlaying: boolean;
   samplesLoaded: boolean;
   evalError: string | null;
+  isExporting: boolean;
 }) => void;
 
 /** Longest the first Play waits for the default sample manifests. */
@@ -295,6 +296,7 @@ class StrudelEngine {
   async exportWav(code: string, bpm: number, beatsPerCycle: number, cycles: number, name: string): Promise<void> {
     if (this.exporting) return;
     this.exporting = true;
+    this.emitStatus();
     try {
       await this.unlockAudio();
       if (this.samplesLoadingPromise) await this.samplesLoadingPromise;
@@ -369,8 +371,11 @@ class StrudelEngine {
   }
 
   async play(code: string, bpm: number, beatsPerCycle = 4): Promise<void> {
+    // While exporting, the current AudioContext is the one the file is rendered in
+    if (this.exporting) return;
     await this.unlockAudio();
     await this.waitForSamplePacks();
+    if (this.exporting) return;
     const engine = this.ensureRepl();
     this.currentCode = code;
     this.setBpm(bpm, beatsPerCycle);
@@ -425,9 +430,10 @@ class StrudelEngine {
     extra?: Record<string, unknown>;
   }): Promise<void> {
     const token = params.token.trim();
-    if (!token) return;
+    if (!token || this.exporting) return;
     await this.unlockAudio();
     await this.waitForSamplePacks();
+    if (this.exporting) return;
     const orbit = params.orbit ?? 1;
 
     let value: Record<string, unknown>;
@@ -541,6 +547,7 @@ class StrudelEngine {
       isPlaying: this.isPlaying,
       samplesLoaded: this.samplesLoaded,
       evalError: this.evalError,
+      isExporting: this.exporting,
     });
     return () => {
       this.statusListeners.delete(listener);
@@ -552,6 +559,7 @@ class StrudelEngine {
       isPlaying: this.isPlaying,
       samplesLoaded: this.samplesLoaded,
       evalError: this.evalError,
+      isExporting: this.exporting,
     };
     for (const listener of this.statusListeners) {
       listener(payload);

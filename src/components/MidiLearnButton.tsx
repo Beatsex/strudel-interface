@@ -130,7 +130,7 @@ export const MidiLearnButton: React.FC = () => {
         onClick={toggle}
         aria-pressed={learning}
         title={title}
-        className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
+        className={`flex items-center gap-1.5 px-1.5 min-[1480px]:px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
           learning
             ? 'bg-amber-500/20 text-amber-200 border-amber-400/40'
             : error
@@ -139,7 +139,7 @@ export const MidiLearnButton: React.FC = () => {
         }`}
       >
         <Cable className="w-3.5 h-3.5" />
-        <span className="hidden min-[1400px]:inline">{learning ? (armed ? tr('Turn knob') : tr('Learn')) : tr('MIDI')}</span>
+        <span className="hidden min-[1480px]:inline">{learning ? (armed ? tr('Turn knob') : tr('Learn')) : tr('MIDI')}</span>
         {listening && count > 0 && !learning && (
           <span className="text-[10px] font-mono text-emerald-400 tabular-nums">{count}</span>
         )}

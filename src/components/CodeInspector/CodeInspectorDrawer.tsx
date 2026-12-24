@@ -12,7 +12,6 @@ interface CodeInspectorDrawerProps {
   warnings: string[];
   evalError: string | null;
   isPlaying: boolean;
-  loopLength: number;
 }
 
 export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.memo(({
@@ -22,7 +21,6 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
   warnings,
   evalError,
   isPlaying,
-  loopLength,
 }) => {
   const [viewMode, setViewMode] = useState<'clean' | 'runtime' | 'output'>('clean');
   const [copied, setCopied] = useState(false);
@@ -150,10 +148,10 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
         </div>
       )}
 
-      {/* Code Viewer or Output panel (visuals, WAV render, MIDI/OSC/Hydra routing) */}
+      {/* Code Viewer or Output panel (visuals, MIDI/OSC/Hydra routing) */}
       {viewMode === 'output' ? (
         <div className="flex-1 overflow-auto">
-          <OutputPanel isPlaying={isPlaying} runtimeCode={runtimeCode} loopLength={loopLength} />
+          <OutputPanel isPlaying={isPlaying} />
         </div>
       ) : (
         <div className="flex-1 overflow-auto p-3 studio-well">
