@@ -1070,5 +1070,6 @@
   "Live's instruments stay in Live. Similar sounds play instead on: {0}": "Los instrumentos de Live se quedan en Live. Suenan otros parecidos en: {0}",
   "Effects, sends and automation were not taken along": "No se incluyeron efectos, envíos ni automatización",
   "Session clips left out, because the Arrangement has notes: {0}": "Clips de Session omitidos, porque el arreglo tiene notas: {0}",
-  "The open project keeps its tempo; the Live Set has {0} BPM. Import into an empty project to take it over": "El proyecto abierto conserva su tempo; el Live Set tiene {0} BPM. Impórtalo en un proyecto vacío para usarlo"
+  "The open project keeps its tempo; the Live Set has {0} BPM. Import into an empty project to take it over": "El proyecto abierto conserva su tempo; el Live Set tiene {0} BPM. Impórtalo en un proyecto vacío para usarlo",
+  "MIDI effects such as an arpeggiator change the notes in Live; here they play as written on: {0}": "Los efectos MIDI, como un arpegiador, cambian las notas en Live; aquí suenan como están escritas en: {0}"
 }

@@ -99,6 +99,9 @@ const SOUNDS: Array<[RegExp, number]> = [
   [/pad|atmos|ambient/i, 89],
 ];
 const SAW_LEAD = 81;
+
+/** Live's devices that change the notes themselves; only those switched on count. */
+const NOTE_DEVICES = ['MidiArpeggiator', 'MidiChord', 'MidiNoteLength', 'MidiPitcher', 'MidiRandom', 'MidiScale', 'MxDeviceMidiEffect'];
 const byName = (table: Array<[RegExp, number]>, name: string) => table.find(([re]) => re.test(name))?.[1];
 
 interface LiveClip {
@@ -206,6 +209,7 @@ export async function parseLiveSet(bytes: Uint8Array<ArrayBuffer>): Promise<Midi
 
   const parts: MidiPart[] = [];
   const replaced: string[] = [];
+  const reshaped: string[] = [];
   midi.forEach((track, i) => {
     if (songs[i].length === 0) return;
     const name = (value(track, 'Name/EffectiveName') ?? `Track ${i + 1}`).replace(/^\d+-/, '').trim();
@@ -217,6 +221,7 @@ export async function parseLiveSet(bytes: Uint8Array<ArrayBuffer>): Promise<Midi
     const padKeys = new Map(pads.map((p) => [128 - num(p, 'BranchInfo/ReceivingNote', 0), byName(PADS, value(p, 'Name/EffectiveName') ?? '')]));
     const { gain, on } = levels(track);
     if (!drums) replaced.push(name);
+    if (NOTE_DEVICES.some((d) => all(at(track, 'DeviceChain/DeviceChain'), d).some((t) => value(t, 'On/Manual') !== 'false'))) reshaped.push(name);
     parts.push({
       name,
       channel: drums ? 9 : 0,
@@ -226,9 +231,11 @@ export async function parseLiveSet(bytes: Uint8Array<ArrayBuffer>): Promise<Midi
     });
   });
 
-  const audio = tracks.reduce((sum, t) => sum + all(t, 'AudioClip').length, 0);
+  // Recorded takes that were not chosen are not heard in Live either
+  const audio = tracks.reduce((sum, t) => sum + all(t, 'AudioClip').length - all(at(t, 'TakeLanes'), 'AudioClip').length, 0);
   if (audio > 0) lost.push(`Audio clips left out, because a Live Set only points to the sound files: ${audio}`);
   if (replaced.length > 0) lost.push(`Live's instruments stay in Live. Similar sounds play instead on: ${replaced.join(', ')}`);
+  if (reshaped.length > 0) lost.push(`MIDI effects such as an arpeggiator change the notes in Live; here they play as written on: ${reshaped.join(', ')}`);
   lost.push('Effects, sends and automation were not taken along');
   return { bpm: num(mixer, 'Tempo/Manual', 120), beatsPerBar, beatUnit, parts, lost };
 }

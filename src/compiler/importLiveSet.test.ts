@@ -67,6 +67,15 @@ describe('Live Set import', () => {
     ]);
   });
 
+  it('leaves unused takes out of the count, and names tracks whose notes a MIDI effect changes', async () => {
+    const effect = (on: boolean) => `<MidiArpeggiator>${manual('On', on)}</MidiArpeggiator>`;
+    const notes = clip({ notes: note(0, 1) });
+    const take = '<AudioTrack Id="3"><TakeLanes><TakeLanes><TakeLane Id="0"><AudioClip Id="0" /></TakeLane></TakeLanes></TakeLanes></AudioTrack>';
+    const song = await parseLiveSet(liveSet(track({ name: 'Arp', devices: effect(true), arranged: notes }) + track({ name: 'Plain', devices: effect(false), arranged: notes }) + take));
+    expect(song.lost!.filter((l) => l.startsWith('Audio'))).toEqual([]);
+    expect(song.lost).toContain('MIDI effects such as an arpeggiator change the notes in Live; here they play as written on: Arp');
+  });
+
   it('turns away other files, and ends on a loop that would repeat without end', async () => {
     await expect(parseLiveSet(new Uint8Array([1, 2, 3]))).rejects.toThrow('Not an Ableton Live Set');
     await expect(parseLiveSet(new Uint8Array(gzipSync('<html></html>')))).rejects.toThrow('Not an Ableton Live Set');
