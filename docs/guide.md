@@ -44,7 +44,7 @@ Browse and search the more than 1,300 sounds in the default sample packs, previe
 
 Drop a MIDI file (`.mid`) or an Ableton Live Set (`.als`, Live 9 and later) anywhere in the window, or press Ctrl+O. Every part with notes becomes a track with clips you can edit, and Ctrl+Z takes them away again. An empty project also takes over the tempo and time signature.
 
-From a Live Set come the notes with their loops, track names, volume, pan and mute, including those of groups. The Arrangement counts; if it is empty, the Session scenes are placed one after another. Drum racks play the default kit by the names of their pads, and other tracks get a similar sound chosen by the track's name. Instruments, effects, sends, automation and audio clips stay in Live; a list shows what was left out after the import.
+From a Live Set come the notes with their loops, track names, volume, pan and mute, including those of groups. The Arrangement counts; if it is empty, the Session scenes are placed one after another. Drum racks play the default kit by the names of their pads, so does a single drum sample by its track's name, and other tracks get a similar sound chosen by the track's name. Instruments, effects, sends, automation and audio clips stay in Live; a list shows what was left out after the import.
 
 ## Read and keep the code
 

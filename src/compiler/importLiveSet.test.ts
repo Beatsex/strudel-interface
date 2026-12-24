@@ -45,6 +45,11 @@ describe('Live Set import', () => {
     expect(doc.tracks[0].clips[0].grid!.drumLanes.map((l) => l.sound)).toEqual(['cp', 'bd']);
   });
 
+  it('plays a one-shot drum sample outside a rack as a drum, but not a melody of that name', async () => {
+    const song = await parseLiveSet(liveSet(track({ name: 'clap asian jazz', arranged: clip({ notes: note(2, 0.5) }) }) + track({ name: 'Snap Lead', arranged: clip({ notes: note(0, 1) }) + clip({ key: 62, notes: note(1, 1) }) })));
+    expect(song.parts.map((p) => [p.channel, p.notes.map((n) => n.key)])).toEqual([[9, [39]], [0, [60, 62]]]);
+  });
+
   it('lays Session scenes one after another when the Arrangement is empty', async () => {
     const song = await parseLiveSet(liveSet(track({ name: 'Lead', slots: [clip({ notes: note(0, 1) }), null, clip({ notes: note(1, 1) })] }) + track({ name: 'Pad', slots: [clip({ loop: [0, 8], notes: note(4, 1) })] })));
     expect(song.parts.map((p) => p.notes.map((n) => n.start))).toEqual([[0, 4, 9], [4]]);

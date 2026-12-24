@@ -210,7 +210,9 @@ export async function parseLiveSet(bytes: Uint8Array<ArrayBuffer>): Promise<Midi
     if (songs[i].length === 0) return;
     const name = (value(track, 'Name/EffectiveName') ?? `Track ${i + 1}`).replace(/^\d+-/, '').trim();
     const pads = all(at(track, 'DeviceChain/DeviceChain'), 'DrumBranch');
-    const drums = pads.length > 0 || all(at(track, 'DeviceChain/DeviceChain'), 'DrumGroupDevice').length > 0;
+    // A clap or kick sample in Simpler is played on one key and has no pads
+    const oneShot = new Set(songs[i].map((n) => n.key)).size === 1 ? byName(PADS, name) : undefined;
+    const drums = oneShot !== undefined || pads.length > 0 || all(at(track, 'DeviceChain/DeviceChain'), 'DrumGroupDevice').length > 0;
     // Live counts the pad's note backwards from 128
     const padKeys = new Map(pads.map((p) => [128 - num(p, 'BranchInfo/ReceivingNote', 0), byName(PADS, value(p, 'Name/EffectiveName') ?? '')]));
     const { gain, on } = levels(track);
@@ -219,7 +221,7 @@ export async function parseLiveSet(bytes: Uint8Array<ArrayBuffer>): Promise<Midi
       name,
       channel: drums ? 9 : 0,
       program: byName(SOUNDS, name) ?? SAW_LEAD,
-      notes: drums ? songs[i].map((n) => ({ ...n, key: padKeys.get(n.key) ?? n.key })) : songs[i],
+      notes: drums ? songs[i].map((n) => ({ ...n, key: padKeys.get(n.key) ?? oneShot ?? n.key })) : songs[i],
       mixer: { gain: Math.min(2, Math.max(0, gain)), pan: Math.min(1, Math.max(0, 0.5 + num(track, 'DeviceChain/Mixer/Pan/Manual', 0) / 2)), muted: !on },
     });
   });
