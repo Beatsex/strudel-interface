@@ -16,7 +16,7 @@ A drum step sequencer with steps from 1/64 to a whole bar, straight, dotted or t
 
 ![Step sequencer editing a drum clip](screenshots/clip-editor.png)
 
-![Piano roll on a synth lane with a chord progression stamped across one bar](screenshots/piano-roll.png)
+![Piano roll with a lead melody and velocity lane](screenshots/piano-roll.png)
 
 ## Mix
 
