@@ -16,7 +16,8 @@
     "tauri:build": "tauri build",
     "agent": "vite-node src/agent/bin.ts --",
     "agent:mcp": "vite-node src/agent/mcpBin.ts",
-    "test:render": "RENDER_SMOKE=1 vitest run src/agent/render/renderOperation.test.ts"
+    "test:render": "RENDER_SMOKE=1 vitest run src/agent/render/renderOperation.test.ts",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
@@ -41,6 +42,7 @@
     "zustand": "^5.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@tailwindcss/vite": "^4.0.0",
     "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^22.20.8",

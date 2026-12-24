@@ -31,3 +31,9 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Install browser
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Run browser test
+        run: npm run test:e2e
