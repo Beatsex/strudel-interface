@@ -313,11 +313,9 @@
   "Scene": "Szene",
   "Starts on the next bar": "Startet auf dem nächsten Takt",
   "Launch {0}": "{0} starten",
-  "Only MIDI files (.mid) and Live Sets (.als) can be dropped here": "Hier lassen sich nur MIDI-Dateien (.mid) und Live Sets (.als) ablegen",
   "Added {0}": "{0} hinzugefügt",
   "{0} tracks": "{0} Spuren",
   "Ctrl+Z removes them": "Strg+Z entfernt sie",
-  "Drop a MIDI file or Live Set to add its tracks": "MIDI-Datei oder Live Set ablegen, um die Spuren hinzuzufügen",
   "This browser has no WebMIDI (use Chrome or Edge)": "Dieser Browser hat kein WebMIDI (nimm Chrome oder Edge)",
   "MIDI unavailable: {0}": "MIDI nicht verfügbar: {0}",
   "MIDI access was denied": "MIDI-Zugriff wurde verweigert",
@@ -1046,5 +1044,15 @@
   "Effects, sends and automation were not taken along": "Effekte, Sends und Automation wurden nicht übernommen",
   "Session clips left out, because the Arrangement has notes: {0}": "Session-Clips fehlen, weil das Arrangement Noten enthält: {0}",
   "The open project keeps its tempo; the Live Set has {0} BPM. Import into an empty project to take it over": "Das offene Projekt behält sein Tempo; das Live Set hat {0} BPM. In ein leeres Projekt importieren, um es zu übernehmen",
-  "MIDI effects such as an arpeggiator change the notes in Live; here they play as written on: {0}": "MIDI-Effekte wie ein Arpeggiator verändern die Noten in Live; hier spielen sie wie notiert auf: {0}"
+  "MIDI effects such as an arpeggiator change the notes in Live; here they play as written on: {0}": "MIDI-Effekte wie ein Arpeggiator verändern die Noten in Live; hier spielen sie wie notiert auf: {0}",
+  "Only MIDI files (.mid), Live Sets (.als) and Live project folders can be dropped here": "Hier lassen sich nur MIDI-Dateien (.mid), Live Sets (.als) und Live-Projektordner ablegen",
+  "Drop a MIDI file, Live Set or Live project folder to add its tracks": "MIDI-Datei, Live Set oder Live-Projektordner ablegen, um die Spuren hinzuzufügen",
+  "Reading the project folder…": "Projektordner wird gelesen…",
+  "Open Live project folder…": "Live-Projektordner öffnen…",
+  "Which Live Set should be imported?": "Welches Live Set soll importiert werden?",
+  "Sound files not found in the project folder. Collect All and Save in Live, then import again: {0} and {1} more": "Klangdateien im Projektordner nicht gefunden. In Live „Collect All and Save“ ausführen und dann erneut importieren: {0} und {1} weitere",
+  "Sound files not found in the project folder. Collect All and Save in Live, then import again: {0}": "Klangdateien im Projektordner nicht gefunden. In Live „Collect All and Save“ ausführen und dann erneut importieren: {0}",
+  "This Live Set plays sound files. Open its whole project folder to bring them along": "Dieses Live Set spielt Klangdateien. Den ganzen Projektordner öffnen, um sie mitzubringen",
+  "Audio clips are not imported yet: {0}": "Audioclips werden noch nicht importiert: {0}",
+  "This folder holds no Live Set (.als)": "Dieser Ordner enthält kein Live Set (.als)"
 }

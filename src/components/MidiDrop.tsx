@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { readProjectFile } from '../platform/openProjectFile';
+import { readLiveFolder, readProjectFile } from '../platform/openProjectFile';
+import { foldersFromDrop } from '../platform/readFolder';
+import { chooseLiveSet } from './LiveSetChooser';
 import { useHintStore } from '../store/useHintStore';
 import { useProjectStore } from '../store/useProjectStore';
 import { tr, trMessage } from '../i18n';
@@ -28,8 +30,26 @@ export const MidiDrop: React.FC = () => {
       e.preventDefault();
       setOver(false);
       const hint = useHintStore.getState().setHint;
+      // Before any await: the browser drops the folder entries once this handler returns
+      const folders = foldersFromDrop(e.dataTransfer!);
       const files = [...e.dataTransfer!.files].filter(isSong);
-      if (!files.length) return hint({ label: tr('Only MIDI files (.mid) and Live Sets (.als) can be dropped here'), tone: 'warn' });
+      if (!files.length && !folders) return hint({ label: tr('Only MIDI files (.mid), Live Sets (.als) and Live project folders can be dropped here'), tone: 'warn' });
+      for (const folder of folders ?? []) {
+        hint({ label: tr('Reading the project folder…'), tone: 'active' });
+        let name = '';
+        try {
+          const picked = await folder;
+          name = picked[0]?.path.split('/')[0] ?? '';
+          const result = await readLiveFolder(picked, chooseLiveSet);
+          if (!result) continue;
+          if ('midi' in result) {
+            useProjectStore.getState().importMidi(result.midi);
+            hint({ label: tr('Added {0}', result.setPath?.split('/').pop() ?? name), value: tr('{0} tracks', result.midi.parts.length), shortcut: tr('Ctrl+Z removes them'), tone: 'active' });
+          } else if ('error' in result) hint({ label: `${name}: ${trMessage(result.error)}`, tone: 'warn' });
+        } catch (err) {
+          hint({ label: `${name}: ${trMessage(err instanceof Error ? err.message : String(err))}`, tone: 'warn' });
+        }
+      }
       for (const file of files) {
         const result = await readProjectFile(file);
         if ('midi' in result) {
@@ -65,7 +85,7 @@ export const MidiDrop: React.FC = () => {
     );
   return (
     <div className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center bg-black/60 border-2 border-amber-400">
-      <span className="screen px-4 py-2 rounded bg-[var(--surface-3)] text-sm font-semibold text-zinc-100">{tr('Drop a MIDI file or Live Set to add its tracks')}</span>
+      <span className="screen px-4 py-2 rounded bg-[var(--surface-3)] text-sm font-semibold text-zinc-100">{tr('Drop a MIDI file, Live Set or Live project folder to add its tracks')}</span>
     </div>
   );
 };

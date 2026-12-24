@@ -65,7 +65,7 @@ Les notes s'allument dans le code quand elles sonnent. Tu peux copier le program
 | **Mixage** | Faders en dB, crête-mètres stéréo en dBFS, sidechain, MIDI learn et une tranche master avec soft clipper, largeur stéréo et limiteur |
 | **Sons** | Plus de 1 300 sons à parcourir, plus tes fichiers audio et des packs de samples Strudel |
 | **Visuels** | Des images [Hydra](https://hydra.ojack.xyz) qui réagissent à la musique |
-| **Import et export** | Fichiers MIDI et Live Sets Ableton (notes et mixage) en entrée ; WAV, liens de partage, fichiers de projet et code Strudel en sortie |
+| **Import et export** | Fichiers MIDI et Live Sets Ableton ou dossiers de projet entiers (notes et mixage ; les fichiers son manquants sont listés) en entrée ; WAV, liens de partage, fichiers de projet et code Strudel en sortie |
 | **Langues** | Anglais, allemand, espagnol et français |
 
 ### Joue en live et garde le résultat

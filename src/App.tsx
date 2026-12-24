@@ -13,6 +13,7 @@ import { NodePatcher } from './components/NodeEditor/NodePatcher';
 import { ArrangementTimeline } from './components/Timeline/ArrangementTimeline';
 import { MiniMetersDock } from './components/Mixer/MiniMetersDock';
 import { MidiDrop } from './components/MidiDrop';
+import { LiveSetChooser } from './components/LiveSetChooser';
 import { AutosaveWarning } from './components/AutosaveWarning';
 import { HintBar } from './components/HintBar';
 import { TransportBar } from './components/TransportBar';
@@ -154,6 +155,7 @@ export const App: React.FC = () => {
   return (
     <div key={language} className="w-screen h-screen flex flex-col bg-[var(--surface-0)] text-[var(--text-primary)] overflow-hidden">
       <MidiDrop />
+      <LiveSetChooser />
       {/* Top Transport Bar */}
       <TransportBar
         isPlaying={isPlaying}

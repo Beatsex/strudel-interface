@@ -1,10 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { openProjectFile } from '../platform/openProjectFile';
+import { openProjectFile, readLiveFolder } from '../platform/openProjectFile';
+import { pickFolder } from '../platform/readFolder';
+import { chooseLiveSet } from './LiveSetChooser';
 import { saveProjectFile } from '../platform/saveProjectFile';
 import {
   AudioLines,
   Code2,
   Download,
+  FolderOpen,
   FastForward,
   Loader2,
   Play,
@@ -152,6 +155,18 @@ export const TransportBar: React.FC<TransportBarProps> = ({
       .catch(() => setFileError(tr('Could not open project file')));
   };
 
+  const handleOpenFolder = () => {
+    pickFolder()
+      .then((files) => readLiveFolder(files, chooseLiveSet))
+      .then((result) => {
+        if (!result) return;
+        if ('error' in result) return setFileError(trMessage(result.error));
+        setFileError(null);
+        if ('midi' in result) importMidi(result.midi);
+      })
+      .catch((err) => setFileError(trMessage(err instanceof Error ? err.message : String(err))));
+  };
+
   return (
     <header className="h-12 shrink-0 studio-chassis border-b border-transparent px-3 flex items-center justify-between gap-2 min-[1280px]:gap-3 select-none">
       {/* Left: Brand & Presets */}
@@ -229,6 +244,15 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             className="studio-btn p-1.5 rounded text-zinc-300 hover:text-white cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={handleOpenFolder}
+            title={tr('Open Live project folder…')}
+            aria-label={tr('Open Live project folder…')}
+            className="studio-btn p-1.5 rounded text-zinc-300 hover:text-white cursor-pointer"
+          >
+            <FolderOpen className="w-3.5 h-3.5" />
           </button>
           {fileError && (
             // Below the buttons, where a long message has room

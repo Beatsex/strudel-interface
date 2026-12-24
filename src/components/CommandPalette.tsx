@@ -5,7 +5,9 @@ import { type Command, filterCommands, formatShortcut, isTypingTarget, matchesSh
 import { PRESET_PROJECTS } from '../store/presets';
 import { strudelEngine } from '../engine/strudelEngine';
 import { saveCurrentProject } from './ProjectsPopover';
-import { openProjectFile } from '../platform/openProjectFile';
+import { openProjectFile, readLiveFolder } from '../platform/openProjectFile';
+import { pickFolder } from '../platform/readFolder';
+import { chooseLiveSet } from './LiveSetChooser';
 import { saveProjectFile } from '../platform/saveProjectFile';
 import { THEMES, applyTheme } from '../theme';
 import { setTooltips, tooltipsEnabled } from '../tooltips';
@@ -99,6 +101,20 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
             else s().importProject(result.doc);
           })
           .catch((err) => console.error('[openFile] could not open project', err)),
+    },
+    {
+      id: 'project.openLiveFolder',
+      group: tr('Project'),
+      label: tr('Open Live project folder…'),
+      run: () =>
+        void pickFolder()
+          .then((files) => readLiveFolder(files, chooseLiveSet))
+          .then((result) => {
+            if (!result) return;
+            if ('error' in result) alert(trMessage(result.error));
+            else if ('midi' in result) s().importMidi(result.midi);
+          })
+          .catch((err) => console.error('[openLiveFolder] could not open folder', err)),
     },
     { id: 'focus.patch', group: tr('Focus'), label: tr('Focus patcher'), shortcut: 'Alt+1', run: () => s().setBottomTab('patch') },
     { id: 'focus.clip', group: tr('Focus'), label: tr('Focus clip editor'), shortcut: 'Alt+2', run: () => s().setBottomTab('clip') },

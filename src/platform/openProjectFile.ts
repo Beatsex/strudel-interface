@@ -5,7 +5,7 @@ import { isValidProjectDocument, type ProjectDocument } from '../types/project';
 import { openFiles } from './openFile';
 import type { PickedFile } from './readFolder';
 
-export type ReadProjectResult = { doc: ProjectDocument } | { midi: MidiSong } | { error: string };
+export type ReadProjectResult = { doc: ProjectDocument } | { midi: MidiSong; setPath?: string } | { error: string };
 
 /** Lets the user pick a `.strudel-interface.json` MIDI file or Ableton Live Set. Resolves null when the dialog is cancelled. */
 export async function openProjectFile(): Promise<ReadProjectResult | null> {
@@ -34,7 +34,8 @@ export async function readLiveFolder(files: PickedFile[], choose: ChooseSet): Pr
   const setPath = sets.length === 1 ? sets[0] : await choose(sets);
   if (setPath === null) return null;
   const set = files.find((f) => f.path === setPath)!;
-  return readSet(await set.read(), { setPath, files: files.map(({ path, size }) => ({ path, size })) });
+  const result = await readSet(await set.read(), { setPath, files: files.map(({ path, size }) => ({ path, size })) });
+  return 'midi' in result ? { ...result, setPath } : result;
 }
 
 export async function readProjectFile(file: File): Promise<ReadProjectResult> {

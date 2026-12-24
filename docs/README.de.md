@@ -65,7 +65,7 @@ Noten leuchten im Code auf, während sie klingen. Du kannst das Programm kopiere
 | **Mischen** | Fader in dB, Stereo-Spitzenpegel in dBFS, Sidechain, MIDI Learn und ein Master-Zug mit Soft-Clipper, Stereobreite und Limiter |
 | **Klänge** | Über 1.300 Klänge zum Durchsuchen, dazu eigene Audiodateien und Strudel-Sample-Pakete |
 | **Visuals** | [Hydra](https://hydra.ojack.xyz)-Grafiken, die auf die Musik reagieren |
-| **Import und Export** | MIDI-Dateien und Ableton Live Sets (Noten und Mixer) hinein; WAV, Links zum Teilen, Projektdateien und Strudel-Code heraus |
+| **Import und Export** | MIDI-Dateien und Ableton Live Sets oder ganze Projektordner (Noten und Mixer; fehlende Klangdateien werden aufgelistet) hinein; WAV, Links zum Teilen, Projektdateien und Strudel-Code heraus |
 | **Sprachen** | Englisch, Deutsch, Spanisch und Französisch |
 
 ### Live spielen und behalten

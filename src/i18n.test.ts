@@ -43,6 +43,9 @@ describe('tr', () => {
 
   it('recognises finished messages', () => {
     expect(trMessage('Clip "A" on "Drums" is hidden by an overlapping clip.')).toBe('Clip „A“ auf „Drums“ wird von einem überlappenden Clip verdeckt.');
+    expect(trMessage('Sound files not found in the project folder. Collect All and Save in Live, then import again: a.wav, b.wav and 12 more')).toBe(
+      'Klangdateien im Projektordner nicht gefunden. In Live „Collect All and Save“ ausführen und dann erneut importieren: a.wav, b.wav und 12 weitere',
+    );
     expect(trMessage('something from the engine')).toBe('something from the engine');
   });
 });
