@@ -119,7 +119,8 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
   const { value, feel } = describeResolution(res);
   const barOffset = activeBar * stepsPerBar;
   const drumSources = track.nodes.filter((n) => n.type === 'drumPattern' && !n.bypassed);
-  const sourceOf = (lane: Pick<ClipGrid['drumLanes'][number], 'source'>) => drumSources.find((n) => n.id === lane.source) ?? drumSources[0];
+  const sourceOf = (lane: Pick<ClipGrid['drumLanes'][number], 'source'>) =>
+    track.nodes.find((n) => n.id === lane.source) ?? drumSources[0];
 
   const auditionSound = (lane: Pick<ClipGrid['drumLanes'][number], 'sound' | 'ownSound' | 'source'>) => {
     void strudelEngine.audition({

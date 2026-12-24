@@ -577,6 +577,18 @@ function applyNodeTransform(
 /** Modules that make events of their own; a clip with its own steps stands in for them. */
 export const SOURCE_TYPES: ReadonlySet<string> = new Set(['notePattern', 'drumPattern', 'chordPattern', 'rawCode']);
 
+/** Ids of the modules whose sound arrives at Track Out. */
+export function pluggedIn(track: Pick<Track, 'nodes' | 'edges'>): Set<string> {
+  const reached = new Set<string>();
+  const queue = track.nodes.filter((n) => n.type === 'trackOut').map((n) => n.id);
+  for (let id = queue.pop(); id !== undefined; id = queue.pop()) {
+    if (reached.has(id)) continue;
+    reached.add(id);
+    for (const e of track.edges) if (e.target === id) queue.push(e.source);
+  }
+  return reached;
+}
+
 export interface GraphSourceReplacement {
   kind: 'drums' | 'melodic';
   mini: string;
@@ -616,10 +628,17 @@ export function compileTrackGraph(
     return { expression: 'silence', warnings, hasCycle: false, controls: [], overwrites, orbitsApplied: false, extraOrbits: [] };
   }
 
+  const reached = pluggedIn(track);
+  const playing = (n: PatchNode) => !n.bypassed && reached.has(n.id);
+  const primary = (type: PatchNode['type']) => {
+    const all = track.nodes.filter((n) => n.type === type);
+    return all.find(playing) ?? all[0];
+  };
+
   // Inherit primary source voice/bank when a Grid Clip replaces the source layer
   const buildSourceReplacementExpr = (
     layers = sourceReplacement?.layers,
-    primaryDrum = track.nodes.find((n) => n.type === 'drumPattern'),
+    primaryDrum = primary('drumPattern'),
   ): string => {
     if (!sourceReplacement || !sourceReplacement.mini.trim()) return 'silence';
     const fn = sourceReplacement.kind === 'drums' ? 's' : 'note';
@@ -636,28 +655,25 @@ export function compileTrackGraph(
       const shared = layers.filter((l) => !l.noBank);
       return stackOf([...(shared.length > 0 ? [banked(stackOf(shared.map(layerExpr)))] : []), ...own.map(layerExpr)]);
     }
-    const primaryNote = track.nodes.find((n) => n.type === 'notePattern');
+    const primaryNote = primary('notePattern');
     const hasSynthVoice = track.nodes.some((n) => n.type === 'synthVoice' && !n.bypassed);
     const synth = primaryNote?.params.synth?.trim();
     if (hasSynthVoice) return base;
     return synth && synth !== 'none' ? `${base}.s('${escapeStr(synth)}')` : `${base}.s('sawtooth')`;
   };
 
-  // Lanes by the drum source they play through; only when a lane names one that reaches Track Out
+  // Lanes by the drum source they play through; only when a lane names one the Patch still has.
+  // A lane whose source is bypassed or unplugged is silent like the source; without one it plays through the first.
   const lanesBySource = new Map<string, DrumLane[]>();
   if (sourceReplacement?.kind === 'drums' && sourceReplacement.grid) {
-    const reached = new Set<string>();
-    const queue = [outNode.id];
-    for (let id = queue.pop(); id !== undefined; id = queue.pop()) {
-      if (reached.has(id)) continue;
-      reached.add(id);
-      queue.push(...(incomingMap.get(id) ?? []).map((e) => e.source));
-    }
-    const drums = track.nodes.filter((n) => n.type === 'drumPattern' && !n.bypassed && reached.has(n.id)).map((n) => n.id);
+    const drums = track.nodes.filter((n) => n.type === 'drumPattern');
     const { drumLanes } = sourceReplacement.grid;
-    if (drumLanes.some((l) => l.source && drums.includes(l.source))) {
-      for (const id of drums) lanesBySource.set(id, []);
-      for (const lane of drumLanes) lanesBySource.get(lane.source && drums.includes(lane.source) ? lane.source : drums[0])!.push(lane);
+    if (drumLanes.some((l) => drums.some((n) => n.id === l.source))) {
+      for (const n of drums) lanesBySource.set(n.id, []);
+      for (const lane of drumLanes) {
+        const home = drums.find((n) => n.id === lane.source) ?? drums.find(playing);
+        if (home && playing(home)) lanesBySource.get(home.id)!.push(lane);
+      }
     }
   }
 

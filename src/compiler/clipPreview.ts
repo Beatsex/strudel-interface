@@ -32,7 +32,7 @@ export function noteMidi(value: unknown): number | null {
  * shortcut: patch transforms (euclid, speed, …) are not applied; the preview shows the source notes.
  */
 export function clipPreview(
-  track: Pick<Track, 'nodes'>,
+  track: Pick<Track, 'nodes' | 'edges'>,
   clip: Pick<TimelineClip, 'mode' | 'patternOverride' | 'rawCode' | 'grid' | 'lengthBars'>,
 ): PreviewEvent[] {
   const source = clip.mode === 'grid' && clip.grid ? compileGridToMini(clip.grid) : extractClipSourcePattern(track, clip, detectTrackGridKind(track));
