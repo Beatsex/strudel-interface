@@ -1,3 +1,4 @@
+import { matchSample, namesList, type LiveFolder, type SampleRef } from './liveFiles';
 import type { MidiPart, MidiSong } from './importMidi';
 
 interface Tag {
@@ -63,6 +64,33 @@ function all(tag: Tag | undefined, name: string): Tag[] {
     for (let i = t.children.length - 1; i >= 0; i--) queue.push(t.children[i]);
   }
   return found;
+}
+
+/**
+ * The sound files a Track points to, in order of first use. Takes, frozen copies and disabled clips are not heard.
+ * Live 11 keeps the path in `RelativePath Value`; the Live 9/10 shape (`RelativePathElement Dir` children plus `Name`
+ * and `SearchHint/FileSize`) is from memory of real Sets, not from the research note. The absolute `Path` is never read.
+ */
+function sampleRefs(track: Tag): SampleRef[] {
+  const refs: SampleRef[] = [];
+  const walk = (tag: Tag) => {
+    if (tag.name === 'TakeLanes' || tag.name === 'FreezeSequencer' || (tag.name === 'AudioClip' && value(tag, 'Disabled') === 'true')) return;
+    const file = tag.name === 'SampleRef' ? at(tag, 'FileRef') : undefined;
+    if (file) {
+      const rel = at(file, 'RelativePath');
+      const dirs = (rel?.children ?? []).filter((c) => c.name === 'RelativePathElement').map((c) => attr(c, 'Dir') ?? '');
+      const legacyName = value(file, 'Name');
+      const outside = ['1', '5'].includes(value(file, 'RelativePathType') ?? '');
+      const path = attr(rel, 'Value') ?? (legacyName ? [...dirs, legacyName].filter(Boolean).join('/') : undefined);
+      const name = path?.split('/').pop() || legacyName;
+      const size = Number(value(file, 'OriginalFileSize') ?? value(file, 'SearchHint/FileSize') ?? NaN);
+      if (name) refs.push({ name, ...(path && !outside ? { relativePath: path } : {}), ...(Number.isFinite(size) ? { size } : {}) });
+      return;
+    }
+    tag.children.forEach(walk);
+  };
+  at(track, 'DeviceChain')?.children.forEach(walk);
+  return refs;
 }
 
 /** What a drum pad is called decides what it plays: racks are rarely laid out like General MIDI. */
@@ -158,7 +186,7 @@ const sessionClips = (track: Tag): Array<LiveClip | undefined> =>
  * has only Session clips gets its scenes one after another. `lost` says in plain words what did not come along.
  * Ableton does not document the format: this follows Sets saved by Live 9 and 11.
  */
-export async function parseLiveSet(bytes: Uint8Array<ArrayBuffer>): Promise<MidiSong> {
+export async function parseLiveSet(bytes: Uint8Array<ArrayBuffer>, folder?: LiveFolder): Promise<MidiSong> {
   const xml = await unzip(bytes).catch((err) => {
     throw err instanceof Error && err.message.includes('too large') ? err : new Error('Not an Ableton Live Set');
   });
@@ -233,9 +261,24 @@ export async function parseLiveSet(bytes: Uint8Array<ArrayBuffer>): Promise<Midi
 
   // Recorded takes that were not chosen are not heard in Live either
   const audio = tracks.reduce((sum, t) => sum + all(t, 'AudioClip').length - all(at(t, 'TakeLanes'), 'AudioClip').length, 0);
-  if (audio > 0) lost.push(`Audio clips left out, because a Live Set only points to the sound files: ${audio}`);
+  if (audio > 0) lost.push(folder ? `Audio clips are not imported yet: ${audio}` : `Audio clips left out, because a Live Set only points to the sound files: ${audio}`);
+  const refs = tracks.flatMap(sampleRefs);
+  const files: string[] = [];
+  if (folder) {
+    const missing: string[] = [];
+    for (const ref of refs) {
+      const found = matchSample(ref, folder)?.path;
+      if (found) {
+        if (!files.includes(found)) files.push(found);
+      } else if (!missing.includes(ref.name)) missing.push(ref.name);
+    }
+    const { names, more } = namesList(missing);
+    if (missing.length > 0) lost.push(`Sound files not found in the project folder. Collect All and Save in Live, then import again: ${names}${more > 0 ? ` and ${more} more` : ''}`);
+  } else if (refs.length > 0) {
+    lost.push('This Live Set plays sound files. Open its whole project folder to bring them along');
+  }
   if (replaced.length > 0) lost.push(`Live's instruments stay in Live. Similar sounds play instead on: ${replaced.join(', ')}`);
   if (reshaped.length > 0) lost.push(`MIDI effects such as an arpeggiator change the notes in Live; here they play as written on: ${reshaped.join(', ')}`);
   lost.push('Effects, sends and automation were not taken along');
-  return { bpm: num(mixer, 'Tempo/Manual', 120), beatsPerBar, beatUnit, parts, lost };
+  return { bpm: num(mixer, 'Tempo/Manual', 120), beatsPerBar, beatUnit, parts, lost, ...(folder ? { files } : {}) };
 }

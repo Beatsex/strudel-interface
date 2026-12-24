@@ -4,6 +4,7 @@ import { emptyProject } from '../store/presets';
 import { compileProject } from './compileProject';
 import { parseLiveSet } from './importLiveSet';
 import { addMidiToProject } from './importMidi';
+import type { LiveFolder } from './liveFiles';
 
 // The shape of a Set saved by Live 11, without what the import does not read
 const v = (tag: string, value: string | number | boolean) => `<${tag} Value="${value}" />`;
@@ -15,6 +16,18 @@ const track = (t: { name: string; arranged?: string; slots?: Array<string | null
   `<MidiTrack Id="9"><Name>${v('EffectiveName', t.name)}</Name>${v('TrackGroupId', t.group ?? -1)}<DeviceChain><Mixer>${manual('Volume', t.gain ?? 1)}${manual('Pan', t.pan ?? 0)}${manual('Speaker', t.on ?? true)}</Mixer><MainSequencer><ClipSlotList>${(t.slots ?? []).map((s, i) => `<ClipSlot Id="${i}"><ClipSlot>${s ? `<Value>${s}</Value>` : '<Value />'}</ClipSlot></ClipSlot>`).join('')}</ClipSlotList><ClipTimeable><ArrangerAutomation><Events>${t.arranged ?? ''}</Events></ArrangerAutomation></ClipTimeable></MainSequencer><DeviceChain><Devices>${t.devices ?? ''}</Devices></DeviceChain></DeviceChain></MidiTrack>`;
 const liveSet = (tracks: string, { bpm = 126, signature = 201, master = 'MasterTrack' } = {}) =>
   new Uint8Array(gzipSync(`<?xml version="1.0" encoding="UTF-8"?>\n<Ableton Creator="Ableton Live 11.3.3"><LiveSet><Tracks>${tracks}</Tracks><${master}><DeviceChain><Mixer>${manual('TimeSignature', signature)}${manual('Tempo', bpm)}</Mixer></DeviceChain></${master}></LiveSet></Ableton>`));
+
+// Live 11 writes the absolute Path too; the import must never carry it along
+const fileRef = (rel: string, size: number) => `<FileRef><RelativePathType Value="3" /><RelativePath Value="${rel}" /><Path Value="/Users/someone/${rel}" /><OriginalFileSize Value="${size}" /></FileRef>`;
+// Live 9/10 shape
+const legacyRef = (dirs: string[], name: string, size: number) =>
+  `<FileRef><RelativePath>${dirs.map((d) => `<RelativePathElement Id="1" Dir="${d}" />`).join('')}</RelativePath><Name Value="${name}" /><SearchHint><FileSize Value="${size}" /></SearchHint></FileRef>`;
+const simplerOf = (...refs: string[]) => `<OriginalSimpler><Player><MultiSampleMap><SampleParts>${refs.map((r) => `<MultiSamplePart><SampleRef>${r}</SampleRef></MultiSamplePart>`).join('')}</SampleParts></MultiSampleMap></Player></OriginalSimpler>`;
+const audioClip = (ref: string, disabled = false) => `<AudioClip Id="0">${v('Disabled', disabled)}<SampleRef>${ref}</SampleRef></AudioClip>`;
+const audioTrack = (inner: string) => `<AudioTrack Id="3"><DeviceChain><MainSequencer><Sample><ArrangerAutomation><Events>${inner}</Events></ArrangerAutomation></Sample></MainSequencer></DeviceChain></AudioTrack>`;
+const lead = (devices: string) => track({ name: 'Lead', devices, arranged: clip({ notes: note(0, 1) }) });
+const folder = (...paths: string[]): LiveFolder => ({ setPath: 'P/Song.als', files: paths.map((path) => ({ path, size: 10 })) });
+const NOT_FOUND = 'Sound files not found in the project folder. Collect All and Save in Live, then import again: ';
 
 let id = 0;
 const makeId = (p: string) => `${p}${++id}`;
@@ -81,5 +94,41 @@ describe('Live Set import', () => {
     await expect(parseLiveSet(new Uint8Array(gzipSync('<html></html>')))).rejects.toThrow('Not an Ableton Live Set');
     const song = await parseLiveSet(liveSet(track({ name: 'X', arranged: clip({ end: 1e12, loop: [0, 0.02], notes: note(3, 1) }) })));
     expect(song.parts).toEqual([]);
+  });
+
+  it('names the files the Set uses and lists those not found by name only', async () => {
+    const audio = audioTrack(audioClip(legacyRef(['Samples', 'Recorded'], 'vox.wav', 20)));
+    const song = await parseLiveSet(liveSet(lead(simplerOf(fileRef('Samples/Imported/lead.wav', 10))) + audio), folder('P/Samples/Imported/lead.wav'));
+    expect(song.files).toEqual(['P/Samples/Imported/lead.wav']);
+    expect(song.lost).toContain(NOT_FOUND + 'vox.wav');
+    expect(song.lost).toContain('Audio clips are not imported yet: 1');
+    expect(JSON.stringify(song)).not.toContain('/Users/');
+  });
+
+  it('stores a file used twice once, and leaves out takes, frozen copies and disabled clips', async () => {
+    const vox = legacyRef(['Samples'], 'vox.wav', 20);
+    const lane = `<TakeLanes><TakeLanes><TakeLane Id="0"><AudioClip Id="0">${v('Disabled', false)}<SampleRef>${vox}</SampleRef></AudioClip></TakeLane></TakeLanes></TakeLanes>`;
+    const frozen = `<DeviceChain><FreezeSequencer><SampleRef>${vox}</SampleRef></FreezeSequencer></DeviceChain>`;
+    const rest = `<AudioTrack Id="4">${frozen}${lane}</AudioTrack>` + audioTrack(audioClip(vox, true));
+    const song = await parseLiveSet(liveSet(lead(simplerOf(fileRef('Samples/Imported/lead.wav', 10))) + lead(simplerOf(fileRef('Samples/Imported/lead.wav', 10))) + rest), folder('P/Samples/Imported/lead.wav'));
+    expect(song.files).toEqual(['P/Samples/Imported/lead.wav']);
+    expect(song.lost!.join('\n')).not.toContain('vox.wav');
+  });
+
+  it('shortens a long list of missing files', async () => {
+    const names = Array.from({ length: 12 }, (_, i) => `s${i}.wav`);
+    const song = await parseLiveSet(liveSet(lead(simplerOf(...names.map((n) => fileRef(`Samples/${n}`, 1))))), folder());
+    expect(song.lost).toContain(`${NOT_FOUND}${names.slice(0, 10).join(', ')} and 2 more`);
+  });
+
+  it('says the project folder would bring the sounds when only the .als was opened', async () => {
+    const song = await parseLiveSet(liveSet(lead(simplerOf(fileRef('Samples/Imported/lead.wav', 10)))));
+    expect(song.files).toBeUndefined();
+    expect(song.lost).toContain('This Live Set plays sound files. Open its whole project folder to bring them along');
+  });
+
+  it('keeps today’s result for a Set without sound files', async () => {
+    const song = await parseLiveSet(liveSet(lead('')));
+    expect(song.lost!.join('\n')).not.toContain('sound files');
   });
 });

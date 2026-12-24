@@ -29,6 +29,8 @@ export interface MidiSong {
   parts: MidiPart[];
   /** What the file holds that the song does not, as finished sentences. */
   lost?: string[];
+  /** Paths of the project folder's sound files the Set uses, when it was opened with its folder. */
+  files?: string[];
 }
 
 const DRUM_CHANNEL = 9;
