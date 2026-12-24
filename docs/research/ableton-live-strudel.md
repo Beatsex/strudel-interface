@@ -112,7 +112,7 @@ Strudel's tools all work on playback speed:
 
 **Even stretching is the normal case in the user's files.** 27 of their 31 audio clips have only two warp markers, which means one constant ratio. The others have 86, 25, 25 and 3. Several warped clips already sit at the project's own tempo and need no stretching [obs 11.3.11, 11.3.43]. The 31 include recorded takes that are not in use.
 
-A caution: for unwarped clips the loop fields appear to count seconds, not beats [inferred from one file's length, 11.3.11].
+A caution: for unwarped clips the loop fields count seconds of the source file, not beats, and pitch changes the speed. Both sets agree: 1.924 s at +2 semitones fills 4 beats at 140 BPM, and 9.725 s at −12 semitones fills 59 beats at 182 BPM [obs 11.3.11, 11.3.43].
 
 **Today** audio clips are only counted and reported.
 
