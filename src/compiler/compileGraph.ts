@@ -28,7 +28,7 @@ export interface OrbitPlan {
   explicit?: boolean;
 }
 
-const SEND_CONTROLS = new Set(['delay', 'delaytime', 'delaysync', 'delayfeedback', 'room', 'roomsize', 'djf']);
+const SEND_CONTROLS = new Set(['delay', 'delaytime', 'delaysync', 'delayfeedback', 'room', 'roomsize', 'roomfade', 'roomlp', 'roomdim', 'ir', 'djf']);
 
 /**
  * Per-event superdough controls. Each one is applied once per event in a fixed signal-chain order,
@@ -64,6 +64,21 @@ function filterModel(p: PatchNode['params'], ft: 'lpf' | 'hpf' | 'bpf'): '24db' 
   return model === '12db' || (model === 'ladder' && ft !== 'lpf') ? undefined : model;
 }
 
+/** Each echo as a note of its own, quieter and, if wanted, to the side, darker or higher than the one before. */
+function repeats(p: PatchNode['params'], amount: string, feedback: string): string {
+  const time = Math.round((p.delaySync && p.delaySync !== 'free' ? DELAY_SYNCS[p.delaySync] : 3 / 16) * 1e5) / 1e5;
+  const count = Math.max(1, Math.min(8, Math.round(p.repeats ?? 4)));
+  // A live or modulated value is a pattern, which has no `**`
+  const falloff = /^[\d.]+$/.test(feedback) ? `${feedback} ** (i - 1)` : `reify(${feedback}).pow(i - 1)`;
+  let echo = `x.mul(velocity(${amount})).mul(velocity(${falloff}))`;
+  if ((p.pingPong ?? 0) > 0.005) echo += `.pan(0.5 + (i % 2 ? -1 : 1) * ${fmtNum(p.pingPong! / 2)})`;
+  // Starts from the sound's own cutoff, or an open filter
+  if ((p.echoDark ?? 0) > 0.005) echo += `.keep(lpf(16000)).mul(lpf(${fmtNum(1 - 0.7 * p.echoDark!)} ** i))`;
+  // A sample without a note plays at c2, which is 36
+  if (Math.round(p.echoPitch ?? 0) !== 0) echo += `.keep(note(36)).add(note(${Math.round(p.echoPitch!)} * i))`;
+  return `.echoWith(${count + 1}, ${time}, (x, i) => i ? ${echo} : x)`;
+}
+
 /** Controls a module sets itself, mirroring what `applyNodeTransform` emits. */
 function nodeControls(node: PatchNode): string[] {
   if (node.bypassed) return [];
@@ -80,6 +95,8 @@ function nodeControls(node: PatchNode): string[] {
     case 'envelope':
       return ['attack', 'decay', 'sustain', 'release'];
     case 'delay':
+      // Repeats are notes of their own, not a send
+      if (p.delayMode === 'repeats') return [];
       return (p.amount ?? 0.35) > 0.001 ? ['delay', p.delaySync && p.delaySync !== 'free' ? 'delaysync' : 'delaytime', 'delayfeedback'] : [];
     case 'reverb':
       return (p.amount ?? 0.3) > 0.001 ? ['room', 'roomsize'] : [];
@@ -387,6 +404,11 @@ function applyNodeTransform(
 
     case 'delay': {
       const amount = Math.max(0, p.amount ?? 0.35);
+      if (p.delayMode === 'repeats') {
+        if (!isActive(node, 'amount', amount, 0.001) && mode === 'clean') return upstream;
+        const feedback = Math.max(0, Math.min(0.92, p.feedback ?? 0.45));
+        return `${upstream}${repeats(p, paramExpr(node, 'amount', amount, mode), paramExpr(node, 'feedback', feedback, mode))}`;
+      }
       const time = Math.max(0.02, p.time ?? 0.25);
       const feedback = Math.max(0, Math.min(0.92, p.feedback ?? 0.45));
       if (!isActive(node, 'amount', amount, 0.001) && mode === 'clean') return upstream;
@@ -398,9 +420,18 @@ function applyNodeTransform(
     case 'reverb': {
       const amount = Math.max(0, p.amount ?? 0.3);
       const size = Math.max(0.1, p.size ?? 2.5);
-      const damped = p.damp !== undefined && p.damp < 14999;
       if (!isActive(node, 'amount', amount, 0.001) && mode === 'clean') return upstream;
-      return `${upstream}.room(${paramExpr(node, 'amount', amount, mode)}).roomsize(${paramExpr(node, 'size', size, mode)})${damped ? `.roomlp(${paramExpr(node, 'damp', p.damp!, mode)})` : ''}`;
+      let out = `${upstream}.room(${paramExpr(node, 'amount', amount, mode)}).roomsize(${paramExpr(node, 'size', size, mode)})`;
+      const ir = p.irSound?.trim();
+      if (ir) {
+        // superdough plays the sound backwards for every speed below 1, so -1 is "as recorded, reversed"
+        const speed = Math.max(1, p.irSpeed ?? 1) * (p.irReverse ? -1 : 1);
+        return `${out}.ir('${escapeStr(ir)}')${speed !== 1 ? `.irspeed(${fmtNum(speed)})` : ''}${p.irBegin ? `.irbegin(${fmtNum(p.irBegin)})` : ''}`;
+      }
+      if (p.swell !== undefined && Math.abs(p.swell - 0.1) > 0.005) out += `.roomfade(${fmtNum(p.swell)})`;
+      if (p.damp !== undefined && p.damp < 14999) out += `.roomlp(${paramExpr(node, 'damp', p.damp, mode)})`;
+      if (p.dampEnd !== undefined && Math.abs(p.dampEnd - 1000) > 1) out += `.roomdim(${fmtNum(p.dampEnd)})`;
+      return out;
     }
 
     case 'drive': {

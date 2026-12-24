@@ -17,6 +17,8 @@ import {
   type TrackOutput,
   type Track,
   type TrackMixer,
+  masterOf,
+  type MasterSettings,
 } from '../types/project';
 import { gridFromClip } from '../compiler/seedGrid';
 import type { TimeSignature } from '../compiler/timeSignature';
@@ -73,6 +75,7 @@ interface ProjectStoreState {
   deleteTrack: (trackId: string) => void;
   renameTrack: (trackId: string, name: string) => void;
   updateTrackMixer: (trackId: string, patch: Partial<TrackMixer>) => void;
+  updateMaster: (patch: Partial<MasterSettings>) => void;
   updateTrackOutput: (trackId: string, patch: Partial<TrackOutput>) => void;
   updateProjectOptions: (
     patch: Partial<Pick<ProjectDocument, 'multiChannelOrbits' | 'hydraCode' | 'exportVisuals'>>,
@@ -323,6 +326,8 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
       liveParams.syncFromProject(nextProject);
       return { project: nextProject };
     }),
+
+  updateMaster: (patch) => set(({ project }) => ({ project: { ...project, master: { ...masterOf(project), ...patch } } })),
 
   addClip: (trackId, startBar, lengthBars = 2) =>
     set((state) => {

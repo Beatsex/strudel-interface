@@ -22,10 +22,12 @@ import {
 } from '@strudel/webaudio';
 import type { CodePiece } from '../compiler/compileProject';
 import { barQuarters } from '../compiler/timeSignature';
+import { DEFAULT_MASTER, type MasterSettings } from '../types/project';
+import { MasterChain } from './masterChain';
 import { liveParams, mixerKey } from './liveParams';
 import { METER_FFT_SIZE, createStereoTap, stripAnalyzers, type StereoTap } from './stripAnalyzers';
-import { withoutMissingBank } from './bankFallback';
-import { DB_FLOOR, SILENT_LEVEL, nextLevel, type TrackLevel } from './meterMath';
+import { playableSounds } from './bankFallback';
+import { DB_FLOOR, SILENT_LEVEL, nextLevel, toDb, type TrackLevel } from './meterMath';
 import { renderWav } from './renderWav';
 import { catalogFromSoundMap, type SampleSound } from './sampleCatalog';
 
@@ -55,6 +57,9 @@ type StatusListener = (status: {
   evalError: string | null;
   isExporting: boolean;
 }) => void;
+
+/** The master's place among the Track levels. */
+export const MASTER_ID = 'master';
 
 /** Longest the first Play waits for the default sample manifests. */
 const SAMPLE_WAIT_MS = 3000;
@@ -162,7 +167,7 @@ class StrudelEngine {
           const note = { locations: hap.context.locations, begin: time, end: time + Number(hap.duration) / cps, source: this.playing };
           for (const listener of this.noteListeners) listener(note);
         }
-        if (hap?.value?.bank) hap.value = withoutMissingBank(hap.value);
+        if (hap?.value?.bank || hap?.value?.ir) hap.value = playableSounds(hap.value);
         try {
           webaudioOutput(hap, time, cps);
         } catch (err) {
@@ -215,6 +220,10 @@ class StrudelEngine {
     }
     if (!this.audioReady) {
       await initAudio({ multiChannelOrbits: this.multiChannelOrbits });
+      const chain = await MasterChain.create(ctx);
+      chain.update(this.master, this.multiChannelOrbits);
+      chain.attach(getSuperdoughAudioController().output);
+      this.masterChain = chain;
       await this.registerLocalSounds();
       this.audioReady = true;
       this.emitStatus();
@@ -246,18 +255,33 @@ class StrudelEngine {
   setMultiChannelOrbits(enabled: boolean): void {
     this.multiChannelOrbits = enabled;
     setMultiChannelOrbits(enabled);
+    this.masterChain?.update(this.master, enabled);
+  }
+
+  private master = DEFAULT_MASTER;
+  private masterChain: MasterChain | null = null;
+
+  /** The master section's settings; they take effect at once. */
+  setMaster(settings: MasterSettings): void {
+    this.master = settings;
+    this.masterChain?.update(settings, this.multiChannelOrbits);
+  }
+
+  /** How far the master limiter is turning the mix down right now, in dB (0 or less). */
+  limiterDb(): number {
+    return this.isPlaying ? toDb(this.masterChain?.reduction ?? 1) : 0;
   }
 
   private masterTap: StereoTap | null = null;
 
   /**
    * Left/right analysers on the master output, or null before audio starts.
-   * Superdough builds a fresh output node whenever it resets its global effects (every eval),
-   * so the tap is re-attached whenever that node changed.
+   * An export replaces the audio context and the chain with it, so the tap follows the current one.
    */
   getMasterTap(): StereoTap | null {
     if (!this.audioReady) return null;
-    const node = getSuperdoughAudioController()?.output?.destinationGain;
+    // With an output pair per orbit the mix never passes the chain
+    const node = this.multiChannelOrbits ? getSuperdoughAudioController()?.output?.destinationGain : this.masterChain?.output;
     if (!node) return null;
     if (this.masterTap?.source !== node) {
       this.masterTap?.dispose();
@@ -333,6 +357,7 @@ class StrudelEngine {
         cps,
         cycles: Math.max(1, cycles),
         multiChannelOrbits: this.multiChannelOrbits,
+        master: this.master,
       });
       await saveFile(blob, `${name}.wav`, [{ name: 'WAV audio', extensions: ['wav'] }]);
     } finally {
@@ -346,7 +371,7 @@ class StrudelEngine {
 
   setTrackedIds(ids: string[]): void {
     this.trackedIds = ids;
-    for (const id of this.trackLevels.keys()) if (!ids.includes(id)) this.trackLevels.delete(id);
+    for (const id of this.trackLevels.keys()) if (!ids.includes(id) && id !== MASTER_ID) this.trackLevels.delete(id);
   }
 
   setBpm(bpm: number, beatsPerCycle = 4): void {
@@ -473,7 +498,7 @@ class StrudelEngine {
       value = { s: sound, gain: 0.8, orbit, ...(n ? { n: Number(n) } : {}) };
       if (params.bank?.trim()) value.bank = params.bank.trim();
       if (params.note?.trim()) value.note = params.note.trim();
-      value = withoutMissingBank(value);
+      value = playableSounds(value);
       duration = 0.35;
     } else {
       const synth = params.synth?.trim();
@@ -667,6 +692,14 @@ class StrudelEngine {
       const lastTrig = this.trackLastTrigger.get(trackId) ?? 0;
       const elapsed = nowMs - lastTrig;
       trackActivity[trackId] = this.isPlaying && elapsed < 260 ? Math.max(0, 1 - elapsed / 260) : 0;
+    }
+
+    const masterTap = this.getMasterTap();
+    if (masterTap) {
+      masterTap.left.getFloatTimeDomainData(this.meterL);
+      masterTap.right.getFloatTimeDomainData(this.meterR);
+      trackLevels[MASTER_ID] = nextLevel(this.trackLevels.get(MASTER_ID) ?? SILENT_LEVEL, this.meterL, this.meterR, dt);
+      this.trackLevels.set(MASTER_ID, trackLevels[MASTER_ID]);
     }
 
     const telemetry: EngineTelemetry = {

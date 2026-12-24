@@ -8,7 +8,7 @@ import { useTrackActivity, useTrackLevel } from '../../engine/useTrackTelemetry'
 import { formatSeconds } from '../../engine/units';
 import { useProjectStore } from '../../store/useProjectStore';
 import { MODULE_PARAMS, type ParamName } from '../../types/moduleParams';
-import { SYNTH_SOUNDS, firstToken, voiceControls, voiceLabel } from './instruments';
+import { DELAY_SOUNDS, REVERB_SOUNDS, SYNTH_SOUNDS, firstToken, voiceControls, voiceLabel } from './instruments';
 import { useTooltips } from '../../tooltips';
 import { Knob } from '../ui/Knob';
 import { FilterCurveDisplay } from './visuals/FilterCurveDisplay';
@@ -250,7 +250,7 @@ const DELAY_SYNC_OPTIONS = ['free', ...Object.keys(DELAY_SYNCS)] as DelaySync[];
 
 /** Where optional knobs rest when a module does not store them yet: what a reset returns to. */
 const RESTING: NodeParamValues = {
-  vibmod: 0, vib: 5, penv: 0, pdecay: 0.1, noise: 0, fmdecay: 0, fmsustain: 0, pw: 0.5, pwsweep: 0, pwrate: 1, beat: 0, scaleSteps: 0, damp: 15000,
+  vibmod: 0, vib: 5, penv: 0, pdecay: 0.1, noise: 0, fmdecay: 0, fmsustain: 0, pw: 0.5, pwsweep: 0, pwrate: 1, beat: 0, scaleSteps: 0, damp: 15000, dampEnd: 1000, swell: 0.1, irBegin: 0, irSpeed: 1, repeats: 4, pingPong: 0, echoDark: 0, echoPitch: 0,
 };
 
 interface SliderRowProps {
@@ -318,6 +318,29 @@ const ValueField: React.FC<{ label: string; value: number; min: number; max: num
     />
   );
 };
+
+/** Menu that fills a module's values from a named starting point. */
+const StartFrom: React.FC<{ sounds: { label: string; params: Partial<NodeParamValues> }[]; onPick: (params: Partial<NodeParamValues>) => void }> = ({ sounds, onPick }) => (
+  <div className="flex items-center justify-between gap-2">
+    <span className="text-[10px] text-zinc-400">{tr('Sound')}</span>
+    <select
+      aria-label={tr('Start from a sound')}
+      value=""
+      onChange={(e) => {
+        const sound = sounds.find((s) => s.label === e.target.value);
+        if (sound) onPick(sound.params);
+      }}
+      className="nodrag nowheel min-w-0 flex-1 studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] text-zinc-200 focus:outline-none focus:border-amber-400/70"
+    >
+      <option value="" className="bg-[var(--surface-2)]">{tr('Start from…')}</option>
+      {sounds.map((s) => (
+        <option key={s.label} value={s.label} className="bg-[var(--surface-2)]">
+          {s.label}
+        </option>
+      ))}
+    </select>
+  </div>
+);
 
 const SliderRow: React.FC<SliderRowProps> = ({
   label,
@@ -712,25 +735,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
           {patchNode.type === 'synthVoice' && (
             <>
               <OscillatorAdsrDisplay waveform={p.waveform ?? 'sawtooth'} pulseWidth={p.pw} />
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] text-zinc-400">{tr('Sound')}</span>
-                <select
-                  aria-label={tr('Start from a sound')}
-                                    value=""
-                  onChange={(e) => {
-                    const sound = SYNTH_SOUNDS.find((s) => s.label === e.target.value);
-                    if (sound) setParam(sound.params, true);
-                  }}
-                  className="nodrag nowheel min-w-0 flex-1 studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] text-zinc-200 focus:outline-none focus:border-amber-400/70"
-                >
-                  <option value="" className="bg-[var(--surface-2)]">{tr('Start from…')}</option>
-                  {SYNTH_SOUNDS.map((s) => (
-                    <option key={s.label} value={s.label} className="bg-[var(--surface-2)]">
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <StartFrom sounds={SYNTH_SOUNDS} onPick={(params) => setParam(params, true)} />
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[10px] text-zinc-400 shrink-0">{tr('Waveform')}</span>
                 <select
@@ -1230,6 +1235,16 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
 
           {patchNode.type === 'delay' && (
             <>
+              <StartFrom sounds={DELAY_SOUNDS} onPick={(params) => setParam(params, true)} />
+              <ChoiceRow
+                label={tr('Mode')}
+                hint={tr('Send echoes the finished sound. Repeats plays every echo as a note of its own, so it can move, darken and change pitch.')}
+                value={p.delayMode ?? 'send'}
+                options={['send', 'repeats']}
+                names={{ send: tr('Send'), repeats: tr('Repeats') }}
+                // Repeats have no length in seconds
+                onChange={(v) => setParam(v === 'repeats' && (p.delaySync ?? 'free') === 'free' ? { delayMode: v, delaySync: '1/8.' } : { delayMode: v }, true)}
+              />
               <SliderRow
                 knob
                 modKey="amount"
@@ -1244,11 +1259,11 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 label={tr('Length')}
                 hint={tr(MODULE_PARAMS.delay.delaySync?.hint ?? '')}
                 value={p.delaySync ?? 'free'}
-                options={DELAY_SYNC_OPTIONS}
+                options={p.delayMode === 'repeats' ? DELAY_SYNC_OPTIONS.filter((o) => o !== 'free') : DELAY_SYNC_OPTIONS}
                 names={{ free: 'free (seconds)' }}
                 onChange={(v) => setParam({ delaySync: v }, true)}
               />
-              {(p.delaySync ?? 'free') === 'free' && (
+              {p.delayMode !== 'repeats' && (p.delaySync ?? 'free') === 'free' && (
                 <SliderRow
                   knob
                   modKey="time"
@@ -1271,11 +1286,57 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 step={0.02}
                 onChange={(v) => setParam({ feedback: v }, false)}
               />
+              {p.delayMode === 'repeats' && (
+                <>
+                  <SliderRow
+                    knob
+                    param="repeats"
+                    label={tr('Repeats')}
+                    value={p.repeats ?? 4}
+                    min={1}
+                    max={8}
+                    step={1}
+                    onChange={(v) => setParam({ repeats: v }, true)}
+                  />
+                  <SliderRow
+                    knob
+                    param="pingPong"
+                    label={tr('Ping-pong')}
+                    value={p.pingPong ?? 0}
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    onChange={(v) => setParam({ pingPong: v }, true)}
+                  />
+                  <SliderRow
+                    knob
+                    param="echoDark"
+                    label={tr('Darken')}
+                    value={p.echoDark ?? 0}
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    onChange={(v) => setParam({ echoDark: v }, true)}
+                  />
+                  <SliderRow
+                    knob
+                    param="echoPitch"
+                    label={tr('Pitch')}
+                    value={p.echoPitch ?? 0}
+                    min={-12}
+                    max={12}
+                    step={1}
+                    unit=" st"
+                    onChange={(v) => setParam({ echoPitch: v }, true)}
+                  />
+                </>
+              )}
             </>
           )}
 
           {patchNode.type === 'reverb' && (
             <>
+              <StartFrom sounds={REVERB_SOUNDS} onPick={(params) => setParam(params, true)} />
               <SliderRow
                 knob
                 modKey="amount"
@@ -1296,18 +1357,91 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 step={0.2}
                 onChange={(v) => setParam({ size: v }, false)}
               />
-              <SliderRow
-               knob
-                log
-                modKey="damp"
-                label={tr('Damping')}
-                value={p.damp ?? 15000}
-                min={500}
-                max={15000}
-                step={100}
-                unit=" Hz"
-                onChange={(v) => setParam({ damp: v }, v < 14999 !== (p.damp ?? 15000) < 14999)}
-              />
+              {p.irSound?.trim() ? (
+                <>
+                  <SliderRow
+                    knob
+                    param="irBegin"
+                    label={tr('Start')}
+                    value={p.irBegin ?? 0}
+                    min={0}
+                    max={0.95}
+                    step={0.05}
+                    onChange={(v) => setParam({ irBegin: v }, true)}
+                  />
+                  <SliderRow
+                    knob
+                    param="irSpeed"
+                    label={tr('Speed')}
+                    value={p.irSpeed ?? 1}
+                    min={1}
+                    max={4}
+                    step={0.1}
+                    onChange={(v) => setParam({ irSpeed: v }, true)}
+                  />
+                  <button
+                    type="button"
+                    aria-pressed={Boolean(p.irReverse)}
+                    onClick={() => setParam({ irReverse: !p.irReverse }, true)}
+                    className={`nodrag py-1 rounded text-[10px] font-semibold border cursor-pointer ${
+                      p.irReverse
+                        ? 'bg-amber-500/20 text-amber-200 border-amber-400/40'
+                        : 'studio-well text-zinc-400 border-transparent hover:text-zinc-200'
+                    }`}
+                  >
+                    {tr('Reverse')}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <SliderRow
+                    knob
+                    log
+                    modKey="damp"
+                    label={tr('Damping')}
+                    value={p.damp ?? 15000}
+                    min={500}
+                    max={15000}
+                    step={100}
+                    unit=" Hz"
+                    onChange={(v) => setParam({ damp: v }, v < 14999 !== (p.damp ?? 15000) < 14999)}
+                  />
+                  <SliderRow
+                    knob
+                    log
+                    param="dampEnd"
+                    label={tr('Tail tone')}
+                    value={p.dampEnd ?? 1000}
+                    min={100}
+                    max={15000}
+                    step={100}
+                    unit=" Hz"
+                    onChange={(v) => setParam({ dampEnd: v }, true)}
+                  />
+                  <SliderRow
+                    knob
+                    param="swell"
+                    label={tr('Swell')}
+                    value={p.swell ?? 0.1}
+                    min={0}
+                    max={3}
+                    step={0.05}
+                    unit="s"
+                    onChange={(v) => setParam({ swell: v }, true)}
+                  />
+                </>
+              )}
+              <label className="flex items-center justify-between gap-2" title={tr('Any sample can shape the room instead: type its name from the sample list. Empty uses the computed room.')}>
+                <span className="text-[10px] text-zinc-400 shrink-0">{tr('Room sound')}</span>
+                <input
+                  type="text"
+                  value={p.irSound ?? ''}
+                  placeholder="rolandtr909_cr"
+                  spellCheck={false}
+                  onChange={(e) => setParam({ irSound: e.target.value }, true)}
+                  className="nodrag nowheel min-w-0 flex-1 studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70"
+                />
+              </label>
             </>
           )}
 

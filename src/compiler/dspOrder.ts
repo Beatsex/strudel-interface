@@ -23,7 +23,7 @@ const DSP_GROUPS: string[][] = [
   ['phaser', 'phaserrate', 'phaserdepth', 'phasercenter', 'phasersweep'],
   ['postgain'],
   ['delay', 'delaytime', 'delayfeedback', 'delaysync'],
-  ['room', 'roomsize', 'rsize', 'size', 'sz', 'roomfade', 'roomlp', 'roomdim'],
+  ['room', 'roomsize', 'rsize', 'size', 'sz', 'roomfade', 'roomlp', 'roomdim', 'ir', 'irspeed', 'irbegin'],
   ['djf'],
   ['orbit'],
   ['duckorbit', 'duckdepth', 'duckattack', 'duckonset'],

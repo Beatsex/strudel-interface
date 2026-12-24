@@ -8,10 +8,10 @@ import { transpiler } from '@strudel/transpiler';
 import { compileTrackGraph, ottSettings } from './compileGraph';
 import { compileGridToMini } from './compileGrid';
 import { compileProject } from './compileProject';
-import { clonePreset } from '../store/presets';
-import type { ClipGrid, PatchNode, Track } from '../types/project';
+import { clonePreset, PRESET_PROJECTS } from '../store/presets';
+import { DEFAULT_MASTER, type ClipGrid, type PatchNode, type Track } from '../types/project';
 
-type Hap = { value: Record<string, unknown>; hasOnset: () => boolean };
+type Hap = { value: Record<string, unknown>; whole?: { begin: unknown }; hasOnset: () => boolean };
 type Pat = { queryArc: (b: number, e: number) => Hap[] };
 
 const { evalScope, evaluate } = core as unknown as {
@@ -20,7 +20,9 @@ const { evalScope, evaluate } = core as unknown as {
 };
 
 beforeAll(async () => {
-  await evalScope(core, mini, tonal);
+  // Live values are patterns in the engine too
+  const live = (_: string, v: number) => (core as unknown as { ref: (get: () => number) => unknown }).ref(() => v);
+  await evalScope(core, mini, tonal, { uiParam: live, uiGain: live, uiPan: live });
 });
 
 async function run(expr: string): Promise<Pat> {
@@ -439,7 +441,46 @@ describe('modulation and tone effects', () => {
     expect(await value('djFilter', { djf: 0.3 })).toMatchObject({ djf: 0.3 });
     expect(await value('delay', { amount: 0.4, delaySync: '1/8.', feedback: 0.3 })).toMatchObject({ delaysync: 0.1875 });
     expect(await value('reverb', { amount: 0.4, size: 2, damp: 3000 })).toMatchObject({ roomlp: 3000 });
+    expect(await value('reverb', { amount: 0.4, size: 2, swell: 1.5, dampEnd: 300 })).toMatchObject({ roomfade: 1.5, roomdim: 300 });
+    const sampled = await value('reverb', { amount: 0.4, size: 2, damp: 3000, irSound: ' cr ', irReverse: true, irBegin: 0.2 });
+    expect(sampled).toMatchObject({ ir: 'cr', irspeed: -1, irbegin: 0.2 });
+    expect(sampled).not.toHaveProperty('roomlp');
     expect(await value('filter', { filterType: 'hpf', cutoff: 500, envDepth: 2, ftype: '24db' })).toMatchObject({ hpenv: 2, ftype: '24db' });
+  });
+
+  it('keeps the sides a patch sets when the mixer pans the Track', async () => {
+    const project = clonePreset(PRESET_PROJECTS[0].id);
+    const track = { ...project.tracks[0], ...chain(notes('c3'), fx('delay', { delayMode: 'repeats', delaySync: '1/8', repeats: 1, pingPong: 0.4 })) };
+    const pans = async (pan: number) => {
+      const only = { ...project, tracks: [{ ...track, mixer: { gain: 1, pan, muted: false, solo: false } }] };
+      const haps = (await run(compileProject(only as typeof project).tracks[0].expression)).queryArc(0, 1);
+      return [...new Set(haps.map((h) => Math.round(Number(h.value.pan) * 100) / 100))].sort();
+    };
+    expect(await pans(0.5)).toEqual([0.3, 0.5]);
+    expect(await pans(0.7)).toEqual([0.5, 0.7]);
+  });
+
+  it('writes the master fader into the clean code and says what only the app does', () => {
+    const project = clonePreset(PRESET_PROJECTS[0].id);
+    expect(compileProject(project).cleanCode).not.toContain('postgain(');
+    const { cleanCode, runtimeCode } = compileProject({ ...project, master: { ...DEFAULT_MASTER, gain: 0.5, clip: true } });
+    expect(cleanCode).toContain('all(x => x.mul(postgain(0.5)))');
+    expect(cleanCode).toContain('// The master soft clipper and limiter only run in Strudel Interface');
+    expect(runtimeCode).not.toContain('postgain(0.5)');
+  });
+
+  it('plays each repeat of the delay as a note of its own: quieter, to the side, darker, higher', async () => {
+    const delay = fx('delay', { amount: 0.5, feedback: 0.5, delayMode: 'repeats', delaySync: '1/8', repeats: 3, pingPong: 1, echoDark: 1, echoPitch: 12 });
+    for (const mode of ['clean', 'runtime'] as const) {
+      const { expression } = compileTrackGraph(chain(notes('c3'), delay), mode);
+      const haps = (await run(expression)).queryArc(1, 2).filter((h) => Number(h.whole!.begin) >= 1).sort((a, b) => Number(a.whole!.begin) - Number(b.whole!.begin));
+      expect(haps.map((h) => Number(h.whole!.begin) - 1)).toEqual([0, 0.125, 0.25, 0.375]);
+      expect(haps.slice(1).map((h) => h.value.note)).toEqual([60, 72, 84]);
+      expect(haps.slice(1).map((h) => h.value.velocity)).toEqual([0.5, 0.25, 0.125]);
+      expect(haps.slice(1).map((h) => h.value.pan)).toEqual([0, 1, 0]);
+      expect(haps[0].value).not.toHaveProperty('delay');
+      expect(Number(haps[2].value.cutoff)).toBeLessThan(Number(haps[1].value.cutoff));
+    }
   });
 
   it('shifts pitch by octaves with the factors superdough documents, and is off at 0', async () => {

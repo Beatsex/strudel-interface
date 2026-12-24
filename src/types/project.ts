@@ -46,7 +46,7 @@ export const SHAPER_TYPES = ['soft', 'hard', 'cubic', 'diode', 'asym', 'fold', '
 export type ShaperType = (typeof SHAPER_TYPES)[number];
 
 /** Tempo-synced echo lengths in cycles. */
-export const DELAY_SYNCS = { '1/16': 1 / 16, '1/8T': 1 / 12, '1/8': 1 / 8, '1/8.': 3 / 16, '1/4': 1 / 4, '1/4.': 3 / 8 } as const;
+export const DELAY_SYNCS = { '1/32': 1 / 32, '1/16': 1 / 16, '1/8T': 1 / 12, '1/8': 1 / 8, '1/4T': 1 / 6, '1/8.': 3 / 16, '1/4': 1 / 4, '1/4.': 3 / 8, '1/2': 1 / 2 } as const;
 export type DelaySync = 'free' | keyof typeof DELAY_SYNCS;
 
 /** LFO modulation attached to one numeric knob: `<shape>.slow(rate).range(min, max)`. */
@@ -130,10 +130,28 @@ export interface NodeParamValues {
   feedback?: number;
   /** Echo length as a note value that follows the tempo; `time` counts when it is 'free' or unset. */
   delaySync?: DelaySync;
+  /** 'repeats' plays each echo as a note of its own (`.echoWith()`), which is what the four values below need. */
+  delayMode?: 'send' | 'repeats';
+  repeats?: number;
+  /** How far the echoes jump left and right, 0..1. */
+  pingPong?: number;
+  /** How much darker each echo is than the one before, 0..1. */
+  echoDark?: number;
+  /** Semitones each echo is higher than the one before. */
+  echoPitch?: number;
   // reverb
   size?: number;
   /** Darkens the tail: low-pass in Hz (`.roomlp`); 15000 is superdough's own default. */
   damp?: number;
+  /** Low-pass in Hz the tail has reached at its end (`.roomdim`); 1000 is superdough's own default. */
+  dampEnd?: number;
+  /** Seconds the tail takes to swell up (`.roomfade`); 0.1 is superdough's own default. */
+  swell?: number;
+  /** Sound that shapes the room in place of the computed tail (`.ir`), and which part of it, how fast and which way. */
+  irSound?: string;
+  irBegin?: number;
+  irSpeed?: number;
+  irReverse?: boolean;
   // drive
   distort?: number;
   crush?: number;
@@ -383,6 +401,38 @@ export function sanitizeSampleName(raw: string): string {
   return /^[0-9]/.test(clean) ? `s_${clean}` : clean;
 }
 
+/** The master section: what the whole mix runs through, in this order. */
+export interface MasterSettings {
+  /** Soft clipper on or off, and how hard it is driven, in dB. */
+  clip: boolean;
+  drive: number;
+  /** Stereo width: 0 is mono, 1 unchanged, 2 double. */
+  width: number;
+  /** Master fader, linear. */
+  gain: number;
+  limit: boolean;
+  /** Highest level the limiter lets through, in dBFS. */
+  ceiling: number;
+  /** Seconds the limiter takes to let go. */
+  release: number;
+}
+
+export const DEFAULT_MASTER: MasterSettings = { clip: false, drive: 6, width: 1, gain: 1, limit: true, ceiling: -0.3, release: 0.1 };
+export const MASTER_RANGES = { drive: [0, 18], width: [0, 2], gain: [0, 2], ceiling: [-12, 0], release: [0.01, 1] } as const;
+
+/** The Project's master section with every value present and in range, whatever an imported file holds. */
+export function masterOf(project: Pick<ProjectDocument, 'master'>): MasterSettings {
+  const given: Partial<Record<keyof MasterSettings, unknown>> = project.master ?? {};
+  const out = { ...DEFAULT_MASTER };
+  for (const key of ['clip', 'limit'] as const) if (typeof given[key] === 'boolean') out[key] = given[key];
+  for (const [name, [min, max]] of Object.entries(MASTER_RANGES)) {
+    const key = name as keyof typeof MASTER_RANGES;
+    const value = given[key];
+    if (typeof value === 'number' && Number.isFinite(value)) out[key] = Math.min(max, Math.max(min, value));
+  }
+  return out;
+}
+
 export interface ProjectDocument {
   id: string;
   name: string;
@@ -396,6 +446,8 @@ export interface ProjectDocument {
   loopEnd: number;
   loopEnabled: boolean;
   tracks: Track[];
+  /** Missing means `DEFAULT_MASTER`; read it with `masterOf`. */
+  master?: MasterSettings;
   customSamples?: CustomSampleSource[];
   /** Route each orbit to its own stereo channel pair on multi-channel audio interfaces. */
   multiChannelOrbits?: boolean;
@@ -581,7 +633,7 @@ export const NODE_TEMPLATES: Record<PatchNodeType, NodeTemplate> = {
     type: 'delay',
     category: 'fx',
     label: 'Delay',
-    shortDesc: 'Stereo echo send, time & feedback',
+    shortDesc: 'Echo in time with the beat, with ping-pong, tone and pitch per repeat',
     hasInput: true,
     hasOutput: true,
     defaultParams: { amount: 0.35, delaySync: '1/8.', time: 0.25, feedback: 0.45 },
@@ -590,7 +642,7 @@ export const NODE_TEMPLATES: Record<PatchNodeType, NodeTemplate> = {
     type: 'reverb',
     category: 'fx',
     label: 'Reverb',
-    shortDesc: 'Convolution room send & size',
+    shortDesc: 'Room, hall or plate: size, tone, swell, or any sound as the room',
     hasInput: true,
     hasOutput: true,
     defaultParams: { amount: 0.3, size: 2.5 },

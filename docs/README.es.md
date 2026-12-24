@@ -62,7 +62,7 @@ Las notas se iluminan en el código mientras suenan. Puedes copiar el programa, 
 | **Patch** | 30 módulos: sintetizadores, samples, herramientas de patterns y efectos, con un LFO para cada control |
 | **Secuencias** | Secuenciador por pasos y piano roll, de 1/64 a un compás entero, recto, con puntillo o en tresillos |
 | **Variar y comparar** | Prueba una versión más densa, más ligera o a medio tiempo de un clip mientras suena; guarda dos versiones del proyecto como A y B |
-| **Mezcla** | Faders en dB, medidores de pico estéreo en dBFS, sidechain y MIDI learn |
+| **Mezcla** | Faders en dB, medidores de pico estéreo en dBFS, sidechain, MIDI learn y un canal máster con soft clipper, anchura estéreo y limitador |
 | **Sonidos** | Más de 1.300 sonidos para explorar, además de tus archivos de audio y paquetes de samples de Strudel |
 | **Visuales** | Gráficos de [Hydra](https://hydra.ojack.xyz) que reaccionan a la música |
 | **Importar y exportar** | Entran archivos MIDI; salen WAV, enlaces para compartir, archivos de proyecto y código Strudel |

@@ -28,6 +28,10 @@ _Avoid_: Node graph, chain
 A single source, combiner, transform, FX, or output unit inside a **Patch**.
 _Avoid_: Node, device
 
+**Master**:
+What the whole mix runs through last: soft clipper, stereo width, fader and limiter. Belongs to the **Project**, not to a **Track**, and is no **Module**.
+_Avoid_: Master track, main bus
+
 **Grid**:
 Structured note or drum-step data owned by a **Clip** that compiles one-way into Strudel mini-notation.
 _Avoid_: Sequence data, MIDI clip

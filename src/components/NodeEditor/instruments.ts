@@ -36,6 +36,30 @@ export function firstToken(pattern: string): string {
   return '';
 }
 
+const DRY_ECHO: Partial<NodeParamValues> = { delayMode: 'repeats', pingPong: 0, echoDark: 0, echoPitch: 0 };
+
+/** Starting points for the Delay module. Each sets every value, so none is left over from the last. */
+export const DELAY_SOUNDS: { label: string; params: Partial<NodeParamValues> }[] = [
+  { label: 'Classic echo', params: { delayMode: 'send', amount: 0.35, delaySync: '1/8.', feedback: 0.45 } },
+  { label: 'Slapback', params: { delayMode: 'send', amount: 0.4, delaySync: 'free', time: 0.1, feedback: 0.1 } },
+  { label: 'Dub echo', params: { ...DRY_ECHO, amount: 0.7, delaySync: '1/8.', feedback: 0.7, repeats: 7, echoDark: 0.45, pingPong: 0.3 } },
+  { label: 'Ping-pong', params: { ...DRY_ECHO, amount: 0.6, delaySync: '1/8', feedback: 0.65, repeats: 6, pingPong: 1 } },
+  { label: 'Rising octaves', params: { ...DRY_ECHO, amount: 0.45, delaySync: '1/16', feedback: 0.7, repeats: 3, echoPitch: 12, pingPong: 0.6 } },
+  { label: 'Falling fifths', params: { ...DRY_ECHO, amount: 0.5, delaySync: '1/8', feedback: 0.7, repeats: 3, echoPitch: -7, echoDark: 0.2 } },
+];
+
+const COMPUTED_ROOM: Partial<NodeParamValues> = { irSound: '', irBegin: 0, irSpeed: 1, irReverse: false };
+
+/** Starting points for the Reverb module. */
+export const REVERB_SOUNDS: { label: string; params: Partial<NodeParamValues> }[] = [
+  { label: 'Small room', params: { ...COMPUTED_ROOM, amount: 0.25, size: 0.6, damp: 7000, dampEnd: 3000, swell: 0 } },
+  { label: 'Plate', params: { ...COMPUTED_ROOM, amount: 0.3, size: 1.8, damp: 15000, dampEnd: 9000, swell: 0 } },
+  { label: 'Hall', params: { ...COMPUTED_ROOM, amount: 0.35, size: 3.2, damp: 9000, dampEnd: 1500, swell: 0.05 } },
+  { label: 'Cathedral', params: { ...COMPUTED_ROOM, amount: 0.45, size: 7, damp: 7000, dampEnd: 800, swell: 0.2 } },
+  { label: 'Dark cave', params: { ...COMPUTED_ROOM, amount: 0.5, size: 5, damp: 1800, dampEnd: 200, swell: 0.1 } },
+  { label: 'Slow swell', params: { ...COMPUTED_ROOM, amount: 0.6, size: 4, damp: 10000, dampEnd: 3000, swell: 1.5 } },
+];
+
 // Each starting sound clears the extra modulation so it doesn't inherit the last sound's
 const CLEAN: Partial<NodeParamValues> = { vibmod: 0, penv: 0, noise: 0, fmdecay: 0, pwsweep: 0 };
 const sound = (label: string, params: Partial<NodeParamValues>) => ({ label, params: { ...CLEAN, ...params } });

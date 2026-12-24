@@ -10,7 +10,11 @@ Tracks and clips on a bar grid with a draggable loop range. Each clip draws its 
 
 ## Patch
 
-Each track is a small patch of modules: sources (notes, drums, chords, synth voice, sampler, raw code), pattern transforms (speed, euclid, scale, groove, variation, time window for zoom, loop and step), and effects (filter with 24 dB and ladder models, wobble filter, DJ filter, envelope, tempo-synced delay, reverb, drive, waveshaper, phaser, trance gate, transient shaper, pitch shift, colour, sidechain duck, OTT squash). Any knob can be modulated by an LFO; click its value to type an exact one, double-click the knob to reset it. Drag a cable end to another port to rewire it, or onto empty canvas to unplug it. Modules have a preview button. The Synth Voice has pulse width with PWM, vibrato, a pitch envelope, noise and FM envelope, and starting sounds like *Wide pad*, *Zap bass*, *PWM strings*, *Reese bass*, *Electric piano* or *FM bell*, and shows only the controls the chosen sound reacts to.
+Each track is a small patch of modules: sources (notes, drums, chords, synth voice, sampler, raw code), pattern transforms (speed, euclid, scale, groove, variation, time window for zoom, loop and step), and effects (filter with 24 dB and ladder models, wobble filter, DJ filter, envelope, tempo-synced delay, reverb, drive, waveshaper, phaser, trance gate, transient shaper, pitch shift, colour, sidechain duck, OTT squash). Any knob can be modulated by an LFO; click its value to type an exact one, double-click the knob to reset it. Drag a cable end to another port to rewire it, or onto empty canvas to unplug it. Modules have a preview button.
+
+The *Delay* has two modes. *Send* echoes the finished sound, in time with the beat or in seconds. *Repeats* plays up to eight echoes as notes of their own, which can jump from side to side, get darker, or climb and fall in pitch. These echoes end with the clip, and a low-pass placed after the delay overrides *Darken*. The *Reverb* sets size, damping, the tone at the end of the tail and how slowly it swells up. Type the name of any sample under *Room sound* and that sample becomes the room. Both start from named settings such as *Dub echo*, *Ping-pong*, *Plate* or *Cathedral*.
+
+The Synth Voice has pulse width with PWM, vibrato, a pitch envelope, noise and FM envelope, and starting sounds like *Wide pad*, *Zap bass*, *PWM strings*, *Reese bass*, *Electric piano* or *FM bell*, and shows only the controls the chosen sound reacts to.
 
 ## Edit clips
 
@@ -22,7 +26,11 @@ A drum step sequencer with steps from 1/64 to a whole bar, straight, dotted or t
 
 ## Mix
 
-Faders read in dB with 0 dB at unity and +6 dB of headroom, plus pan, mute, solo and stereo peak meters in dBFS. The meters show each track's real output, after its reverb, delay and sidechain; the number on top holds the highest peak since Play (click to reset). The *View* menu shows master meters (Alt+M) with a choice of presets: all meters, waveform, large spectrum or large stereo field. Envelope times show in ms or s. Faders and knobs respond to MIDI learn, and changes apply while the music plays.
+Faders read in dB with 0 dB at unity and +6 dB of headroom, plus pan, mute, solo and stereo peak meters in dBFS. The meters show each track's real output, after its reverb, delay and sidechain; the number on top holds the highest peak since Play (click to reset).
+
+The *Master* strip on the right is the last thing every track runs through, in this order: soft clipper, stereo width, master fader, limiter. The limiter is on from the start and lets nothing past its ceiling of −0.3 dB; the bar below it shows how far it turns the mix down. WAV export and the agent's `render` use the same strip. Strudel itself has no effects for the whole mix, so on strudel.cc you hear the master fader but not the other three. With the option that gives each orbit its own outputs, only the fader works.
+
+The *View* menu shows master meters (Alt+M) with a choice of presets: all meters, waveform, large spectrum or large stereo field. Envelope times show in ms or s. Faders and knobs respond to MIDI learn, and changes apply while the music plays.
 
 ## Find sounds
 
