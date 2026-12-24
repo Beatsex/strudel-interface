@@ -25,6 +25,8 @@ export function packLabel(baseUrl: unknown): string {
 export function catalogFromSoundMap(map: Record<string, SoundEntry>): SampleSound[] {
   const out: SampleSound[] = [];
   for (const [name, entry] of Object.entries(map)) {
+    // A pack's base URL, which superdough registers like a sound
+    if (name === '_base') continue;
     const { type, samples, baseUrl } = entry?.data ?? {};
     if (type !== 'sample' && type !== 'wavetable') continue;
     const count = Array.isArray(samples)
