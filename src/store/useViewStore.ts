@@ -58,8 +58,8 @@ function readBrowserWidth(): number {
 }
 
 interface ViewState {
-  /** The last autosave could not be stored. */
-  autosaveFailed: boolean;
+  /** What the last autosave could not store. */
+  autosaveFailed: 'project' | 'snapshots' | null;
   /** Left browser dock (samples, presets, modules). */
   showBrowser: boolean;
   toggleBrowser: () => void;
@@ -77,7 +77,7 @@ interface ViewState {
 
 /** View switches that belong to this browser, not to the project. */
 export const useViewStore = create<ViewState>((set, get) => ({
-  autosaveFailed: false,
+  autosaveFailed: null,
   showMiniMeters: readFlag(KEY, false),
   showBrowser: readFlag(BROWSER_KEY, true),
   toggleBrowser: () => set({ showBrowser: saveFlag(BROWSER_KEY, !get().showBrowser) }),

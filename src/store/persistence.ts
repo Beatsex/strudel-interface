@@ -1,4 +1,5 @@
 import { isValidProjectDocument, type ProjectDocument } from '../types/project';
+import type { StoredProject } from './snapshots';
 
 // Storage keys keep the app's former name; renaming them would lose saved projects.
 const LIBRARY_KEY = 'patchcycle.projects';
@@ -8,7 +9,7 @@ export const SHARE_PARAM = 'song';
 export interface SavedProject {
   name: string;
   savedAt: number;
-  doc: ProjectDocument;
+  doc: StoredProject;
 }
 
 /** Local audio files exist only in this browser, so links leave them out. */
@@ -34,7 +35,7 @@ export function listSavedProjects(): SavedProject[] {
 }
 
 /** Saves under `name`, replacing an entry with the same name. Throws if storage is full. */
-export function saveProject(name: string, doc: ProjectDocument): SavedProject[] {
+export function saveProject(name: string, doc: StoredProject): SavedProject[] {
   const entry: SavedProject = { name, savedAt: Date.now(), doc: { ...doc, name } };
   const next = [entry, ...listSavedProjects().filter((e) => e.name !== name)];
   localStorage.setItem(LIBRARY_KEY, JSON.stringify(next));
@@ -48,7 +49,7 @@ export function deleteSavedProject(name: string): SavedProject[] {
 }
 
 /** Returns false when the browser could not store the project (storage full or blocked). */
-export function writeAutosave(doc: ProjectDocument): boolean {
+export function writeAutosave(doc: StoredProject): boolean {
   try {
     localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(doc));
     return true;
@@ -57,7 +58,7 @@ export function writeAutosave(doc: ProjectDocument): boolean {
   }
 }
 
-export function readAutosave(): ProjectDocument | null {
+export function readAutosave(): StoredProject | null {
   const doc = readJson(AUTOSAVE_KEY);
   return isValidProjectDocument(doc) ? doc : null;
 }

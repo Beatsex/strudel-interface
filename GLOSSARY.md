@@ -44,6 +44,14 @@ _Avoid_: Drum machine, beat grid
 The pitch-oriented editor view for a **Grid**, arranged as chromatic note rows with variable step durations.
 _Avoid_: Note editor, melody grid
 
+**Variation**:
+A changed copy of a **Clip**'s **Grid** (busier, sparser, half-time, shifted or reversed) that can be heard before it is kept.
+_Avoid_: Fill, randomize
+
+**Snapshot**:
+One of two stored versions, A and B, of the open **Project**, kept beside it for comparing by ear.
+_Avoid_: Backup, preset, scene
+
 **Operation**:
 A named, validated change to or query of a **Project** that an agent runs from the command line or over MCP.
 _Avoid_: Command, Tool

@@ -3,6 +3,7 @@ import { Command, Grid3X3, Radio, Workflow } from 'lucide-react';
 import { compileLiveRuntime, compileProject } from './compiler/compileProject';
 import { ClipEditorDeck } from './components/ClipEditor/ClipEditorDeck';
 import { CommandPalette, OPEN_PALETTE_EVENT } from './components/CommandPalette';
+import { SnapshotSwitch } from './components/SnapshotSwitch';
 import { ViewMenu } from './components/ViewMenu';
 import { PANEL_DEFAULTS, Splitter, clamp, usePanelSizes, useViewport } from './components/Splitter';
 import { SceneLaunchGrid } from './components/Live/SceneLaunchGrid';
@@ -257,6 +258,7 @@ export const App: React.FC = () => {
                   )}
                 </button>
                 </div>
+                <SnapshotSwitch heard={heard} />
                 <ViewMenu />
                 <button
                   id="command-palette-btn"

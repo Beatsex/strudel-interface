@@ -23,6 +23,7 @@ import type { TimeSignature } from '../compiler/timeSignature';
 import { addMidiToProject, type MidiSong } from '../compiler/importMidi';
 import { clonePreset, emptyProject } from './presets';
 import { createTrack } from './newTrack';
+import { readSnapshots, type SnapshotSlot, type Snapshots, type StoredProject } from './snapshots';
 import { readFlag, saveFlag } from './useViewStore';
 import { instantiateChain, type ChainPreset } from './userPresets';
 
@@ -43,11 +44,14 @@ interface ProjectStoreState {
   structureVersion: number;
   /** Changes when another project is opened, not while one is edited. */
   openId: number;
+  /** Versions A and B of the open project. */
+  snapshots: Snapshots;
 
   // Project / transport
   loadPreset: (presetId: string) => void;
   newEmptyProject: () => void;
-  importProject: (doc: ProjectDocument) => void;
+  importProject: (doc: StoredProject) => void;
+  storeSnapshot: (slot: SnapshotSlot, version: ProjectDocument) => void;
   importMidi: (song: MidiSong) => void;
   setBpm: (bpm: number) => void;
   setTimeSignature: (signature: TimeSignature) => void;
@@ -110,7 +114,7 @@ interface ProjectStoreState {
 const initialProject = clonePreset('midnight-electro');
 liveParams.syncFromProject(initialProject);
 
-function openProject(state: ProjectStoreState, next: ProjectDocument) {
+function openProject(state: ProjectStoreState, next: ProjectDocument, snapshots: Snapshots = {}) {
   liveParams.syncFromProject(next);
   return {
     project: next,
@@ -118,6 +122,7 @@ function openProject(state: ProjectStoreState, next: ProjectDocument) {
     selectedClipId: null,
     structureVersion: state.structureVersion + 1,
     openId: state.openId + 1,
+    snapshots,
   };
 }
 
@@ -134,6 +139,7 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
   bottomTab: 'patch',
   structureVersion: 1,
   openId: 0,
+  snapshots: {},
 
   loadPreset: (presetId) => set((state) => openProject(state, clonePreset(presetId))),
   newEmptyProject: () => set((state) => openProject(state, emptyProject())),
@@ -141,10 +147,10 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
   importMidi: (song) =>
     set((state) => {
       const next = addMidiToProject(state.project, song, makeId);
-      return { ...openProject(state, next), openId: state.openId, selectedTrackId: next.tracks[state.project.tracks.length]?.id ?? state.selectedTrackId };
+      return { ...openProject(state, next, state.snapshots), openId: state.openId, selectedTrackId: next.tracks[state.project.tracks.length]?.id ?? state.selectedTrackId };
     }),
 
-  importProject: (doc) =>
+  importProject: ({ snapshots, ...doc }) =>
     set((state) => {
       const safeSamples = (doc.customSamples ?? []).flatMap((s): CustomSampleSource[] => {
         if (s?.kind === 'url' && typeof s.url === 'string') return [s];
@@ -152,8 +158,10 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
         if (s?.kind !== 'file' || ![s.id, s.name, s.fileName].every((v) => typeof v === 'string') || sanitizeSampleName(s.name) !== s.name) return [];
         return [{ id: s.id, kind: 'file', name: s.name, fileName: s.fileName }];
       });
-      return openProject(state, { ...doc, customSamples: safeSamples });
+      return openProject(state, { ...doc, customSamples: safeSamples }, readSnapshots(snapshots));
     }),
+
+  storeSnapshot: (slot, version) => set((state) => ({ snapshots: { ...state.snapshots, [slot]: version } })),
 
   addCustomSample: (sample) =>
     set((state) => {

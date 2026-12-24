@@ -16,10 +16,10 @@ import { tr } from '../i18n';
 
 /** Save the open project under `name` (default: its own name). Throws when browser storage is full. */
 export function saveCurrentProject(name = useProjectStore.getState().project.name): SavedProject[] {
-  const { project } = useProjectStore.getState();
+  const { project, snapshots } = useProjectStore.getState();
   // A saved copy of a preset becomes its own project, so the preset picker stops showing the preset.
   const id = PRESET_PROJECTS.some((p) => p.id === project.id) ? `prj_${Date.now().toString(36)}` : project.id;
-  const list = saveProject(name, { ...project, id });
+  const list = saveProject(name, { ...project, id, snapshots });
   useProjectStore.setState((st) => ({ project: { ...st.project, id, name } }));
   return list;
 }

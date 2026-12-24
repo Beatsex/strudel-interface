@@ -815,5 +815,16 @@
   "Reversed": "À l'envers",
   "Keep": "Garder",
   "Cancel": "Annuler",
-  "Variations (busier, sparser, half-time…) need a Grid first.": "Les variations (plus dense, plus aéré, half-time…) ont d'abord besoin d'un grid."
+  "Variations (busier, sparser, half-time…) need a Grid first.": "Les variations (plus dense, plus aéré, half-time…) ont d'abord besoin d'un grid.",
+  "Versions A and B": "Versions A et B",
+  "Changed": "Modifié",
+  "Store the current version as {0}": "Enregistrer la version actuelle comme {0}",
+  "This is version {0}": "C'est la version {0}",
+  "Switch to version {0}": "Passer à la version {0}",
+  "Store version": "Enregistrer la version",
+  "The current version is stored neither as A nor as B. Switching to {0} replaces it; Undo takes you back.": "La version actuelle n'est enregistrée ni comme A ni comme B. Passer à {0} la remplace ; la flèche d'annulation (Ctrl+Z) te ramène en arrière.",
+  "Switch to {0}": "Passer à {0}",
+  "Replace {0} with the current version": "Remplacer {0} par la version actuelle",
+  "A replaced version cannot be brought back.": "Une version remplacée ne peut pas être récupérée.",
+  "Browser storage is full: versions A and B are gone when you close this tab. The current version is saved.": "Le stockage du navigateur est plein : les versions A et B seront perdues à la fermeture de cet onglet. La version actuelle est enregistrée."
 }
