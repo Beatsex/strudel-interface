@@ -585,6 +585,18 @@ describe('isLosslessGrid', () => {
     const slow = '<[d4,a4] [d4,b4] [e4,b4] [e4,a4]>/2';
     expect(isLosslessGrid(slow, 'melodic', seedGridFromPattern(slow, 'melodic'), 4)).toBe(false);
   });
+
+  it('converts every bar of a pattern that changes from bar to bar', () => {
+    const bars = (src: string, kind: 'drums' | 'melodic', clipBars: number) => {
+      const grid = seedGridFromPattern(src, kind, 16, clipBars);
+      return [grid.bars, isLosslessGrid(src, kind, grid, clipBars)];
+    };
+    expect(bars('<[c4 eb4 g4 bb4 d5 bb4 g4 eb4] [ab3 c4 eb4 g4 bb4 g4 eb4 c4]>', 'melodic', 2)).toEqual([2, true]);
+    expect(bars('sbd*4, <~ ~ ~ [~ ~ ~ oh]>', 'drums', 8)).toEqual([4, true]);
+    expect(bars('<c4 e4>', 'melodic', 1)).toEqual([1, true]);
+    expect(bars('hh*8', 'drums', 4)).toEqual([1, true]);
+    expect(bars('<c4 d4 e4>', 'melodic', 6)).toEqual([4, false]);
+  });
 });
 
 type GraphTrack = Pick<Track, 'id' | 'name' | 'nodes' | 'edges'>;

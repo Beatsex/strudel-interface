@@ -156,6 +156,7 @@ declare module '@strudel/hydra' {
 }
 
 declare module 'superdough' {
+  export const soundMap: { get: () => Record<string, unknown> };
   export function getAudioContext(): AudioContext;
   export function setAudioContext(ctx: AudioContext | null): void;
   export function getSuperdoughAudioController(): unknown;

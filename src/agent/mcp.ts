@@ -22,7 +22,7 @@ export function toolList() {
     inputSchema: {
       type: 'object' as const,
       properties: {
-        file: { type: 'string', description: 'Path of the PatchCycle project JSON file (relative to the server’s working directory)' },
+        file: { type: 'string', description: 'Path of the Strudel Interface project JSON file (relative to the server’s working directory)' },
         ...Object.fromEntries(spec.params.map((p) => [p.name, schemaFor(p)])),
         ...(spec.changes ? { dry_run: { type: 'boolean', description: 'Show the result without writing the file' } } : {}),
         ...(spec.creates ? { force: { type: 'boolean', description: 'Overwrite an existing file' } } : {}),
@@ -35,7 +35,7 @@ export function toolList() {
 
 /** The MCP server: lists the Operations as tools and runs them against project files under `cwd`. */
 export function createAgentServer(cwd: string = process.cwd()): Server {
-  const server = new Server({ name: 'patchcycle', version: '0.1.0' }, { capabilities: { tools: {} } });
+  const server = new Server({ name: 'strudel-interface', version: '0.1.0' }, { capabilities: { tools: {} } });
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: toolList() }));
 

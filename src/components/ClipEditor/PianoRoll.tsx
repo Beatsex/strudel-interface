@@ -24,6 +24,7 @@ import {
 } from './rollMath';
 import { loadChordPrefs, saveChordPrefs } from './chordPrefs';
 import { loadZoom, saveZoom, stepZoom } from '../Timeline/timelineZoom';
+import { tr, trMessage } from '../../i18n';
 
 interface PianoRollProps {
   track: Track;
@@ -375,14 +376,14 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     const intervals = SCALE_INTERVALS[scaleMode] ?? SCALE_INTERVALS.minor;
     const parsed = parseProgression(progressionText, intervals.length);
     if ('error' in parsed) {
-      hint({ label: parsed.error, shortcut: 'Example: I V vi IV, ii7 V7 I or I*2 V vi IV', tone: 'warn' });
+      hint({ label: trMessage(parsed.error), shortcut: tr('Example: I V vi IV, ii7 V7 I or I*2 V vi IV'), tone: 'warn' });
       return;
     }
     const span = spanAll ? bars * STEPS : STEPS;
     const spanStart = spanAll ? 0 : barOffset;
     const slices = progressionSlices(parsed.steps, span);
     if (!slices) {
-      hint({ label: spanAll ? 'Too many chords for this clip' : 'Too many chords for one bar', shortcut: 'Shorten the *n lengths or drop a chord', tone: 'warn' });
+      hint({ label: spanAll ? tr('Too many chords for this clip') : tr('Too many chords for one bar'), shortcut: tr('Shorten the *n lengths or drop a chord'), tone: 'warn' });
       return;
     }
     const top = noteMidi(pitchRows[0]?.pitch) ?? Infinity;
@@ -404,11 +405,11 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
       }
     }
     if (stamped.length === 0) {
-      hint({ label: `Nothing to stamp: those chords already sound in this ${spanAll ? 'clip' : 'bar'}`, tone: 'warn' });
+      hint({ label: tr('Nothing to stamp: those chords already sound in this {0}', spanAll ? tr('clip') : tr('bar')), tone: 'warn' });
       return;
     }
     onChangeNotes((prev) => [...(replaceBar ? clearBar(prev, spanStart, span) : prev), ...stamped]);
-    hint({ label: `${parsed.steps.length} chords in ${scaleRoot} ${scaleMode}${spanAll ? `, over ${bars} bars` : ''}`, value: progressionText.trim(), tone: 'active' });
+    hint({ label: tr('{0} chords in {1} {2}{3}', parsed.steps.length, scaleRoot, scaleMode, spanAll ? tr(', over {0} bars', bars) : ''), value: progressionText.trim(), tone: 'active' });
     auditionPitch(stamped[0].pitch);
   };
 
@@ -500,7 +501,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
       const intervals = SCALE_INTERVALS[scaleMode] ?? SCALE_INTERVALS.minor;
       named = scaleChordTones(rootMidi, rootPc, intervals, effectiveChord === 'scale3' ? 3 : 4);
       if (!named) {
-        hint({ label: `${pitch} is not in the ${scaleRoot} ${scaleMode} scale`, shortcut: 'Press a highlighted row, or pick a fixed chord type', tone: 'warn' });
+        hint({ label: tr('{0} is not in the {1} {2} scale', pitch, scaleRoot, scaleMode), shortcut: tr('Press a highlighted row, or pick a fixed chord type'), tone: 'warn' });
         return [];
       }
       tones = effectiveInversion ? invertChord(named, effectiveInversion, top) : scaleChordTones(rootMidi, rootPc, intervals, effectiveChord === 'scale3' ? 3 : 4, top);
@@ -644,7 +645,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     const prev = fresh ? null : lastVelRef.current;
     lastVelRef.current = { step, velocity };
     const ramp = prev ? rampVelocities(prev.step, prev.velocity, step, velocity) : new Map([[step, velocity]]);
-    useHintStore.getState().setHint({ label: 'Note velocity', value: `${Math.round(velocity * 100)}%`, shortcut: 'Drag across notes to draw a ramp', tone: 'active' });
+    useHintStore.getState().setHint({ label: tr('Note velocity'), value: `${Math.round(velocity * 100)}%`, shortcut: tr('Drag across notes to draw a ramp'), tone: 'active' });
     const at = (n: MelodicNote) => Math.floor(n.step + EPS);
     if (!notes.some((n) => ramp.has(at(n)))) return;
     onChangeNotes((all) => all.map((n) => (ramp.has(at(n)) ? { ...n, velocity: ramp.get(at(n)) } : n)));
@@ -753,7 +754,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
       <div className="shrink-0 px-3 py-1.5 bg-[var(--surface-1)] border-b border-transparent flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-3">
           <RollSelect
-            label="Tool"
+            label={tr('Tool')}
             value={tool}
             onChange={(v) => {
               setTool(v as Tool);
@@ -762,14 +763,14 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
             }}
           >
             {tools.map((t) => (
-              <option key={t.id} value={t.id} title={t.hint} className={OPTION}>
-                {`${t.label} (${t.key})`}
+              <option key={t.id} value={t.id} title={tr(t.hint)} className={OPTION}>
+                {`${tr(t.label)} (${t.key})`}
               </option>
             ))}
           </RollSelect>
           {snappable && (
             <RollSelect
-              label="Step"
+              label={tr('Step')}
               value={`${snapValue}:${snapFeel}`}
               onChange={(v) => {
                 const [value, feel] = v.split(':');
@@ -780,7 +781,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                 <optgroup key={feel} label={feel[0].toUpperCase() + feel.slice(1)}>
                   {NOTE_VALUES.filter((v) => v > 1 || feel === 'straight').map((v) => (
                     <option key={v} value={`${v}:${feel}`} className={OPTION}>
-                      {describeResolution(resolutionOf(v, feel)).label}
+                      {tr(describeResolution(resolutionOf(v, feel)).label)}
                     </option>
                   ))}
                 </optgroup>
@@ -789,25 +790,25 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
           )}
           {tool === 'chord' && (
             <select
-              aria-label="Chord type"
+              aria-label={tr('Chord type')}
               value={effectiveChord}
               onChange={(e) => setChordType(e.target.value as typeof chordType)}
               className="studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-amber-300 focus:outline-none focus:border-amber-400/70 cursor-pointer"
             >
               {rootPc >= 0 && (
-                <optgroup label={`In ${scaleRoot} ${scaleMode}`}>
+                <optgroup label={tr('In {0} {1}', scaleRoot, scaleMode)}>
                   <option value="scale3" className="bg-[var(--surface-2)] text-zinc-100">
-                    Scale triad
+                    {tr('Scale triad')}
                   </option>
                   <option value="scale4" className="bg-[var(--surface-2)] text-zinc-100">
-                    Scale 7th
+                    {tr('Scale 7th')}
                   </option>
                 </optgroup>
               )}
-              <optgroup label="Fixed">
+              <optgroup label={tr('Fixed')}>
                 {CHORD_TYPES.map((c) => (
                   <option key={c.id} value={c.id} className="bg-[var(--surface-2)] text-zinc-100">
-                    {c.label}
+                    {tr(c.label)}
                   </option>
                 ))}
               </optgroup>
@@ -815,7 +816,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
           )}
           {tool === 'chord' && (
             <select
-              aria-label="Chord inversion"
+              aria-label={tr('Chord inversion')}
               value={effectiveInversion}
               onChange={(e) => setInversion(Number(e.target.value))}
               className="studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-amber-300 focus:outline-none focus:border-amber-400/70 cursor-pointer"
@@ -830,7 +831,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
           {tool === 'chord' && rootPc >= 0 && (
             <div className="flex items-center gap-1">
               <input
-                aria-label="Chord progression"
+                aria-label={tr('Chord progression')}
                 list="chord-progression-presets"
                 value={progressionText}
                 onChange={(e) => setProgressionText(e.target.value)}
@@ -839,19 +840,19 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                   if (e.key === 'Enter') stampProgression();
                 }}
                 spellCheck={false}
-                placeholder="I*2 V vi IV"
+                placeholder={tr('I*2 V vi IV')}
                 className="studio-well border border-white/10 rounded px-1.5 py-0.5 w-28 text-[11px] font-mono text-amber-300 focus:outline-none focus:border-amber-400/70"
               />
               <select
-                aria-label="Progression root octave"
+                aria-label={tr('Progression root octave')}
                 value={effectiveTonic ?? ''}
                 onChange={(e) => setProgressionTonic(Number(e.target.value))}
-                title="Octave of the progression's tonic"
+                title={tr('Octave of the progression\'s tonic')}
                 className="studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-amber-300 focus:outline-none focus:border-amber-400/70 cursor-pointer"
               >
                 {tonicOptions.map((m) => (
                   <option key={m} value={m} className="bg-[var(--surface-2)] text-zinc-100">
-                    {`Root ${pitchName(m).toUpperCase()}`}
+                    {tr('Root {0}', pitchName(m).toUpperCase())}
                   </option>
                 ))}
               </select>
@@ -862,51 +863,51 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
               </datalist>
               {bars > 1 && (
                 <select
-                  aria-label="Progression span"
+                  aria-label={tr('Progression span')}
                   value={spanAll ? 'clip' : 'bar'}
                   onChange={(e) => setSpanClip(e.target.value === 'clip')}
-                  title="Spread the progression over the visible bar or the whole clip"
+                  title={tr('Spread the progression over the visible bar or the whole clip')}
                   className="studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-amber-300 focus:outline-none focus:border-amber-400/70 cursor-pointer"
                 >
                   <option value="bar" className="bg-[var(--surface-2)] text-zinc-100">
-                    This bar
+                    {tr('This bar')}
                   </option>
                   <option value="clip" className="bg-[var(--surface-2)] text-zinc-100">
-                    {`All ${bars} bars`}
+                    {tr('All {0} bars', bars)}
                   </option>
                 </select>
               )}
               <button
                 type="button"
                 onClick={stampProgression}
-                title={`Stamp this progression across ${spanAll ? 'the whole clip' : 'the visible bar'} (Enter). Add *2 to give a chord twice the length, e.g. I*2 V vi IV`}
+                title={tr('Stamp this progression across {0} (Enter). Add *2 to give a chord twice the length, e.g. I*2 V vi IV', spanAll ? tr('the whole clip') : tr('the visible bar'))}
                 className="px-2 py-1 rounded text-[10px] font-semibold text-zinc-950 bg-amber-400 hover:bg-amber-300 cursor-pointer"
               >
-                {spanAll ? 'Stamp clip' : 'Stamp bar'}
+                {spanAll ? tr('Stamp clip') : tr('Stamp bar')}
               </button>
               <label className="flex items-center gap-1 text-[10px] font-semibold text-zinc-400 cursor-pointer">
                 <input
                   type="checkbox"
-                  aria-label={spanAll ? 'Replace clip contents' : 'Replace bar contents'}
+                  aria-label={spanAll ? tr('Replace clip contents') : tr('Replace bar contents')}
                   checked={replaceBar}
                   onChange={(e) => setReplaceBar(e.target.checked)}
                   className="cursor-pointer"
                 />
-                Replace
+                {tr('Replace')}
               </label>
             </div>
           )}
-          <RollSelect label="Range" value={baseOctave} onChange={(v) => setBaseOctave(Number(v))}>
+          <RollSelect label={tr('Range')} value={baseOctave} onChange={(v) => setBaseOctave(Number(v))}>
             {Array.from({ length: MAX_BASE_OCTAVE - MIN_BASE_OCTAVE + 1 }, (_, i) => MIN_BASE_OCTAVE + i).map((o) => (
               <option key={o} value={o} className={OPTION}>
                 {`C${o}–B${o + VISIBLE_OCTAVES - 1}`}
               </option>
             ))}
           </RollSelect>
-          <RollSelect label="Rows" value={rowHeight} onChange={(v) => applyRowHeight(Number(v))}>
+          <RollSelect label={tr('Rows')} value={rowHeight} onChange={(v) => applyRowHeight(Number(v))}>
             {ROW_HEIGHTS.map((h, i) => (
               <option key={h} value={h} className={OPTION}>
-                {ROW_LABELS[i]}
+                {tr(ROW_LABELS[i])}
               </option>
             ))}
           </RollSelect>
@@ -914,15 +915,15 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
           {/* Scale Highlight selector */}
           <div className="flex items-center gap-1.5">
             <span className="text-[10px] font-semibold text-zinc-400">
-              Scale
+              {tr('Scale')}
             </span>
             <select
-              aria-label="Scale highlight root"
+              aria-label={tr('Scale highlight root')}
               value={scaleRoot}
               onChange={(e) => setScaleRoot(e.target.value)}
               className="studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70 cursor-pointer"
             >
-              <option value="off" className="bg-[var(--surface-2)]">Off</option>
+              <option value="off" className="bg-[var(--surface-2)]">{tr('Off')}</option>
               {ROOT_LABELS.map((r) => (
                 <option key={r.label} value={r.label} className="bg-[var(--surface-2)]">
                   {r.label}
@@ -931,7 +932,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
             </select>
             {scaleRoot !== 'off' && (
               <select
-                aria-label="Scale highlight mode"
+                aria-label={tr('Scale highlight mode')}
                 value={scaleMode}
                 onChange={(e) => setScaleMode(e.target.value)}
                 className="studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-emerald-300 focus:outline-none focus:border-amber-400/70 cursor-pointer"
@@ -949,21 +950,21 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
         <div className="flex items-center gap-2 min-w-0">
           {preview !== undefined && (
           <code
-            title={preview || 'Empty clip'}
+            title={preview || tr('Empty clip')}
             className="font-mono text-[10px] text-sky-200 studio-well border border-transparent rounded px-1.5 py-0.5 max-w-[320px] truncate"
           >
-            {preview ? `note("${preview}")` : 'empty'}
+            {preview ? `note("${preview}")` : tr('empty')}
           </code>
           )}
           <span className="text-[10px] text-zinc-500 hidden xl:inline">
-            {tools.find((t) => t.id === tool)?.hint}. Right-click or right-drag erases notes.
+            {tr(tools.find((t) => t.id === tool)?.hint ?? '')}. {tr('Right-click or right-drag erases notes.')}
           </span>
           <button
             type="button"
             onClick={handleClear}
             className="studio-btn px-2 py-1 rounded text-[10px] font-medium text-zinc-300 hover:text-rose-200 cursor-pointer"
           >
-            Clear
+            {tr('Clear')}
           </button>
         </div>
       </div>
@@ -974,7 +975,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
           {/* Sticky step numbers header */}
           <div className="sticky top-0 z-20 flex bg-[var(--surface-1)] border-b border-transparent">
             <div className="w-14 shrink-0 border-r border-transparent px-2 py-1 text-[10px] text-zinc-500">
-              Key
+              {tr('Key')}
             </div>
             <div
               ref={gridAreaRef}
@@ -1038,9 +1039,9 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                   {/* Piano key label (click to audition pitch) */}
                   <button
                     type="button"
-                    aria-label={`Audition ${row.label}`}
+                    aria-label={tr('Audition {0}', row.label)}
                     onClick={() => auditionPitch(row.pitch)}
-                    title={`Click to audition ${row.label}`}
+                    title={tr('Click to audition {0}', row.label)}
                     className={`w-14 shrink-0 border-r border-transparent px-2 flex items-center justify-between font-mono text-[10px] cursor-pointer transition-colors hover:bg-amber-500/20 hover:text-white ${
                       row.isBlack
                         ? 'bg-[var(--pr-key-black,#0e1015)] text-zinc-500'
@@ -1051,7 +1052,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                     {isRoot && (
                       <span
                         className="w-1.5 h-1.5 rounded-full bg-amber-400"
-                        title="Scale root"
+                        title={tr('Scale root')}
                       />
                     )}
                   </button>
@@ -1081,7 +1082,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                           <button
                             key={stepIdx}
                             type="button"
-                            aria-label={`${row.label} step ${stepIdx + 1}`}
+                            aria-label={tr('{0} step {1}', row.label, stepIdx + 1)}
                             onPointerDown={(e) => beginDraw(e, row.pitch, cell)}
                             onPointerEnter={() => paintingRef.current && addNote(row.pitch, cell)}
                             // keyboard activation only (detail 0); pointer presses draw via onPointerDown
@@ -1151,7 +1152,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                           tabIndex={0}
                           data-note-id={note.id}
                           role="button"
-                          aria-label={`${row.label} at step ${readable(localStep + 1)}, ${readable(note.length)} steps, velocity ${Math.round((note.velocity ?? 1) * 100)}%. Arrows move, Shift plus arrows change length, Alt plus up or down changes velocity, Delete removes.`}
+                          aria-label={tr('{0} at step {1}, {2} steps, velocity {3}%. Arrows move, Shift plus arrows change length, Alt plus up or down changes velocity, Delete removes.', row.label, readable(localStep + 1), readable(note.length), Math.round((note.velocity ?? 1) * 100))}
                           onKeyDown={(e) => onNoteKey(e, note)}
                           style={{
                             opacity: 0.45 + 0.55 * (note.velocity ?? 1),
@@ -1160,7 +1161,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                             backgroundColor: track.color,
                             boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.32)',
                           }}
-                          title={`${row.label}, step ${readable(localStep + 1)}, ${readable(note.length)} steps, velocity ${Math.round((note.velocity ?? 1) * 100)}%. Drag to move, right-click or right-drag to erase, drag the right edge to resize.`}
+                          title={tr('{0}, step {1}, {2} steps, velocity {3}%. Drag to move, right-click or right-drag to erase, drag the right edge to resize.', row.label, readable(localStep + 1), readable(note.length), Math.round((note.velocity ?? 1) * 100))}
                           className={`absolute top-0.5 bottom-0.5 rounded-[3px] border flex items-center justify-between px-1.5 text-[10px] font-mono font-bold text-zinc-950 touch-none z-10 overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-400 ${tool === 'slice' ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'} ${
                             selected.has(note.id) ? 'border-amber-400 ring-2 ring-amber-400' : isSounding ? 'border-white' : 'border-black/30'
                           }`}
@@ -1173,7 +1174,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                           {/* Right edge resize handle */}
                           <div
                             role="slider"
-                            aria-label={`Resize ${row.label} note length`}
+                            aria-label={tr('Resize {0} note length', row.label)}
                             aria-valuemin={readable(Math.min(unit, STEPS - localStep))}
                             aria-valuemax={readable(STEPS - localStep)}
                             aria-valuenow={readable(note.length)}
@@ -1192,17 +1193,17 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
           {/* Velocity lane: drag up or down over a note's start step */}
           {showVelocity && (
           <div className="sticky bottom-0 z-20 flex h-16 bg-[var(--surface-1)] border-t border-white/10">
-            <div className="w-14 shrink-0 px-2 py-1 text-[10px] text-zinc-500">Velocity</div>
+            <div className="w-14 shrink-0 px-2 py-1 text-[10px] text-zinc-500">{tr('Velocity')}</div>
             <div
               role="group"
-              aria-label="Note velocity. Drag over a note's start to set it."
+              aria-label={tr('Note velocity. Drag over a note\'s start to set it.')}
               className="flex-1 relative cursor-ns-resize touch-none"
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId);
                 setVelocityAt(e, true);
               }}
               onPointerMove={(e) => e.buttons === 1 && setVelocityAt(e)}
-              {...hintProps('Note velocity', { shortcut: 'Drag across notes to draw a ramp' })}
+              {...hintProps(tr('Note velocity'), { shortcut: tr('Drag across notes to draw a ramp') })}
             >
               {notes
                 .filter((n) => n.step >= barOffset && n.step < barOffset + STEPS)

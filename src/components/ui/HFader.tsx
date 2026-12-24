@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { useHintStore } from '../../store/useHintStore';
 import { faderToGain, formatDb, gainToFader } from '../../engine/units';
+import { tr } from '../../i18n';
 
 export interface HFaderProps {
   label: string;
@@ -42,7 +43,7 @@ export const HFader: React.FC<HFaderProps> = ({ label, gain, onChange, width = 5
     useHintStore.getState().setHint({
       label,
       value: formatDb(g),
-      shortcut: 'Drag or wheel, Shift for fine steps, double-click for 0 dB',
+      shortcut: tr('Drag or wheel, Shift for fine steps, double-click for 0 dB'),
       tone,
     });
   const set = (g: number) => {

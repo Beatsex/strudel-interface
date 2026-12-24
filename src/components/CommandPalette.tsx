@@ -13,6 +13,7 @@ import { useProjectStore } from '../store/useProjectStore';
 import { useViewStore } from '../store/useViewStore';
 import { NODE_TEMPLATES, type PatchNodeType } from '../types/project';
 import { TIMELINE_ZOOM_EVENT, type TimelineZoomAction } from './Timeline/timelineZoom';
+import { tr, trMessage } from '../i18n';
 
 interface CommandPaletteProps {
   isPlaying: boolean;
@@ -37,25 +38,25 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
     window.dispatchEvent(new CustomEvent<TimelineZoomAction>(TIMELINE_ZOOM_EVENT, { detail: action }));
 
   return [
-    { id: 'transport.toggle', group: 'Transport', label: isPlaying ? 'Stop' : 'Play', shortcut: 'Space', run: () => (isPlaying ? onStop() : void onPlay()) },
-    { id: 'transport.start', group: 'Transport', label: 'Go to start', shortcut: 'Home', run: () => strudelEngine.seek(0) },
-    { id: 'transport.back', group: 'Transport', label: 'Back one bar', shortcut: 'ArrowLeft', run: () => strudelEngine.stepBar(-1) },
-    { id: 'transport.forward', group: 'Transport', label: 'Forward one bar', shortcut: 'ArrowRight', run: () => strudelEngine.stepBar(1) },
-    { id: 'transport.loop', group: 'Transport', label: 'Toggle loop range', shortcut: 'L', run: () => s().toggleLoop() },
-    { id: 'view.patch', group: 'View', label: 'Show patcher', shortcut: '1', run: () => s().setBottomTab('patch') },
-    { id: 'view.clip', group: 'View', label: 'Show clip editor', shortcut: '2', run: () => s().setBottomTab('clip') },
-    { id: 'view.mixer', group: 'View', label: 'Toggle mixer', shortcut: 'M', run: () => s().toggleMixer() },
-    { id: 'view.code', group: 'View', label: 'Toggle Strudel code panel', shortcut: 'C', run: () => s().toggleCodeInspector() },
-    { id: 'track.prev', group: 'Track', label: 'Select previous track', shortcut: '[', run: () => stepTrack(-1) },
-    { id: 'track.next', group: 'Track', label: 'Select next track', shortcut: ']', run: () => stepTrack(1) },
-    { id: 'track.add.synth', group: 'Track', label: 'Add synth track', run: () => s().addTrack('synth') },
-    { id: 'track.add.drums', group: 'Track', label: 'Add drum track', run: () => s().addTrack('drums') },
-    { id: 'track.add.code', group: 'Track', label: 'Add code track', run: () => s().addTrack('code') },
-    { id: 'track.delete', group: 'Track', label: 'Delete selected track', run: () => s().deleteTrack(s().selectedTrackId) },
+    { id: 'transport.toggle', group: tr('Transport'), label: isPlaying ? tr('Stop') : tr('Play'), shortcut: 'Space', run: () => (isPlaying ? onStop() : void onPlay()) },
+    { id: 'transport.start', group: tr('Transport'), label: tr('Go to start'), shortcut: 'Home', run: () => strudelEngine.seek(0) },
+    { id: 'transport.back', group: tr('Transport'), label: tr('Back one bar'), shortcut: 'ArrowLeft', run: () => strudelEngine.stepBar(-1) },
+    { id: 'transport.forward', group: tr('Transport'), label: tr('Forward one bar'), shortcut: 'ArrowRight', run: () => strudelEngine.stepBar(1) },
+    { id: 'transport.loop', group: tr('Transport'), label: tr('Toggle loop range'), shortcut: 'L', run: () => s().toggleLoop() },
+    { id: 'view.patch', group: tr('View'), label: tr('Show patcher'), shortcut: '1', run: () => s().setBottomTab('patch') },
+    { id: 'view.clip', group: tr('View'), label: tr('Show clip editor'), shortcut: '2', run: () => s().setBottomTab('clip') },
+    { id: 'view.mixer', group: tr('View'), label: tr('Toggle mixer'), shortcut: 'M', run: () => s().toggleMixer() },
+    { id: 'view.code', group: tr('View'), label: tr('Toggle Strudel code panel'), shortcut: 'C', run: () => s().toggleCodeInspector() },
+    { id: 'track.prev', group: tr('Track'), label: tr('Select previous track'), shortcut: '[', run: () => stepTrack(-1) },
+    { id: 'track.next', group: tr('Track'), label: tr('Select next track'), shortcut: ']', run: () => stepTrack(1) },
+    { id: 'track.add.synth', group: tr('Track'), label: tr('Add synth track'), run: () => s().addTrack('synth') },
+    { id: 'track.add.drums', group: tr('Track'), label: tr('Add drum track'), run: () => s().addTrack('drums') },
+    { id: 'track.add.code', group: tr('Track'), label: tr('Add code track'), run: () => s().addTrack('code') },
+    { id: 'track.delete', group: tr('Track'), label: tr('Delete selected track'), run: () => s().deleteTrack(s().selectedTrackId) },
     {
       id: 'clip.duplicate',
-      group: 'Clip',
-      label: 'Duplicate selected clip',
+      group: tr('Clip'),
+      label: tr('Duplicate selected clip'),
       shortcut: 'Mod+B',
       keys: ['D'],
       run: () => {
@@ -65,8 +66,8 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
     },
     {
       id: 'clip.delete',
-      group: 'Clip',
-      label: 'Delete selected clip',
+      group: tr('Clip'),
+      label: tr('Delete selected clip'),
       shortcut: 'Delete',
       evenIfHandled: true,
       run: () => {
@@ -76,62 +77,62 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
         if (selectedClipId) deleteClip(selectedTrackId, selectedClipId);
       },
     },
-    { id: 'project.save', group: 'Project', label: 'Save project in this browser', shortcut: 'Mod+S', run: () => saveCurrentProject() },
+    { id: 'project.save', group: tr('Project'), label: tr('Save project in this browser'), shortcut: 'Mod+S', run: () => saveCurrentProject() },
     {
       id: 'project.saveFile',
-      group: 'Project',
-      label: 'Save project to file…',
+      group: tr('Project'),
+      label: tr('Save project to file…'),
       shortcut: 'Mod+Shift+S',
       run: () => void saveProjectFile(useProjectStore.getState().project).catch((err) => console.error('[saveFile] could not save project', err)),
     },
     {
       id: 'project.openFile',
-      group: 'Project',
-      label: 'Open project or import MIDI file…',
+      group: tr('Project'),
+      label: tr('Open project or import MIDI file…'),
       shortcut: 'Mod+O',
       run: () =>
         void openProjectFile()
           .then((result) => {
             if (!result) return;
-            if ('error' in result) alert(result.error);
+            if ('error' in result) alert(trMessage(result.error));
             else if ('midi' in result) s().importMidi(result.midi);
             else s().importProject(result.doc);
           })
           .catch((err) => console.error('[openFile] could not open project', err)),
     },
-    { id: 'focus.patch', group: 'Focus', label: 'Focus patcher', shortcut: 'Alt+1', run: () => s().setBottomTab('patch') },
-    { id: 'focus.clip', group: 'Focus', label: 'Focus clip editor', shortcut: 'Alt+2', run: () => s().setBottomTab('clip') },
-    { id: 'focus.live', group: 'Focus', label: 'Focus live launcher', shortcut: 'Alt+3', run: () => s().setBottomTab('live') },
-    { id: 'focus.mixer', group: 'Focus', label: 'Toggle mixer', shortcut: 'Alt+4', run: () => s().toggleMixer() },
-    { id: 'focus.code', group: 'Focus', label: 'Toggle Strudel code panel', shortcut: 'Alt+5', run: () => s().toggleCodeInspector() },
-    { id: 'view.meters', group: 'View', label: 'Toggle MiniMeters', shortcut: 'Alt+M', run: () => useViewStore.getState().toggleMiniMeters() },
-    { id: 'view.browser', group: 'View', label: 'Toggle browser dock', shortcut: 'Alt+B', run: () => useViewStore.getState().toggleBrowser() },
-    { id: 'view.ghost', group: 'View', label: 'Toggle ghost notes in the piano roll', shortcut: 'Alt+V', run: () => useViewStore.getState().toggleGhostNotes() },
-    { id: 'view.fl.patch', group: 'View', label: 'Show patcher', shortcut: 'F5', run: () => s().setBottomTab('patch') },
-    { id: 'view.fl.steps', group: 'View', label: 'Show step sequencer / piano roll', shortcut: 'F6', keys: ['F7'], run: () => s().setBottomTab('clip') },
-    { id: 'view.fl.mixer', group: 'View', label: 'Toggle mixer', shortcut: 'F9', run: () => s().toggleMixer() },
+    { id: 'focus.patch', group: tr('Focus'), label: tr('Focus patcher'), shortcut: 'Alt+1', run: () => s().setBottomTab('patch') },
+    { id: 'focus.clip', group: tr('Focus'), label: tr('Focus clip editor'), shortcut: 'Alt+2', run: () => s().setBottomTab('clip') },
+    { id: 'focus.live', group: tr('Focus'), label: tr('Focus live launcher'), shortcut: 'Alt+3', run: () => s().setBottomTab('live') },
+    { id: 'focus.mixer', group: tr('Focus'), label: tr('Toggle mixer'), shortcut: 'Alt+4', run: () => s().toggleMixer() },
+    { id: 'focus.code', group: tr('Focus'), label: tr('Toggle Strudel code panel'), shortcut: 'Alt+5', run: () => s().toggleCodeInspector() },
+    { id: 'view.meters', group: tr('View'), label: tr('Toggle MiniMeters'), shortcut: 'Alt+M', run: () => useViewStore.getState().toggleMiniMeters() },
+    { id: 'view.browser', group: tr('View'), label: tr('Toggle browser dock'), shortcut: 'Alt+B', run: () => useViewStore.getState().toggleBrowser() },
+    { id: 'view.ghost', group: tr('View'), label: tr('Toggle ghost notes in the piano roll'), shortcut: 'Alt+V', run: () => useViewStore.getState().toggleGhostNotes() },
+    { id: 'view.fl.patch', group: tr('View'), label: tr('Show patcher'), shortcut: 'F5', run: () => s().setBottomTab('patch') },
+    { id: 'view.fl.steps', group: tr('View'), label: tr('Show step sequencer / piano roll'), shortcut: 'F6', keys: ['F7'], run: () => s().setBottomTab('clip') },
+    { id: 'view.fl.mixer', group: tr('View'), label: tr('Toggle mixer'), shortcut: 'F9', run: () => s().toggleMixer() },
     // Mod++ covers layouts with a separate plus key (e.g. German); Mod+= is the US key
-    { id: 'timeline.zoomIn', group: 'Timeline', label: 'Zoom in', shortcut: 'Mod+=', keys: ['Mod++'], run: () => zoomTimeline('in') },
-    { id: 'timeline.zoomOut', group: 'Timeline', label: 'Zoom out', shortcut: 'Mod+-', run: () => zoomTimeline('out') },
-    { id: 'timeline.zoomReset', group: 'Timeline', label: 'Reset zoom', shortcut: 'Mod+0', run: () => zoomTimeline('reset') },
-    { id: 'timeline.fit', group: 'Timeline', label: 'Fit', run: () => zoomTimeline('fit') },
+    { id: 'timeline.zoomIn', group: tr('Timeline'), label: tr('Zoom in'), shortcut: 'Mod+=', keys: ['Mod++'], run: () => zoomTimeline('in') },
+    { id: 'timeline.zoomOut', group: tr('Timeline'), label: tr('Zoom out'), shortcut: 'Mod+-', run: () => zoomTimeline('out') },
+    { id: 'timeline.zoomReset', group: tr('Timeline'), label: tr('Reset zoom'), shortcut: 'Mod+0', run: () => zoomTimeline('reset') },
+    { id: 'timeline.fit', group: tr('Timeline'), label: tr('Fit'), run: () => zoomTimeline('fit') },
     ...(Object.keys(NODE_TEMPLATES) as PatchNodeType[]).map((type) => ({
       id: `module.add.${type}`,
-      group: 'Module',
-      label: `Add ${NODE_TEMPLATES[type].label}`,
+      group: tr('Module'),
+      label: tr('Add {0}', tr(NODE_TEMPLATES[type].label)),
       run: () => {
         const { selectedTrackId, addNode, setBottomTab } = s();
         addNode(selectedTrackId, type);
         setBottomTab('patch');
       },
     })),
-    { id: 'view.tooltips', group: 'View', label: tooltipsEnabled() ? 'Turn hover tips off' : 'Turn hover tips on', run: () => setTooltips(!tooltipsEnabled()) },
-    ...THEMES.map((t) => ({ id: `theme.${t.id}`, group: 'View', label: `Theme: ${t.label}`, run: () => applyTheme(t.id) })),
-    { id: 'project.empty', group: 'Project', label: 'New empty project', run: () => s().newEmptyProject() },
+    { id: 'view.tooltips', group: tr('View'), label: tooltipsEnabled() ? tr('Turn hover tips off') : tr('Turn hover tips on'), run: () => setTooltips(!tooltipsEnabled()) },
+    ...THEMES.map((t) => ({ id: `theme.${t.id}`, group: tr('View'), label: tr('Theme: {0}', tr(t.label)), run: () => applyTheme(t.id) })),
+    { id: 'project.empty', group: tr('Project'), label: tr('New empty project'), run: () => s().newEmptyProject() },
     ...PRESET_PROJECTS.map((p) => ({
       id: `preset.${p.id}`,
-      group: 'Preset',
-      label: `Load ${p.name}`,
+      group: tr('Preset'),
+      label: tr('Load {0}', p.name),
       run: () => s().loadPreset(p.id),
     })),
   ];
@@ -217,7 +218,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isPlaying, onPla
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Command palette"
+        aria-label={tr('Command palette')}
         onMouseDown={(e) => e.stopPropagation()}
         className="w-[min(560px,92vw)] rounded-lg studio-chassis border border-transparent shadow-2xl overflow-hidden"
       >
@@ -235,12 +236,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isPlaying, onPla
               setActive(0);
             }}
             onKeyDown={onInputKeyDown}
-            placeholder="Type a command…"
+            placeholder={tr('Type a command…')}
             className="flex-1 bg-transparent py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
           />
         </div>
         <ul id="command-palette-list" role="listbox" ref={listRef} className="max-h-[50vh] overflow-y-auto py-1">
-          {results.length === 0 && <li className="px-3 py-2 text-xs text-zinc-500">No matching commands</li>}
+          {results.length === 0 && <li className="px-3 py-2 text-xs text-zinc-500">{tr('No matching commands')}</li>}
           {results.map((cmd, i) => (
             <li
               key={cmd.id}

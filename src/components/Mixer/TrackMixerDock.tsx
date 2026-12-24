@@ -4,6 +4,7 @@ import { strudelEngine } from '../../engine/strudelEngine';
 import { useTrackLevel } from '../../engine/useTrackTelemetry';
 import { useProjectStore } from '../../store/useProjectStore';
 import { faderToGain, formatDb, gainToFader } from '../../engine/units';
+import { tr } from '../../i18n';
 
 const DB_TICKS = [6, 0, -6, -12, -24, -48];
 
@@ -16,8 +17,8 @@ const ChannelMeter: React.FC<{ trackId: string; trackName: string; color: string
     <div className="h-full flex flex-col items-center gap-1">
       <button
         type="button"
-        title="Highest peak in dBFS since Play; click to reset"
-        aria-label={`${trackName} highest peak ${formatMeterDb(peak)} dB, click to reset`}
+        title={tr('Highest peak in dBFS since Play; click to reset')}
+        aria-label={tr('{0} highest peak {1} dB, click to reset', trackName, formatMeterDb(peak))}
         onClick={(e) => {
           e.stopPropagation();
           strudelEngine.resetPeak(trackId);
@@ -61,12 +62,12 @@ export const TrackMixerDock: React.FC = () => {
 
   return (
     <aside
-      aria-label="Track Mixer"
+      aria-label={tr('Track Mixer')}
       className="flex-1 min-w-0 studio-chassis flex flex-col select-none"
     >
       <div className="h-9 px-3 border-b border-transparent flex items-center justify-between">
         <span className="text-[11px] font-semibold text-zinc-300">
-          Mixer
+          {tr('Mixer')}
         </span>
       </div>
 
@@ -101,7 +102,7 @@ export const TrackMixerDock: React.FC = () => {
                   {track.name}
                 </div>
                 <span className="text-[10px] font-mono text-zinc-400 tabular-nums">
-                  Orbit {track.orbit}
+                  {tr('Orbit')} {track.orbit}
                 </span>
               </div>
 
@@ -109,7 +110,7 @@ export const TrackMixerDock: React.FC = () => {
               <div className="flex flex-col items-center gap-0.5 my-1">
                 <span className="text-[10px] font-mono text-zinc-400 tabular-nums">{panLabel}</span>
                 <input
-                  aria-label={`${track.name} pan`}
+                  aria-label={tr('{0} pan', track.name)}
                   data-midi-id={`mixer:${track.id}:pan`}
                   type="range"
                   min={0}
@@ -138,7 +139,7 @@ export const TrackMixerDock: React.FC = () => {
                     ))}
                   </div>
                   <input
-                    aria-label={`${track.name} gain`}
+                    aria-label={tr('{0} gain', track.name)}
                     data-midi-id={`mixer:${track.id}:gain`}
                     type="range"
                     min={0}

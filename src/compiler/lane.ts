@@ -26,6 +26,25 @@ export function firstSound(sound: string): string {
 }
 
 /**
+ * Whether the track's drum bank applies: it completes short names like `bd`. Full sample names
+ * (`9000_cr`), oscillators and sounds dropped from the browser play as they are.
+ */
+export function laneUsesBank(lane: Pick<DrumLane, 'sound' | 'ownSound'>): boolean {
+  const first = firstSound(lane.sound);
+  return !lane.ownSound && !first.includes('_') && !(LANE_SYNTHS as readonly string[]).includes(first);
+}
+
+/**
+ * Put a sample from the browser on a lane. `step` also gets a hit; without one, a lane that has no
+ * hits gets one on `fallbackStep`, so the sample is heard on Play.
+ */
+export function dropSampleOnLane(lane: DrumLane, sound: string, step: number | null, fallbackStep: number): DrumLane {
+  const next = { ...lane, sound, ownSound: true };
+  const hit = step ?? (lane.steps.length === 0 ? fallbackStep : null);
+  return hit === null ? next : setStep(next, hit, true);
+}
+
+/**
  * Lanes on a pitched instrument (oscillator, soundfont or wavetable) can hold chords: one step stores
  * several pitches as `"c3,e3,g3"`. Sample lanes stay at one hit per step, the higher pitch winning.
  */

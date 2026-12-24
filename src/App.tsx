@@ -21,6 +21,7 @@ import { useLiveStore } from './store/useLiveStore';
 import { useProjectStore } from './store/useProjectStore';
 import { SmartBrowserDock } from './components/Browser/SmartBrowserDock';
 import { BROWSER_WIDTH, useViewStore } from './store/useViewStore';
+import { tr, LANGUAGES, setLanguage, useLanguage } from './i18n';
 
 export const App: React.FC = () => {
   const project = useProjectStore((s) => s.project);
@@ -113,6 +114,7 @@ export const App: React.FC = () => {
 
   const [sizes, setSize] = usePanelSizes();
   const theme = useTheme();
+  const language = useLanguage();
   const showTips = useTooltips();
   const showMiniMeters = useViewStore((s) => s.showMiniMeters);
   const showBrowser = useViewStore((s) => s.showBrowser);
@@ -130,7 +132,7 @@ export const App: React.FC = () => {
   const fit = (name: keyof typeof limits) => clamp(sizes[name], limits[name].min, limits[name].max);
 
   return (
-    <div className="w-screen h-screen flex flex-col bg-[var(--surface-0)] text-[var(--text-primary)] overflow-hidden">
+    <div key={language} className="w-screen h-screen flex flex-col bg-[var(--surface-0)] text-[var(--text-primary)] overflow-hidden">
       <MidiDrop />
       {/* Top Transport Bar */}
       <TransportBar
@@ -155,7 +157,7 @@ export const App: React.FC = () => {
             </div>
             <Splitter
               orientation="vertical"
-              label="Browser width"
+              label={tr('Browser width')}
               value={browserWidth}
               min={browserLimits.min}
               max={browserLimits.max}
@@ -173,7 +175,7 @@ export const App: React.FC = () => {
           </div>
           <Splitter
             orientation="horizontal"
-            label="Arrangement height"
+            label={tr('Arrangement height')}
             value={fit('arrangement')}
             min={limits.arrangement.min}
             max={limits.arrangement.max}
@@ -185,7 +187,7 @@ export const App: React.FC = () => {
             <div className="flex-1 flex flex-col min-w-0 min-h-0">
               {/* Deck Tab Strip */}
               <nav
-                aria-label="Workspace Deck"
+                aria-label={tr('Workspace Deck')}
                 className="h-8 shrink-0 bg-[var(--surface-0)] border-b border-transparent px-3 flex items-stretch gap-1 select-none overflow-hidden whitespace-nowrap [&>button]:shrink-0"
               >
                 <button
@@ -199,7 +201,7 @@ export const App: React.FC = () => {
                   }`}
                 >
                   <Workflow className={`w-3.5 h-3.5 ${bottomTab === 'patch' ? 'text-amber-400' : ''}`} />
-                  <span>Patch</span>
+                  <span>{tr('Patch')}</span>
                   {bottomTab === 'patch' && (
                     <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-amber-400" />
                   )}
@@ -215,7 +217,7 @@ export const App: React.FC = () => {
                   }`}
                 >
                   <Grid3X3 className={`w-3.5 h-3.5 ${bottomTab === 'clip' ? 'text-amber-400' : ''}`} />
-                  <span>Clip Editor</span>
+                  <span>{tr('Clip Editor')}</span>
                   {bottomTab === 'clip' && (
                     <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-amber-400" />
                   )}
@@ -231,7 +233,7 @@ export const App: React.FC = () => {
                   }`}
                 >
                   <Radio className={`w-3.5 h-3.5 ${bottomTab === 'live' || liveEnabled ? 'text-rose-400' : ''}`} />
-                  <span>Live</span>
+                  <span>{tr('Live')}</span>
                   {bottomTab === 'live' && (
                     <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-amber-400" />
                   )}
@@ -240,61 +242,73 @@ export const App: React.FC = () => {
                   type="button"
                   aria-pressed={showTips}
                   onClick={() => setTooltips(!showTips)}
-                  title="Show plain-language hints when you hover over a control"
+                  title={tr('Show plain-language hints when you hover over a control')}
                   className={`ml-auto self-center px-2 py-0.5 rounded text-[11px] cursor-pointer focus-visible:outline focus-visible:outline-amber-400 ${
                     showTips ? 'text-zinc-300' : 'text-zinc-500 hover:text-zinc-200'
                   }`}
                 >
-                  Hover tips {showTips ? 'on' : 'off'}
+                  {tr('Hover tips')} {showTips ? tr('on') : tr('off')}
                 </button>
                 <button
                   type="button"
                   aria-pressed={showMiniMeters}
                   onClick={() => useViewStore.getState().toggleMiniMeters()}
-                  {...hintProps('MiniMeters: waveform, spectrum and stereo field of the master output', { shortcut: 'Alt+M' })}
+                  {...hintProps(tr('MiniMeters: waveform, spectrum and stereo field of the master output'), { shortcut: tr('Alt+M') })}
                   className={`self-center px-2 py-0.5 rounded text-[11px] cursor-pointer focus-visible:outline focus-visible:outline-amber-400 ${
                     showMiniMeters ? 'text-zinc-300' : 'text-zinc-500 hover:text-zinc-200'
                   }`}
                 >
-                  Meters {showMiniMeters ? 'on' : 'off'}
+                  {tr('Meters')} {showMiniMeters ? tr('on') : tr('off')}
                 </button>
                 <button
                   type="button"
                   aria-pressed={showBrowser}
                   onClick={() => useViewStore.getState().toggleBrowser()}
-                  {...hintProps('Browser dock: samples, presets and modules', { shortcut: 'Alt+B' })}
+                  {...hintProps(tr('Browser dock: samples, presets and modules'), { shortcut: tr('Alt+B') })}
                   className={`self-center px-2 py-0.5 rounded text-[11px] cursor-pointer focus-visible:outline focus-visible:outline-amber-400 ${
                     showBrowser ? 'text-zinc-300' : 'text-zinc-500 hover:text-zinc-200'
                   }`}
                 >
-                  Browser
+                  {tr('Browser')}
                 </button>
                 <select
-                  aria-label="Theme"
-                  title="Theme"
+                  aria-label={tr('Theme')}
+                  title={tr('Theme')}
                   value={theme}
                   onChange={(e) => applyTheme(parseTheme(e.target.value))}
-                  className="self-center bg-transparent text-[11px] text-zinc-500 hover:text-zinc-200 rounded px-1 py-0.5 cursor-pointer focus-visible:outline focus-visible:outline-amber-400"
+                  className="self-center w-[74px] bg-transparent text-[11px] text-zinc-500 hover:text-zinc-200 rounded px-1 py-0.5 cursor-pointer focus-visible:outline focus-visible:outline-amber-400"
                 >
                   {THEMES.map((t) => (
-                    <option key={t.id} value={t.id} className="bg-[var(--surface-2)] text-zinc-200">{t.label}</option>
+                    <option key={t.id} value={t.id} className="bg-[var(--surface-2)] text-zinc-200">{tr(t.label)}</option>
+                  ))}
+                </select>
+                <select
+                  id="language-select"
+                  aria-label={tr('Language')}
+                  title={tr('Language')}
+                  value={language}
+                  onChange={(e) => void setLanguage(e.target.value)}
+                  className="self-center w-[74px] bg-transparent text-[11px] text-zinc-500 hover:text-zinc-200 rounded px-1 py-0.5 cursor-pointer focus-visible:outline focus-visible:outline-amber-400"
+                >
+                  {LANGUAGES.map((l) => (
+                    <option key={l.id} value={l.id} lang={l.id} className="bg-[var(--surface-2)] text-zinc-200">{l.label}</option>
                   ))}
                 </select>
                 <button
                   id="command-palette-btn"
                   type="button"
                   onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
-                  title="Commands and shortcuts (Ctrl/Cmd+K)"
+                  title={tr('Commands and shortcuts (Ctrl/Cmd+K)')}
                   className="flex items-center gap-1.5 px-2 text-[11px] text-zinc-500 hover:text-zinc-200 cursor-pointer"
                 >
                   <Command className="w-3.5 h-3.5" />
-                  <span className="hidden min-[1600px]:inline">Commands</span>
+                  <span className="hidden min-[1800px]:inline">{tr('Commands')}</span>
                 </button>
               </nav>
 
               {project.tracks.length === 0 ? (
                 <div className="flex-1 flex items-center justify-center p-6 text-center text-xs text-zinc-400">
-                  Add a Synth, Drums or Code track on the left to start.
+                  {tr('Add a Synth, Drums or Code track on the left to start.')}
                 </div>
               ) : bottomTab === 'patch' ? (
                 <NodePatcher
@@ -315,7 +329,7 @@ export const App: React.FC = () => {
               <>
                 <Splitter
                   orientation="vertical"
-                  label="Mixer width"
+                  label={tr('Mixer width')}
                   invert
                   value={fit('mixer')}
                   min={limits.mixer.min}
@@ -335,7 +349,7 @@ export const App: React.FC = () => {
           <>
             <Splitter
               orientation="vertical"
-              label="Code panel width"
+              label={tr('Code panel width')}
               invert
               value={fit('code')}
               min={limits.code.min}

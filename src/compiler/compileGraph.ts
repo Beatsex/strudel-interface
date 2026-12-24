@@ -1,6 +1,7 @@
 import { nodeParamKey } from '../engine/liveParams';
+import { compileGridLayers, type GridLayer } from './compileGrid';
 import { orderDspChain } from './dspOrder';
-import { DELAY_SYNCS, LFO_SHAPES, type ParamMod, type PatchEdge, type PatchNode, type Track } from '../types/project';
+import { DELAY_SYNCS, LFO_SHAPES, type ClipGrid, type DrumLane, type ParamMod, type PatchEdge, type PatchNode, type Track } from '../types/project';
 
 export type CompileMode = 'clean' | 'runtime';
 
@@ -573,11 +574,16 @@ function applyNodeTransform(
   }
 }
 
+/** Modules that make events of their own; a clip with its own steps stands in for them. */
+export const SOURCE_TYPES: ReadonlySet<string> = new Set(['notePattern', 'drumPattern', 'chordPattern', 'rawCode']);
+
 export interface GraphSourceReplacement {
   kind: 'drums' | 'melodic';
   mini: string;
   /** Velocity layers from compileGridLayers; when given they replace `mini` as the source. */
-  layers?: Array<{ mini: string; velocity: number; note?: string; clip?: boolean }>;
+  layers?: GridLayer[];
+  /** The clip's drum grid, so lanes that name a source play through that source's bank and modules. */
+  grid?: ClipGrid;
 }
 
 /**
@@ -611,22 +617,24 @@ export function compileTrackGraph(
   }
 
   // Inherit primary source voice/bank when a Grid Clip replaces the source layer
-  const buildSourceReplacementExpr = (): string => {
+  const buildSourceReplacementExpr = (
+    layers = sourceReplacement?.layers,
+    primaryDrum = track.nodes.find((n) => n.type === 'drumPattern'),
+  ): string => {
     if (!sourceReplacement || !sourceReplacement.mini.trim()) return 'silence';
     const fn = sourceReplacement.kind === 'drums' ? 's' : 'note';
-    const layers = sourceReplacement.layers;
-    const layerExpr = (l: { mini: string; velocity: number; note?: string; clip?: boolean }) =>
+    const layerExpr = (l: GridLayer) =>
       `${fn}("${escapeStr(l.mini.trim())}")${l.note ? `.note("${escapeStr(l.note)}")` : ''}${l.clip ? '.clip(1)' : ''}${l.velocity < 0.995 ? `.velocity(${fmtNum(l.velocity)})` : ''}`;
-    const base =
-      layers && layers.length > 0
-        ? layers.length === 1
-          ? layerExpr(layers[0])
-          : `stack(${layers.map(layerExpr).join(', ')})`
-        : `${fn}("${escapeStr(sourceReplacement.mini.trim())}")`;
+    const stackOf = (exprs: string[]) => (exprs.length === 1 ? exprs[0] : `stack(${exprs.join(', ')})`);
+    const base = layers && layers.length > 0 ? stackOf(layers.map(layerExpr)) : `${fn}("${escapeStr(sourceReplacement.mini.trim())}")`;
     if (sourceReplacement.kind === 'drums') {
-      const primaryDrum = track.nodes.find((n) => n.type === 'drumPattern');
       const bank = primaryDrum?.params.bank?.trim();
-      return bank ? `${base}.bank('${escapeStr(bank)}')` : base;
+      if (!bank) return base;
+      const banked = (expr: string) => `${expr}.bank('${escapeStr(bank)}')`;
+      const own = layers?.filter((l) => l.noBank) ?? [];
+      if (!layers || own.length === 0) return banked(base);
+      const shared = layers.filter((l) => !l.noBank);
+      return stackOf([...(shared.length > 0 ? [banked(stackOf(shared.map(layerExpr)))] : []), ...own.map(layerExpr)]);
     }
     const primaryNote = track.nodes.find((n) => n.type === 'notePattern');
     const hasSynthVoice = track.nodes.some((n) => n.type === 'synthVoice' && !n.bypassed);
@@ -635,6 +643,24 @@ export function compileTrackGraph(
     return synth && synth !== 'none' ? `${base}.s('${escapeStr(synth)}')` : `${base}.s('sawtooth')`;
   };
 
+  // Lanes by the drum source they play through; only when a lane names one that reaches Track Out
+  const lanesBySource = new Map<string, DrumLane[]>();
+  if (sourceReplacement?.kind === 'drums' && sourceReplacement.grid) {
+    const reached = new Set<string>();
+    const queue = [outNode.id];
+    for (let id = queue.pop(); id !== undefined; id = queue.pop()) {
+      if (reached.has(id)) continue;
+      reached.add(id);
+      queue.push(...(incomingMap.get(id) ?? []).map((e) => e.source));
+    }
+    const drums = track.nodes.filter((n) => n.type === 'drumPattern' && !n.bypassed && reached.has(n.id)).map((n) => n.id);
+    const { drumLanes } = sourceReplacement.grid;
+    if (drumLanes.some((l) => l.source && drums.includes(l.source))) {
+      for (const id of drums) lanesBySource.set(id, []);
+      for (const lane of drumLanes) lanesBySource.get(lane.source && drums.includes(lane.source) ? lane.source : drums[0])!.push(lane);
+    }
+  }
+
   const sourceSubtreeMemo = new Map<string, boolean>();
   const isPureSourceSubtree = (nodeId: string, seen = new Set<string>()): boolean => {
     if (sourceSubtreeMemo.has(nodeId)) return sourceSubtreeMemo.get(nodeId)!;
@@ -642,12 +668,7 @@ export function compileTrackGraph(
     const node = nodeMap.get(nodeId);
     if (!node) return false;
     let res = false;
-    if (
-      node.type === 'notePattern' ||
-      node.type === 'drumPattern' ||
-      node.type === 'chordPattern' ||
-      node.type === 'rawCode'
-    ) {
+    if (SOURCE_TYPES.has(node.type)) {
       res = true;
     } else if (node.type === 'stack') {
       const nextSeen = new Set(seen);
@@ -683,7 +704,16 @@ export function compileTrackGraph(
     const node = nodeMap.get(nodeId);
     if (!node) return 'silence';
 
-    if (sourceReplacement && isPureSourceSubtree(nodeId)) {
+    if (lanesBySource.size > 0 && SOURCE_TYPES.has(node.type)) {
+      const lanes = lanesBySource.get(nodeId) ?? [];
+      const layers = lanes.length > 0 ? compileGridLayers({ ...sourceReplacement!.grid!, drumLanes: lanes }) : [];
+      const expr = layers.length > 0 ? buildSourceReplacementExpr(layers, node) : 'silence';
+      controlsMemo.set(nodeId, new Set());
+      memo.set(nodeId, expr);
+      return expr;
+    }
+
+    if (lanesBySource.size === 0 && sourceReplacement && isPureSourceSubtree(nodeId)) {
       // The clip stands in for all sources together: it plays through the topmost branch, once
       const replaced = replacementPlaced ? 'silence' : buildSourceReplacementExpr();
       replacementPlaced = true;

@@ -11,7 +11,7 @@ export function readProject(path: string): { project: ProjectDocument } | { erro
   } catch (err) {
     return { error: `${path} is not JSON: ${err instanceof Error ? err.message : String(err)}` };
   }
-  return isValidProjectDocument(parsed) ? { project: parsed } : { error: `${path} is not a PatchCycle project` };
+  return isValidProjectDocument(parsed) ? { project: parsed } : { error: `${path} is not a Strudel Interface project` };
 }
 
 /**

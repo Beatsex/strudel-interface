@@ -1,3 +1,4 @@
+import { withoutMissingBank } from './bankFallback';
 import {
   getSuperdoughAudioController,
   initAudio,
@@ -72,7 +73,7 @@ export async function renderWav({
       hap.ensureObjectValue?.();
       const t = hap.whole!.begin.valueOf() / cps;
       try {
-        await superdough(hap.value, t + lead / sampleRate, hap.duration.valueOf() / cps, cps, t);
+        await superdough(withoutMissingBank(hap.value), t + lead / sampleRate, hap.duration.valueOf() / cps, cps, t);
       } catch (err) {
         console.warn('[renderWav] skipped event', err);
       }

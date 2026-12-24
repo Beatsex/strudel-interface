@@ -5,7 +5,7 @@ export const HYDRA_SKETCHES: Array<{ label: string; code: string }> = [
   { label: 'Feedback tunnel', code: 'src(o0)\n  .scale(1.03)\n  .rotate(0.02)\n  .blend(osc(6, 0.1, 1.5).kaleid(4), 0.08)\n  .out()' },
   { label: 'Glowing cells', code: 'voronoi(8, 0.3, 0.3)\n  .modulate(osc(4, 0.1), 0.1)\n  .color(1, 0.5, 0.1)\n  .out()' },
   { label: 'Beat pulse (pattern)', code: 'osc(20, 0.05, 0.8)\n  .kaleid(H("3 4 5 6"))\n  .scale(H("1 1.4 1 1.2"))\n  .out()' },
-  { label: 'Sound reactive (microphone)', code: 'osc(10, 0.1, () => a.fft[0] * 4)\n  .kaleid(4)\n  .out()' },
+  { label: 'Sound reactive', code: 'osc(10, 0.1, () => a.fft[0] * 4)\n  .kaleid(4)\n  .out()' },
 ];
 
 /** Effects to add to a sketch, as the calls Hydra reads. */

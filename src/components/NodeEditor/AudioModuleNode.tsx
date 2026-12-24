@@ -2,6 +2,7 @@ import React from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { AlertTriangle, Play, Power, X } from 'lucide-react';
 import { strudelEngine } from '../../engine/strudelEngine';
+import { SOURCE_TYPES } from '../../compiler/compileGraph';
 import { formatMeterDb, meterUnit } from '../../engine/meterMath';
 import { useTrackActivity, useTrackLevel } from '../../engine/useTrackTelemetry';
 import { formatSeconds } from '../../engine/units';
@@ -28,6 +29,7 @@ import {
   type PatchNode,
   type PatchNodeType,
 } from '../../types/project';
+import { tr, trNodes } from '../../i18n';
 
 export interface AudioNodeData extends Record<string, unknown> {
   trackId: string;
@@ -132,21 +134,21 @@ const WAVETABLE_OPTIONS = ['wt_digital', 'wt_vgame'];
 
 const VoiceOptions: React.FC<{ withNone?: boolean }> = ({ withNone = true }) => (
   <>
-    <optgroup label="Synths" className="bg-[var(--surface-2)]">
+    <optgroup label={tr('Synths')} className="bg-[var(--surface-2)]">
       {SYNTH_OPTIONS.filter((w) => withNone || w !== 'none').map((w) => (
         <option key={w} value={w} className="bg-[var(--surface-2)]">
           {voiceLabel(w)}
         </option>
       ))}
     </optgroup>
-    <optgroup label="Soundfonts (GM)" className="bg-[var(--surface-2)]">
+    <optgroup label={tr('Soundfonts (GM)')} className="bg-[var(--surface-2)]">
       {SOUNDFONT_OPTIONS.map((w) => (
         <option key={w} value={w} className="bg-[var(--surface-2)]">
           {voiceLabel(w)}
         </option>
       ))}
     </optgroup>
-    <optgroup label="Wavetables" className="bg-[var(--surface-2)]">
+    <optgroup label={tr('Wavetables')} className="bg-[var(--surface-2)]">
       {WAVETABLE_OPTIONS.map((w) => (
         <option key={w} value={w} className="bg-[var(--surface-2)]">
           {voiceLabel(w)}
@@ -161,8 +163,8 @@ const PreviewButton: React.FC<{ onPreview: () => void }> = ({ onPreview }) => (
   <button
     type="button"
     onClick={onPreview}
-    aria-label="Preview sound"
-    title="Preview sound"
+    aria-label={tr('Preview sound')}
+    title={tr('Preview sound')}
     className="nodrag shrink-0 p-1.5 rounded text-zinc-400 hover:text-amber-200 hover:bg-[var(--surface-3)] cursor-pointer focus-visible:outline focus-visible:outline-amber-400"
   >
     <Play className="w-3 h-3" />
@@ -192,7 +194,7 @@ const LfoEditor: React.FC<{ mod: ParamMod; onChange: (mod: ParamMod) => void }> 
     <LfoBadgeDisplay mod={mod} onChange={onChange} />
     <div className="grid grid-cols-4 gap-1">
     <select
-      aria-label="LFO shape"
+      aria-label={tr('LFO shape')}
       value={mod.shape}
       onChange={(e) => onChange({ ...mod, shape: e.target.value as LfoShape })}
       className={numInputClass}
@@ -204,8 +206,8 @@ const LfoEditor: React.FC<{ mod: ParamMod; onChange: (mod: ParamMod) => void }> 
       ))}
     </select>
     <input
-      aria-label="LFO period in cycles"
-      title="Period in cycles"
+      aria-label={tr('LFO period in cycles')}
+      title={tr('Period in cycles')}
       type="number"
       min={0.25}
       step={0.25}
@@ -214,16 +216,16 @@ const LfoEditor: React.FC<{ mod: ParamMod; onChange: (mod: ParamMod) => void }> 
       className={numInputClass}
     />
     <input
-      aria-label="LFO minimum"
-      title="Minimum"
+      aria-label={tr('LFO minimum')}
+      title={tr('Minimum')}
       type="number"
       value={mod.min}
       onChange={(e) => onChange({ ...mod, min: Number(e.target.value) })}
       className={numInputClass}
     />
     <input
-      aria-label="LFO maximum"
-      title="Maximum"
+      aria-label={tr('LFO maximum')}
+      title={tr('Maximum')}
       type="number"
       value={mod.max}
       onChange={(e) => onChange({ ...mod, max: Number(e.target.value) })}
@@ -290,8 +292,8 @@ const ValueField: React.FC<{ label: string; value: number; min: number; max: num
     return (
       <button
         type="button"
-        aria-label={`${label}: ${text}. Type an exact value`}
-        title="Click to type a value"
+        aria-label={tr('{0}: {1}. Type an exact value', label, text)}
+        title={tr('Click to type a value')}
         onClick={() => setDraft(String(value))}
         className="nodrag px-1 -my-0.5 py-0.5 rounded font-mono text-zinc-200 tabular-nums cursor-text hover:bg-white/10"
       >
@@ -302,7 +304,7 @@ const ValueField: React.FC<{ label: string; value: number; min: number; max: num
   return (
     <input
       autoFocus
-      aria-label={`${label} exact value`}
+      aria-label={tr('{0} exact value', label)}
       value={draft}
       onFocus={(e) => e.currentTarget.select()}
       onChange={(e) => setDraft(e.target.value)}
@@ -336,7 +338,7 @@ const SliderRow: React.FC<SliderRowProps> = ({
   const mod = modKey ? modCtx?.mods[modKey] : undefined;
   const canMod = Boolean(modKey && modCtx);
   const resetTo = param ? (modCtx?.defaults[param] as number | undefined) : undefined;
-  const help = hint ?? (param && modCtx ? MODULE_PARAMS[modCtx.type][param]?.hint : undefined);
+  const help = hint ?? (param && modCtx ? tr(MODULE_PARAMS[modCtx.type][param]?.hint ?? '') : undefined);
   const valueText = (v: number) =>
     unit === 's' ? formatSeconds(v) : `${step < 1 ? v.toFixed(step < 0.05 ? 2 : 1) : Math.round(v)}${unit}`;
 
@@ -359,8 +361,8 @@ const SliderRow: React.FC<SliderRowProps> = ({
             <button
               type="button"
               aria-pressed={Boolean(mod)}
-              aria-label={`Modulate ${label} with an LFO`}
-              title={mod ? 'Remove LFO' : 'Modulate with an LFO'}
+              aria-label={tr('Modulate {0} with an LFO', label)}
+              title={mod ? tr('Remove LFO') : tr('Modulate with an LFO')}
               onClick={() =>
                 modCtx!.setMod(
                   modKey!,
@@ -466,7 +468,7 @@ const TrackOutMeter: React.FC<{ trackId: string; color: string }> = ({ trackId, 
           style={{ width: `${meterUnit(db) * 100}%`, backgroundColor: db >= 0 ? '#f87171' : color }}
         />
       </div>
-      <span className="w-14 text-right text-[10px] font-mono text-zinc-300 tabular-nums">{formatMeterDb(db)} dB</span>
+      <span className="w-14 text-right text-[10px] font-mono text-zinc-300 tabular-nums">{formatMeterDb(db)} {tr('dB')}</span>
     </div>
   );
 };
@@ -482,6 +484,10 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
   } = data as AudioNodeData;
 
   const trackActivity = useTrackActivity(trackId);
+  const patternUnused = useProjectStore((s) => {
+    const clips = s.project.tracks.find((t) => t.id === trackId)?.clips ?? [];
+    return clips.length > 0 && clips.every((c) => c.mode === 'grid' || c.mode === 'code' || (c.mode === 'pattern' && Boolean(c.patternOverride.trim())));
+  });
 
   const updateNodeParam = useProjectStore((s) => s.updateNodeParam);
   const toggleNodeBypass = useProjectStore((s) => s.toggleNodeBypass);
@@ -563,13 +569,13 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               }}
             />
             <span className="text-[11px] font-semibold text-zinc-100 truncate">
-              {patchNode.label}
+              {tr(patchNode.label)}
             </span>
           </div>
 
           <div className="flex items-center gap-0.5 shrink-0">
             <span className="text-[10px] text-zinc-400">
-              {tpl.category}
+              {tr(tpl.category)}
             </span>
             {patchNode.type !== 'trackOut' && (
               <>
@@ -579,8 +585,8 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                     e.stopPropagation();
                     toggleNodeBypass(trackId, patchNode.id);
                   }}
-                  aria-label={patchNode.bypassed ? 'Enable module' : 'Bypass module'}
-                  title={patchNode.bypassed ? 'Enable module' : 'Bypass module'}
+                  aria-label={patchNode.bypassed ? tr('Enable module') : tr('Bypass module')}
+                  title={patchNode.bypassed ? tr('Enable module') : tr('Bypass module')}
                   className={`nodrag p-1.5 rounded transition-colors cursor-pointer ${
                     patchNode.bypassed
                       ? 'text-zinc-500 hover:text-zinc-300'
@@ -595,8 +601,8 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                     e.stopPropagation();
                     deleteNode(trackId, patchNode.id);
                   }}
-                  aria-label="Remove module"
-                  title="Remove module"
+                  aria-label={tr('Remove module')}
+                  title={tr('Remove module')}
                   className="nodrag p-1.5 rounded text-zinc-500 hover:text-rose-400 hover:bg-rose-500/15 transition-colors cursor-pointer"
                 >
                   <X className="w-3 h-3" />
@@ -610,31 +616,38 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
           <div role="note" className="mx-2.5 mt-2 px-2 py-1.5 rounded bg-amber-500/10 text-[10px] leading-snug text-amber-200 flex gap-1.5">
             <AlertTriangle className="w-3 h-3 shrink-0 mt-px" aria-hidden />
             <span>
-              Replaces {overwrites.map((c) => `.${c}()`).join(', ')} from an earlier module. Strudel runs each effect
-              once per note in a fixed order, so the same effect twice does not stack.
+              {tr(
+                'Replaces {0} from an earlier module. Strudel runs each effect once per note in a fixed order, so the same effect twice does not stack.',
+                overwrites.map((c) => `.${c}()`).join(', '),
+              )}
             </span>
           </div>
         )}
 
         {/* Module Body */}
         <div className="p-2.5 flex flex-col gap-2 text-xs">
+          {patternUnused && SOURCE_TYPES.has(patchNode.type) && (
+            <p className="text-[10px] leading-snug text-amber-200/90">
+              {tr('No clip plays this pattern: they all have their own steps. Sound and effects still apply.')}
+            </p>
+          )}
           {patchNode.type === 'notePattern' && (
             <>
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] text-zinc-400">Mini-Notation Notes</label>
+                <label className="text-[10px] text-zinc-400">{tr('Mini-Notation Notes')}</label>
                 <input
                   type="text"
                   value={p.pattern ?? ''}
                   onChange={(e) => setParam({ pattern: e.target.value }, true)}
-                  aria-label="Mini-Notation Notes"
-                  placeholder="c3 eb3 g3 bb3"
+                  aria-label={tr('Mini-Notation Notes')}
+                  placeholder={tr('c3 eb3 g3 bb3')}
                   className="nodrag nowheel w-full studio-well border border-white/10 rounded px-2 py-1 font-mono text-[11px] text-sky-200 focus:outline-none focus:border-amber-400/70"
                 />
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] text-zinc-400 shrink-0">Voice</span>
+                <span className="text-[10px] text-zinc-400 shrink-0">{tr('Voice')}</span>
                 <select
-                  aria-label="Voice"
+                  aria-label={tr('Voice')}
                                     value={p.synth ?? 'sawtooth'}
                   onChange={(e) => setParam({ synth: e.target.value }, true)}
                   className="nodrag nowheel min-w-0 flex-1 studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70"
@@ -658,27 +671,27 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
           {patchNode.type === 'drumPattern' && (
             <>
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] text-zinc-400">Drum / Sample Pattern</label>
+                <label className="text-[10px] text-zinc-400">{tr('Drum / Sample Pattern')}</label>
                 <input
                   type="text"
                   value={p.pattern ?? ''}
                   onChange={(e) => setParam({ pattern: e.target.value }, true)}
-                  aria-label="Drum / Sample Pattern"
-                  placeholder="bd ~ sd [hh*2]"
+                  aria-label={tr('Drum / Sample Pattern')}
+                  placeholder={tr('bd ~ sd [hh*2]')}
                   className="nodrag nowheel w-full studio-well border border-white/10 rounded px-2 py-1 font-mono text-[11px] text-sky-200 focus:outline-none focus:border-amber-400/70"
                 />
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] text-zinc-400 shrink-0">Bank</span>
+                <span className="text-[10px] text-zinc-400 shrink-0">{tr('Bank')}</span>
                 <select
-                  aria-label="Drum bank"
+                  aria-label={tr('Drum bank')}
                                     value={p.bank ?? ''}
                   onChange={(e) => setParam({ bank: e.target.value }, true)}
                   className="nodrag nowheel min-w-0 flex-1 studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] text-zinc-200 focus:outline-none focus:border-amber-400/70"
                 >
                   {BANK_OPTIONS.map((b) => (
                     <option key={b.value} value={b.value} className="bg-[var(--surface-2)]">
-                      {b.label}
+                      {tr(b.label)}
                     </option>
                   ))}
                 </select>
@@ -700,9 +713,9 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
             <>
               <OscillatorAdsrDisplay waveform={p.waveform ?? 'sawtooth'} pulseWidth={p.pw} />
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] text-zinc-400">Sound</span>
+                <span className="text-[10px] text-zinc-400">{tr('Sound')}</span>
                 <select
-                  aria-label="Start from a sound"
+                  aria-label={tr('Start from a sound')}
                                     value=""
                   onChange={(e) => {
                     const sound = SYNTH_SOUNDS.find((s) => s.label === e.target.value);
@@ -710,7 +723,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                   }}
                   className="nodrag nowheel min-w-0 flex-1 studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] text-zinc-200 focus:outline-none focus:border-amber-400/70"
                 >
-                  <option value="" className="bg-[var(--surface-2)]">Start from…</option>
+                  <option value="" className="bg-[var(--surface-2)]">{tr('Start from…')}</option>
                   {SYNTH_SOUNDS.map((s) => (
                     <option key={s.label} value={s.label} className="bg-[var(--surface-2)]">
                       {s.label}
@@ -719,9 +732,9 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 </select>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] text-zinc-400 shrink-0">Waveform</span>
+                <span className="text-[10px] text-zinc-400 shrink-0">{tr('Waveform')}</span>
                 <select
-                  aria-label="Waveform"
+                  aria-label={tr('Waveform')}
                                     value={p.waveform ?? 'supersaw'}
                   onChange={(e) => setParam({ waveform: e.target.value }, true)}
                   className="nodrag nowheel min-w-0 flex-1 studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70"
@@ -743,8 +756,8 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               {voice.includes('unison') && (
               <SliderRow
                 modKey="detune"
-                label="Detune"
-                hint="Spreads the voices apart in pitch for a thicker, wider sound"
+                label={tr('Detune')}
+                hint={tr('Spreads the voices apart in pitch for a thicker, wider sound')}
                 value={p.detune ?? 0}
                 min={0}
                 max={1}
@@ -755,8 +768,8 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               {voice.includes('fm') && (
               <SliderRow
                 modKey="fm"
-                label="FM amount"
-                hint="Frequency modulation: adds metallic, bell-like overtones. 0 is off"
+                label={tr('FM amount')}
+                hint={tr('Frequency modulation: adds metallic, bell-like overtones. 0 is off')}
                 value={p.fm ?? 0}
                 min={0}
                 max={12}
@@ -767,8 +780,8 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               {voice.includes('fm') && (
               <SliderRow
                 modKey="fmh"
-                label="FM Ratio"
-                hint="Modulator pitch relative to the note. Whole numbers sound musical, odd values sound clangy"
+                label={tr('FM Ratio')}
+                hint={tr('Modulator pitch relative to the note. Whole numbers sound musical, odd values sound clangy')}
                 value={p.fmh ?? 2}
                 min={0.5}
                 max={8}
@@ -779,8 +792,8 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               {voice.includes('unison') && (
                 <>
                   <SliderRow param="unison"
-                    label="Unison Voices"
-                    hint="How many stacked oscillators play each note"
+                    label={tr('Unison Voices')}
+                    hint={tr('How many stacked oscillators play each note')}
                     value={p.unison ?? 5}
                     min={1}
                     max={16}
@@ -789,8 +802,8 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                   />
                   <SliderRow
                 modKey="spread"
-                    label="Stereo Spread"
-                    hint="How far the unison voices are panned left and right"
+                    label={tr('Stereo Spread')}
+                    hint={tr('How far the unison voices are panned left and right')}
                     value={p.spread ?? 0.6}
                     min={0}
                     max={1}
@@ -801,44 +814,44 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               )}
               {voice.includes('partials') && (
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] text-zinc-400">Partials (harmonic levels)</label>
+                  <label className="text-[10px] text-zinc-400">{tr('Partials (harmonic levels)')}</label>
                   <input
                     type="text"
                     value={p.partials ?? ''}
                     onChange={(e) => setParam({ partials: e.target.value }, true)}
-                    aria-label="Partials (harmonic levels)"
+                    aria-label={tr('Partials (harmonic levels)')}
                     placeholder="1 0.5 0.33 0.25"
                     className="nodrag nowheel w-full studio-well border border-white/10 rounded px-2 py-1 font-mono text-[11px] text-sky-200 focus:outline-none focus:border-amber-400/70"
                   />
                 </div>
               )}
               {voice.includes('beat') && (
-                <SliderRow param="beat" label="Formula" hint="Which built-in bytebeat formula plays" value={p.beat ?? 0} min={0} max={14} step={1} onChange={(v) => setParam({ beat: v }, true)} />
+                <SliderRow param="beat" label={tr('Formula')} hint={tr('Which built-in bytebeat formula plays')} value={p.beat ?? 0} min={0} max={14} step={1} onChange={(v) => setParam({ beat: v }, true)} />
               )}
               {voice.includes('pulse') && (
                 <>
-                  <SliderRow modKey="pw" label="Pulse width" hint="0.5 is a square wave; smaller or larger sounds thinner and nasal" value={p.pw ?? 0.5} min={0.05} max={0.95} step={0.01} onChange={(v) => setParam({ pw: v }, false)} />
-                  <SliderRow modKey="pwsweep" label="PWM depth" hint="How far the pulse width moves on its own; 0 is off" value={p.pwsweep ?? 0} min={0} max={0.45} step={0.01} onChange={(v) => setConditionalNumeric('pwsweep', v)} />
+                  <SliderRow modKey="pw" label={tr('Pulse width')} hint={tr('0.5 is a square wave; smaller or larger sounds thinner and nasal')} value={p.pw ?? 0.5} min={0.05} max={0.95} step={0.01} onChange={(v) => setParam({ pw: v }, false)} />
+                  <SliderRow modKey="pwsweep" label={tr('PWM depth')} hint={tr('How far the pulse width moves on its own; 0 is off')} value={p.pwsweep ?? 0} min={0} max={0.45} step={0.01} onChange={(v) => setConditionalNumeric('pwsweep', v)} />
                   {(p.pwsweep ?? 0) > 0.001 && (
-                    <SliderRow modKey="pwrate" label="PWM rate" unit=" Hz" hint="How fast the pulse width moves" value={p.pwrate ?? 1} min={0.05} max={10} step={0.05} onChange={(v) => setParam({ pwrate: v }, false)} />
+                    <SliderRow modKey="pwrate" label={tr('PWM rate')} unit=" Hz" hint={tr('How fast the pulse width moves')} value={p.pwrate ?? 1} min={0.05} max={10} step={0.05} onChange={(v) => setParam({ pwrate: v }, false)} />
                   )}
                 </>
               )}
               {voice.some((c) => c === 'vibrato' || c === 'pitch') && <details className="nodrag group">
                 <summary className="text-[10px] text-zinc-400 hover:text-zinc-200 cursor-pointer select-none py-0.5">
-                  {[voice.includes('vibrato') && 'Vibrato', voice.includes('pitch') && 'pitch', voice.includes('noise') && 'noise', voice.includes('fm') && 'FM envelope']
+                  {[voice.includes('vibrato') && 'Vibrato', voice.includes('pitch') && tr('pitch'), voice.includes('noise') && tr('noise'), voice.includes('fm') && tr('FM envelope')]
                     .filter(Boolean)
                     .join(', ')
                     .replace(/^./, (c) => c.toUpperCase())}
                 </summary>
                 <div className="flex flex-col gap-2 pt-1.5">
-                  {voice.includes('vibrato') && <SliderRow modKey="vibmod" label="Vibrato depth" unit=" st" hint="How far the pitch wobbles, in semitones; 0 is off" value={p.vibmod ?? 0} min={0} max={2} step={0.05} onChange={(v) => setConditionalNumeric('vibmod', v)} />}
-                  {voice.includes('vibrato') && <SliderRow modKey="vib" label="Vibrato rate" unit=" Hz" hint="How fast the pitch wobbles" value={p.vib ?? 5} min={0.5} max={12} step={0.1} onChange={(v) => setParam({ vib: v }, false)} />}
-                  {voice.includes('pitch') && <SliderRow modKey="penv" label="Pitch drop" unit=" st" hint="Each note starts this many semitones off and glides to pitch: positive for kicks and zaps, negative to slide up; 0 is off" value={p.penv ?? 0} min={-24} max={24} step={1} onChange={(v) => setConditionalNumeric('penv', v, 0.01)} />}
-                  {voice.includes('pitch') && <SliderRow modKey="pdecay" label="Pitch glide" unit="s" hint="How long the glide to pitch takes" value={p.pdecay ?? 0.1} min={0.01} max={1} step={0.01} onChange={(v) => setParam({ pdecay: v }, false)} />}
-                  {voice.includes('noise') && <SliderRow modKey="noise" label="Noise" hint="Mixes white noise into the oscillator for breath or grit; 0 is off" value={p.noise ?? 0} min={0} max={1} step={0.02} onChange={(v) => setConditionalNumeric('noise', v)} />}
-                  {voice.includes('fm') && <SliderRow modKey="fmdecay" label="FM decay" unit="s" hint="FM brightness fades over this time, for plucks and bells; 0 keeps it steady. Needs FM amount above 0" value={p.fmdecay ?? 0} min={0} max={2} step={0.01} onChange={(v) => setConditionalNumeric('fmdecay', v)} />}
-                  {voice.includes('fm') && <SliderRow modKey="fmsustain" label="FM sustain" hint="Where FM brightness settles after the decay, 0..1" value={p.fmsustain ?? 0} min={0} max={1} step={0.02} onChange={(v) => setParam({ fmsustain: v }, false)} />}
+                  {voice.includes('vibrato') && <SliderRow modKey="vibmod" label={tr('Vibrato depth')} unit=" st" hint={tr('How far the pitch wobbles, in semitones; 0 is off')} value={p.vibmod ?? 0} min={0} max={2} step={0.05} onChange={(v) => setConditionalNumeric('vibmod', v)} />}
+                  {voice.includes('vibrato') && <SliderRow modKey="vib" label={tr('Vibrato rate')} unit=" Hz" hint={tr('How fast the pitch wobbles')} value={p.vib ?? 5} min={0.5} max={12} step={0.1} onChange={(v) => setParam({ vib: v }, false)} />}
+                  {voice.includes('pitch') && <SliderRow modKey="penv" label={tr('Pitch drop')} unit=" st" hint={tr('Each note starts this many semitones off and glides to pitch: positive for kicks and zaps, negative to slide up; 0 is off')} value={p.penv ?? 0} min={-24} max={24} step={1} onChange={(v) => setConditionalNumeric('penv', v, 0.01)} />}
+                  {voice.includes('pitch') && <SliderRow modKey="pdecay" label={tr('Pitch glide')} unit="s" hint={tr('How long the glide to pitch takes')} value={p.pdecay ?? 0.1} min={0.01} max={1} step={0.01} onChange={(v) => setParam({ pdecay: v }, false)} />}
+                  {voice.includes('noise') && <SliderRow modKey="noise" label={tr('Noise')} hint={tr('Mixes white noise into the oscillator for breath or grit; 0 is off')} value={p.noise ?? 0} min={0} max={1} step={0.02} onChange={(v) => setConditionalNumeric('noise', v)} />}
+                  {voice.includes('fm') && <SliderRow modKey="fmdecay" label={tr('FM decay')} unit="s" hint={tr('FM brightness fades over this time, for plucks and bells; 0 keeps it steady. Needs FM amount above 0')} value={p.fmdecay ?? 0} min={0} max={2} step={0.01} onChange={(v) => setConditionalNumeric('fmdecay', v)} />}
+                  {voice.includes('fm') && <SliderRow modKey="fmsustain" label={tr('FM sustain')} hint={tr('Where FM brightness settles after the decay, 0..1')} value={p.fmsustain ?? 0} min={0} max={1} step={0.02} onChange={(v) => setParam({ fmsustain: v }, false)} />}
                 </div>
               </details>}
             </>
@@ -846,10 +859,10 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
 
           {patchNode.type === 'rawCode' && (
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] text-amber-300/90">Strudel Expression</label>
+              <label className="text-[10px] text-amber-300/90">{tr('Strudel Expression')}</label>
               <textarea
                 rows={3}
-                aria-label="Strudel Expression"
+                aria-label={tr('Strudel Expression')}
                 value={p.code ?? ''}
                 onChange={(e) => setParam({ code: e.target.value }, true)}
                 spellCheck={false}
@@ -860,8 +873,10 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
 
           {patchNode.type === 'stack' && (
             <div className="text-[10px] text-zinc-400 leading-snug">
-              Connect multiple sources or chains into this input to layer them in parallel with{' '}
-              <code className="text-zinc-200">stack()</code>.
+              {trNodes(
+                'Connect multiple sources or chains into this input to layer them in parallel with {0}.',
+                <code className="text-zinc-200">stack()</code>,
+              )}
             </div>
           )}
 
@@ -886,7 +901,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               </div>
               <SliderRow
                 modKey="factor"
-                label="Factor"
+                label={tr('Factor')}
                 value={p.factor ?? 2}
                 min={0.25}
                 max={8}
@@ -900,7 +915,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
           {patchNode.type === 'euclid' && (
             <>
               <SliderRow param="pulses"
-                label="Pulses"
+                label={tr('Pulses')}
                 value={p.pulses ?? 5}
                 min={1}
                 max={16}
@@ -908,7 +923,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 onChange={(v) => setParam({ pulses: v, steps: Math.max(v, p.steps ?? 8) }, true)}
               />
               <SliderRow param="steps"
-                label="Steps"
+                label={tr('Steps')}
                 value={p.steps ?? 8}
                 min={Math.max(1, p.pulses ?? 1)}
                 max={16}
@@ -916,7 +931,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 onChange={(v) => setParam({ steps: v }, true)}
               />
               <SliderRow param="rotation"
-                label="Rotation"
+                label={tr('Rotation')}
                 value={p.rotation ?? 0}
                 min={0}
                 max={15}
@@ -930,7 +945,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
             <>
               <div className="flex items-center gap-1.5">
                 <select
-                  aria-label="Scale root"
+                  aria-label={tr('Scale root')}
                   value={p.root ?? 'C'}
                   onChange={(e) => setParam({ root: e.target.value }, true)}
                   className="nodrag nowheel w-16 studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70"
@@ -942,7 +957,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                   ))}
                 </select>
                 <select
-                  aria-label="Scale mode"
+                  aria-label={tr('Scale mode')}
                   value={p.scaleMode ?? 'minor'}
                   onChange={(e) => setParam({ scaleMode: e.target.value }, true)}
                   className="nodrag nowheel flex-1 studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70"
@@ -956,7 +971,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               </div>
               <SliderRow
                 modKey="transpose"
-                label="Transpose"
+                label={tr('Transpose')}
                 value={p.transpose ?? 0}
                 min={-24}
                 max={24}
@@ -965,7 +980,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 onChange={(v) => setConditionalNumeric('transpose', v, 0.5)}
               />
               <SliderRow param="scaleSteps"
-                label="Scale Steps"
+                label={tr('Scale Steps')}
                 value={p.scaleSteps ?? 0}
                 min={-7}
                 max={7}
@@ -989,8 +1004,8 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                     key={key}
                     type="button"
                     aria-pressed={Boolean(p[key])}
-                    aria-label={name}
-                    title={name}
+                    aria-label={tr(name)}
+                    title={tr(name)}
                     onClick={() => setParam({ [key]: !p[key] }, true)}
                     className={`nodrag py-1 rounded text-[10px] font-mono font-semibold border cursor-pointer ${
                       p[key]
@@ -1004,7 +1019,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               </div>
               <SliderRow
                 modKey="degrade"
-                label="Degrade"
+                label={tr('Degrade')}
                 value={p.degrade ?? 0}
                 min={0}
                 max={0.9}
@@ -1016,13 +1031,13 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
 
           {patchNode.type === 'rawChain' && (
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] text-amber-300/90">Chained Methods</label>
+              <label className="text-[10px] text-amber-300/90">{tr('Chained Methods')}</label>
               <input
                 type="text"
                 value={p.chain ?? ''}
                 onChange={(e) => setParam({ chain: e.target.value }, true)}
-                aria-label="Chained Methods"
-                placeholder="every(4, rev)"
+                aria-label={tr('Chained Methods')}
+                placeholder={tr('every(4, rev)')}
                 className="nodrag nowheel w-full studio-well border border-white/10 rounded px-2 py-1 font-mono text-[10px] text-amber-200 focus:outline-none focus:border-amber-400/70"
               />
             </div>
@@ -1059,7 +1074,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 knob
                 log
                 modKey="cutoff"
-                label="Cutoff"
+                label={tr('Cutoff')}
                 value={p.cutoff ?? 1400}
                 min={60}
                 max={8000}
@@ -1070,7 +1085,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="resonance"
-                label="Resonance"
+                label={tr('Resonance')}
                 value={p.resonance ?? 2}
                 min={0}
                 max={15}
@@ -1080,7 +1095,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="envDepth"
-                label="Env Depth"
+                label={tr('Env Depth')}
                 value={p.envDepth ?? 0}
                 min={-6}
                 max={8}
@@ -1088,8 +1103,8 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 onChange={(v) => setConditionalNumeric('envDepth', v, 0.05)}
               />
               <ChoiceRow
-                label="Model"
-                hint={MODULE_PARAMS.filter.ftype?.hint}
+                label={tr('Model')}
+                hint={tr(MODULE_PARAMS.filter.ftype?.hint ?? '')}
                 value={p.ftype ?? (p.ladder ? 'ladder' : '12db')}
                 options={(p.filterType ?? 'lpf') === 'lpf' ? ['12db', '24db', 'ladder'] : ['12db', '24db']}
                 names={{ '12db': '12 dB', '24db': '24 dB', ladder: 'Ladder (acid)' }}
@@ -1101,8 +1116,8 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
           {patchNode.type === 'timeWindow' && (
             <>
               <SliderRow param="zoomStart"
-                label="Zoom start"
-                hint="Play only part of each cycle, stretched to fill it (.zoom)"
+                label={tr('Zoom start')}
+                hint={tr('Play only part of each cycle, stretched to fill it (.zoom)')}
                 value={p.zoomStart ?? 0}
                 min={0}
                 max={0.95}
@@ -1110,8 +1125,8 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 onChange={(v) => setParam({ zoomStart: Math.min(v, (p.zoomEnd ?? 1) - 0.05) }, true)}
               />
               <SliderRow param="zoomEnd"
-                label="Zoom end"
-                hint="Play only part of each cycle, stretched to fill it (.zoom)"
+                label={tr('Zoom end')}
+                hint={tr('Play only part of each cycle, stretched to fill it (.zoom)')}
                 value={p.zoomEnd ?? 1}
                 min={0.05}
                 max={1}
@@ -1119,8 +1134,8 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 onChange={(v) => setParam({ zoomEnd: Math.max(v, (p.zoomStart ?? 0) + 0.05) }, true)}
               />
               <SliderRow param="fastGap"
-                label="Squeeze"
-                hint="Play the pattern faster and leave the rest of the cycle silent (.fastGap). 1 is off"
+                label={tr('Squeeze')}
+                hint={tr('Play the pattern faster and leave the rest of the cycle silent (.fastGap). 1 is off')}
                 value={p.fastGap ?? 1}
                 min={1}
                 max={4}
@@ -1129,8 +1144,8 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 onChange={(v) => setParam({ fastGap: v }, true)}
               />
               <SliderRow param="ribbonCycles"
-                label="Loop length"
-                hint="Cut a window out of the running pattern and loop it, like a tape loop (.ribbon). 0 is off"
+                label={tr('Loop length')}
+                hint={tr('Cut a window out of the running pattern and loop it, like a tape loop (.ribbon). 0 is off')}
                 value={p.ribbonCycles ?? 0}
                 min={0}
                 max={4}
@@ -1140,8 +1155,8 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               />
               {(p.ribbonCycles ?? 0) > 0 && (
                 <SliderRow param="ribbonOffset"
-                  label="Loop start"
-                  hint="Which cycle the loop window starts at"
+                  label={tr('Loop start')}
+                  hint={tr('Which cycle the loop window starts at')}
                   value={p.ribbonOffset ?? 0}
                   min={0}
                   max={16}
@@ -1151,8 +1166,8 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 />
               )}
               <SliderRow param="segments"
-                label="Steps"
-                hint="Sample the pattern into this many even steps per cycle, e.g. to turn an LFO into a stepped sequence (.segment). 0 is off"
+                label={tr('Steps')}
+                hint={tr('Sample the pattern into this many even steps per cycle, e.g. to turn an LFO into a stepped sequence (.segment). 0 is off')}
                 value={p.segments ?? 0}
                 min={0}
                 max={32}
@@ -1170,7 +1185,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="attack"
-                label="Attack"
+                label={tr('Attack')}
                 value={p.attack ?? 0.01}
                 min={0.002}
                 max={1.5}
@@ -1181,7 +1196,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="decay"
-                label="Decay"
+                label={tr('Decay')}
                 value={p.decay ?? 0.2}
                 min={0.01}
                 max={1.5}
@@ -1192,7 +1207,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="sustain"
-                label="Sustain"
+                label={tr('Sustain')}
                 value={p.sustain ?? 0.5}
                 min={0}
                 max={1}
@@ -1202,7 +1217,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="release"
-                label="Release"
+                label={tr('Release')}
                 value={p.release ?? 0.2}
                 min={0.01}
                 max={2}
@@ -1218,7 +1233,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="amount"
-                label="Mix"
+                label={tr('Mix')}
                 value={p.amount ?? 0.35}
                 min={0}
                 max={1}
@@ -1226,8 +1241,8 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 onChange={(v) => setParam({ amount: v }, false)}
               />
               <ChoiceRow
-                label="Length"
-                hint={MODULE_PARAMS.delay.delaySync?.hint}
+                label={tr('Length')}
+                hint={tr(MODULE_PARAMS.delay.delaySync?.hint ?? '')}
                 value={p.delaySync ?? 'free'}
                 options={DELAY_SYNC_OPTIONS}
                 names={{ free: 'free (seconds)' }}
@@ -1237,7 +1252,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 <SliderRow
                   knob
                   modKey="time"
-                  label="Time"
+                  label={tr('Time')}
                   value={p.time ?? 0.25}
                   min={0.04}
                   max={1}
@@ -1249,7 +1264,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="feedback"
-                label="Feedback"
+                label={tr('Feedback')}
                 value={p.feedback ?? 0.45}
                 min={0}
                 max={0.88}
@@ -1264,7 +1279,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="amount"
-                label="Room Mix"
+                label={tr('Room Mix')}
                 value={p.amount ?? 0.3}
                 min={0}
                 max={1}
@@ -1274,7 +1289,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="size"
-                label="Size"
+                label={tr('Size')}
                 value={p.size ?? 2.5}
                 min={0.2}
                 max={8}
@@ -1285,7 +1300,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                knob
                 log
                 modKey="damp"
-                label="Damping"
+                label={tr('Damping')}
                 value={p.damp ?? 15000}
                 min={500}
                 max={15000}
@@ -1302,7 +1317,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="distort"
-                label="Distort"
+                label={tr('Distort')}
                 value={p.distort ?? 0.2}
                 min={0}
                 max={4}
@@ -1312,7 +1327,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="crush"
-                label="Bitcrush"
+                label={tr('Bitcrush')}
                 value={p.crush ?? 0}
                 min={0}
                 max={16}
@@ -1322,7 +1337,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="phaser"
-                label="Phaser"
+                label={tr('Phaser')}
                 value={p.phaser ?? 0}
                 min={0}
                 max={8}
@@ -1335,13 +1350,13 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
           {patchNode.type === 'chordPattern' && (
             <>
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] text-zinc-400">Chord Progression</label>
+                <label className="text-[10px] text-zinc-400">{tr('Chord Progression')}</label>
                 <input
                   type="text"
                   value={p.progression ?? ''}
                   onChange={(e) => setParam({ progression: e.target.value }, true)}
-                  aria-label="Chord Progression"
-                  placeholder="<Cm9 Fm9 G7b9 Cm9>"
+                  aria-label={tr('Chord Progression')}
+                  placeholder={tr('<Cm9 Fm9 G7b9 Cm9>')}
                   className="nodrag nowheel w-full studio-well border border-white/10 rounded px-2 py-1 font-mono text-[11px] text-sky-200 focus:outline-none focus:border-amber-400/70"
                 />
               </div>
@@ -1363,7 +1378,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                         : 'text-zinc-400 hover:text-zinc-200'
                     }`}
                   >
-                    {label}
+                    {tr(label)}
                   </button>
                 ))}
               </div>
@@ -1371,28 +1386,28 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 <div className="grid grid-cols-2 gap-1">
                   <input
                     type="text"
-                    aria-label="Voicing anchor note"
-                    title="Anchor note the voicing is aligned to"
+                    aria-label={tr('Voicing anchor note')}
+                    title={tr('Anchor note the voicing is aligned to')}
                     value={p.anchor ?? ''}
                     onChange={(e) => setParam({ anchor: e.target.value }, true)}
                     placeholder="c4"
                     className="nodrag nowheel w-full studio-well border border-white/10 rounded px-2 py-1 font-mono text-[11px] text-sky-200 focus:outline-none focus:border-amber-400/70"
                   />
                   <select
-                    aria-label="Voicing mode"
+                    aria-label={tr('Voicing mode')}
                     value={p.voicingMode ?? 'above'}
                     onChange={(e) => setParam({ voicingMode: e.target.value as NodeParamValues['voicingMode'] }, true)}
                     className="nodrag nowheel studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70"
                   >
-                    <option value="above" className="bg-[var(--surface-2)]">above</option>
-                    <option value="below" className="bg-[var(--surface-2)]">below</option>
-                    <option value="duck" className="bg-[var(--surface-2)]">duck</option>
-                    <option value="root" className="bg-[var(--surface-2)]">root</option>
+                    <option value="above" className="bg-[var(--surface-2)]">{tr('above')}</option>
+                    <option value="below" className="bg-[var(--surface-2)]">{tr('below')}</option>
+                    <option value="duck" className="bg-[var(--surface-2)]">{tr('duck')}</option>
+                    <option value="root" className="bg-[var(--surface-2)]">{tr('root')}</option>
                   </select>
                 </div>
               ) : (
                 <SliderRow param="rootOctave"
-                  label="Root Octave"
+                  label={tr('Root Octave')}
                   value={p.rootOctave ?? 2}
                   min={0}
                   max={5}
@@ -1401,9 +1416,9 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 />
               )}
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] text-zinc-400 shrink-0">Voice</span>
+                <span className="text-[10px] text-zinc-400 shrink-0">{tr('Voice')}</span>
                 <select
-                  aria-label="Voice"
+                  aria-label={tr('Voice')}
                                     value={p.synth ?? 'supersaw'}
                   onChange={(e) => setParam({ synth: e.target.value }, true)}
                   className="nodrag nowheel min-w-0 flex-1 studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70"
@@ -1427,7 +1442,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
           {patchNode.type === 'variation' && (
             <>
               <SliderRow param="offShift"
-                label="Off (echo shift)"
+                label={tr('Off (echo shift)')}
                 value={p.offShift ?? 0}
                 min={0}
                 max={0.5}
@@ -1436,7 +1451,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               />
               {(p.offShift ?? 0) > 0 && (
                 <SliderRow param="offInterval"
-                  label="Off Interval"
+                  label={tr('Off Interval')}
                   value={p.offInterval ?? 12}
                   min={-12}
                   max={24}
@@ -1446,7 +1461,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 />
               )}
               <SliderRow param="ply"
-                label="Ply"
+                label={tr('Ply')}
                 value={p.ply ?? 1}
                 min={1}
                 max={4}
@@ -1455,7 +1470,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 onChange={(v) => setParam({ ply: v }, true)}
               />
               <SliderRow param="iter"
-                label="Iter"
+                label={tr('Iter')}
                 value={p.iter ?? 1}
                 min={1}
                 max={8}
@@ -1464,7 +1479,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               />
               <SliderRow
                 modKey="swing"
-                label="Swing"
+                label={tr('Swing')}
                 value={p.swing ?? 0}
                 min={0}
                 max={0.33}
@@ -1473,33 +1488,33 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               />
               <div className="grid grid-cols-2 gap-1">
                 <select
-                  aria-label="Condition"
+                  aria-label={tr('Condition')}
                   value={p.condition ?? 'none'}
                   onChange={(e) => setParam({ condition: e.target.value as NodeParamValues['condition'] }, true)}
                   className="nodrag nowheel studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70"
                 >
-                  <option value="none" className="bg-[var(--surface-2)]">no condition</option>
-                  <option value="every" className="bg-[var(--surface-2)]">every N</option>
-                  <option value="sometimes" className="bg-[var(--surface-2)]">sometimes</option>
-                  <option value="often" className="bg-[var(--surface-2)]">often</option>
-                  <option value="rarely" className="bg-[var(--surface-2)]">rarely</option>
+                  <option value="none" className="bg-[var(--surface-2)]">{tr('no condition')}</option>
+                  <option value="every" className="bg-[var(--surface-2)]">{tr('every N')}</option>
+                  <option value="sometimes" className="bg-[var(--surface-2)]">{tr('sometimes')}</option>
+                  <option value="often" className="bg-[var(--surface-2)]">{tr('often')}</option>
+                  <option value="rarely" className="bg-[var(--surface-2)]">{tr('rarely')}</option>
                 </select>
                 <select
-                  aria-label="Action"
+                  aria-label={tr('Action')}
                   value={p.action ?? 'rev'}
                   onChange={(e) => setParam({ action: e.target.value as NodeParamValues['action'] }, true)}
                   className="nodrag nowheel studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70"
                 >
-                  <option value="rev" className="bg-[var(--surface-2)]">rev</option>
-                  <option value="fast2" className="bg-[var(--surface-2)]">fast(2)</option>
-                  <option value="octave" className="bg-[var(--surface-2)]">+octave</option>
-                  <option value="ply2" className="bg-[var(--surface-2)]">ply(2)</option>
-                  <option value="jux" className="bg-[var(--surface-2)]">jux(rev)</option>
+                  <option value="rev" className="bg-[var(--surface-2)]">{tr('rev')}</option>
+                  <option value="fast2" className="bg-[var(--surface-2)]">{tr('fast(2)')}</option>
+                  <option value="octave" className="bg-[var(--surface-2)]">{tr('+octave')}</option>
+                  <option value="ply2" className="bg-[var(--surface-2)]">{tr('ply(2)')}</option>
+                  <option value="jux" className="bg-[var(--surface-2)]">{tr('jux(rev)')}</option>
                 </select>
               </div>
               {p.condition === 'every' && (
                 <SliderRow param="conditionN"
-                  label="Every N Cycles"
+                  label={tr('Every N Cycles')}
                   value={p.conditionN ?? 4}
                   min={2}
                   max={16}
@@ -1513,23 +1528,23 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
           {patchNode.type === 'structMask' && (
             <>
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] text-zinc-400">Struct (rhythm)</label>
+                <label className="text-[10px] text-zinc-400">{tr('Struct (rhythm)')}</label>
                 <input
                   type="text"
                   value={p.structPattern ?? ''}
                   onChange={(e) => setParam({ structPattern: e.target.value }, true)}
-                  aria-label="Struct (rhythm)"
+                  aria-label={tr('Struct (rhythm)')}
                   placeholder="x ~ x x ~ x ~ ~"
                   className="nodrag nowheel w-full studio-well border border-white/10 rounded px-2 py-1 font-mono text-[11px] text-sky-200 focus:outline-none focus:border-amber-400/70"
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] text-zinc-400">Mask (1 = play, 0 = mute)</label>
+                <label className="text-[10px] text-zinc-400">{tr('Mask (1 = play, 0 = mute)')}</label>
                 <input
                   type="text"
                   value={p.maskPattern ?? ''}
                   onChange={(e) => setParam({ maskPattern: e.target.value }, true)}
-                  aria-label="Mask (1 = play, 0 = mute)"
+                  aria-label={tr('Mask (1 = play, 0 = mute)')}
                   placeholder="<1 [0 1]>"
                   className="nodrag nowheel w-full studio-well border border-white/10 rounded px-2 py-1 font-mono text-[11px] text-sky-200 focus:outline-none focus:border-amber-400/70"
                 />
@@ -1541,7 +1556,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
             <>
               <SliderRow
                 modKey="begin"
-                label="Begin"
+                label={tr('Begin')}
                 value={p.begin ?? 0}
                 min={0}
                 max={0.95}
@@ -1550,7 +1565,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               />
               <SliderRow
                 modKey="end"
-                label="End"
+                label={tr('End')}
                 value={p.end ?? 1}
                 min={0.05}
                 max={1}
@@ -1559,7 +1574,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               />
               <SliderRow
                 modKey="speed"
-                label="Speed"
+                label={tr('Speed')}
                 value={p.speed ?? 1}
                 min={-2}
                 max={4}
@@ -1568,7 +1583,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 onChange={(v) => setParam({ speed: v }, false)}
               />
               <SliderRow param="cutGroup"
-                label="Choke Group (cut)"
+                label={tr('Choke Group (cut)')}
                 value={p.cutGroup ?? 0}
                 min={0}
                 max={8}
@@ -1576,7 +1591,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 onChange={(v) => setParam({ cutGroup: v }, true)}
               />
               <SliderRow param="chop"
-                label="Chop"
+                label={tr('Chop')}
                 value={p.chop ?? 1}
                 min={1}
                 max={32}
@@ -1584,7 +1599,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 onChange={(v) => setParam({ chop: v }, true)}
               />
               <SliderRow param="sliceCount"
-                label="Slices"
+                label={tr('Slices')}
                 value={p.sliceCount ?? 0}
                 min={0}
                 max={32}
@@ -1594,7 +1609,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               {(p.sliceCount ?? 0) > 1 && (
                 <input
                   type="text"
-                  aria-label="Slice order pattern"
+                  aria-label={tr('Slice order pattern')}
                   value={p.slicePattern ?? ''}
                   onChange={(e) => setParam({ slicePattern: e.target.value }, true)}
                   placeholder="0 1 <2 3> 1"
@@ -1611,7 +1626,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                     : 'studio-well text-zinc-400 border-transparent hover:text-zinc-200'
                 }`}
               >
-                Loop sample
+                {tr('Loop sample')}
               </button>
             </>
           )}
@@ -1619,16 +1634,16 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
           {patchNode.type === 'color' && (
             <>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] text-zinc-400">Vowel</span>
+                <span className="text-[10px] text-zinc-400">{tr('Vowel')}</span>
                 <select
-                  aria-label="Vowel"
+                  aria-label={tr('Vowel')}
                   value={p.vowel ?? ''}
                   onChange={(e) => setParam({ vowel: e.target.value }, true)}
                   className="nodrag nowheel studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70"
                 >
                   {VOWELS.map((v) => (
                     <option key={v} value={v} className="bg-[var(--surface-2)]">
-                      {v || 'off'}
+                      {v || tr('off')}
                     </option>
                   ))}
                 </select>
@@ -1640,7 +1655,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="shape"
-                label="Shape"
+                label={tr('Shape')}
                 value={p.shape ?? 0}
                 min={0}
                 max={0.95}
@@ -1650,7 +1665,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="coarse"
-                label="Coarse"
+                label={tr('Coarse')}
                 value={p.coarse ?? 0}
                 min={0}
                 max={32}
@@ -1660,7 +1675,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="tremolo"
-                label="Tremolo Rate"
+                label={tr('Tremolo Rate')}
                 value={p.tremolo ?? 0}
                 min={0}
                 max={16}
@@ -1671,7 +1686,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 <SliderRow
                 knob
                 modKey="tremoloDepth"
-                  label="Tremolo Depth"
+                  label={tr('Tremolo Depth')}
                   value={p.tremoloDepth ?? 0.5}
                   min={0}
                   max={1}
@@ -1689,7 +1704,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                     : 'studio-well text-zinc-400 border-transparent hover:text-zinc-200'
                 }`}
               >
-                Compressor
+                {tr('Compressor')}
               </button>
             </>
           )}
@@ -1698,8 +1713,8 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
             <>
               <SliderRow param="ottDepth"
                 knob
-                label="Depth"
-                hint="How hard it squashes: quiet parts come up, loud parts go down. 0 is off"
+                label={tr('Depth')}
+                hint={tr('How hard it squashes: quiet parts come up, loud parts go down. 0 is off')}
                 value={p.ottDepth ?? 0.5}
                 min={0}
                 max={1}
@@ -1708,8 +1723,8 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               />
               <SliderRow param="ottTime"
                 knob
-                label="Time"
-                hint="Attack and release: low is tight and punchy, high is smooth and pumping"
+                label={tr('Time')}
+                hint={tr('Attack and release: low is tight and punchy, high is smooth and pumping')}
                 value={p.ottTime ?? 0.5}
                 min={0}
                 max={1}
@@ -1724,7 +1739,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="phaserRate"
-                label="Rate"
+                label={tr('Rate')}
                 value={p.phaserRate ?? 0.5}
                 min={0.05}
                 max={8}
@@ -1735,7 +1750,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="phaserDepth"
-                label="Depth"
+                label={tr('Depth')}
                 value={p.phaserDepth ?? 0.75}
                 min={0}
                 max={1}
@@ -1746,7 +1761,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                knob
                 log
                 modKey="phaserCenter"
-                label="Center"
+                label={tr('Center')}
                 value={p.phaserCenter ?? 1000}
                 min={200}
                 max={5000}
@@ -1757,12 +1772,12 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="phaserSweep"
-                label="Sweep"
+                label={tr('Sweep')}
                 value={p.phaserSweep ?? 2000}
                 min={0}
                 max={4000}
                 step={50}
-                hint="How far the notch travels around the center"
+                hint={tr('How far the notch travels around the center')}
                 onChange={(v) => setParam({ phaserSweep: v }, false)}
               />
             </>
@@ -1772,7 +1787,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
             <>
               <SliderRow param="gateRate"
                 knob
-                label="Pulses per cycle"
+                label={tr('Pulses per cycle')}
                 value={p.gateRate ?? 16}
                 min={1}
                 max={32}
@@ -1782,23 +1797,23 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="gateDepth"
-                label="Depth"
+                label={tr('Depth')}
                 value={p.gateDepth ?? 1}
                 min={0}
                 max={1}
                 step={0.02}
                 onChange={(v) => setParam({ gateDepth: v }, false)}
               />
-              <ChoiceRow label="Shape" value={p.gateShape ?? 'square'} options={MOD_SHAPES} onChange={(v) => setParam({ gateShape: v }, true)} />
+              <ChoiceRow label={tr('Shape')} value={p.gateShape ?? 'square'} options={MOD_SHAPES} onChange={(v) => setParam({ gateShape: v }, true)} />
               <SliderRow
                 knob
                 modKey="gateSkew"
-                label="Open"
+                label={tr('Open')}
                 value={p.gateSkew ?? 0.5}
                 min={0.05}
                 max={0.95}
                 step={0.05}
-                hint="How long each pulse stays open; square and tri only"
+                hint={tr('How long each pulse stays open; square and tri only')}
                 onChange={(v) => setParam({ gateSkew: v }, false)}
               />
             </>
@@ -1806,11 +1821,11 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
 
           {patchNode.type === 'shaper' && (
             <>
-              <ChoiceRow label="Curve" value={p.shaperType ?? 'fold'} options={SHAPER_TYPES} onChange={(v) => setParam({ shaperType: v }, true)} />
+              <ChoiceRow label={tr('Curve')} value={p.shaperType ?? 'fold'} options={SHAPER_TYPES} onChange={(v) => setParam({ shaperType: v }, true)} />
               <SliderRow
                 knob
                 modKey="shaperDrive"
-                label="Drive"
+                label={tr('Drive')}
                 value={p.shaperDrive ?? 1.5}
                 min={0}
                 max={6}
@@ -1820,7 +1835,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="shaperLevel"
-                label="Level"
+                label={tr('Level')}
                 value={p.shaperLevel ?? 0.6}
                 min={0}
                 max={1}
@@ -1835,7 +1850,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="wobbleRate"
-                label="Sweeps per cycle"
+                label={tr('Sweeps per cycle')}
                 value={p.wobbleRate ?? 4}
                 min={0.25}
                 max={32}
@@ -1845,7 +1860,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="wobbleDepth"
-                label="Depth"
+                label={tr('Depth')}
                 value={p.wobbleDepth ?? 2}
                 min={0}
                 max={8}
@@ -1856,7 +1871,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                knob
                 log
                 modKey="wobbleCutoff"
-                label="Cutoff"
+                label={tr('Cutoff')}
                 value={p.wobbleCutoff ?? 600}
                 min={60}
                 max={8000}
@@ -1867,14 +1882,14 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="wobbleResonance"
-                label="Resonance"
+                label={tr('Resonance')}
                 value={p.wobbleResonance ?? 6}
                 min={0}
                 max={15}
                 step={0.2}
                 onChange={(v) => setParam({ wobbleResonance: v }, false)}
               />
-              <ChoiceRow label="Shape" value={p.wobbleShape ?? 'tri'} options={MOD_SHAPES} onChange={(v) => setParam({ wobbleShape: v }, true)} />
+              <ChoiceRow label={tr('Shape')} value={p.wobbleShape ?? 'tri'} options={MOD_SHAPES} onChange={(v) => setParam({ wobbleShape: v }, true)} />
             </>
           )}
 
@@ -1882,22 +1897,22 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
             <>
               <SliderRow param="transAttack"
                 knob
-                label="Punch"
+                label={tr('Punch')}
                 value={p.transAttack ?? 0.5}
                 min={-1}
                 max={1}
                 step={0.05}
-                hint="Right makes the start of each note hit harder, left softens it"
+                hint={tr('Right makes the start of each note hit harder, left softens it')}
                 onChange={(v) => setParam({ transAttack: v }, true)}
               />
               <SliderRow param="transSustain"
                 knob
-                label="Tail"
+                label={tr('Tail')}
                 value={p.transSustain ?? 0}
                 min={-1}
                 max={1}
                 step={0.05}
-                hint="Right brings up the tail of each note, left tightens it"
+                hint={tr('Right brings up the tail of each note, left tightens it')}
                 onChange={(v) => setParam({ transSustain: v }, true)}
               />
             </>
@@ -1907,7 +1922,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
             <>
               <SliderRow param="shift"
                 knob
-                label="Shift"
+                label={tr('Shift')}
                 value={p.shift ?? 12}
                 min={-24}
                 max={24}
@@ -1923,12 +1938,12 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="djf"
-                label="Low-pass / high-pass"
+                label={tr('Low-pass / high-pass')}
                 value={p.djf ?? 0.5}
                 min={0}
                 max={1}
                 step={0.01}
-                hint="0.5 is off. Filters everything on this track, echoes and reverb included"
+                hint={tr('0.5 is off. Filters everything on this track, echoes and reverb included')}
                 onChange={(v) => setParam({ djf: v }, false)}
               />
             </>
@@ -1938,7 +1953,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
             <>
               <SliderRow param="duckTarget"
                 knob
-                label="Duck Orbit"
+                label={tr('Duck Orbit')}
                 value={p.duckTarget ?? 2}
                 min={1}
                 max={12}
@@ -1948,7 +1963,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="duckDepth"
-                label="Depth"
+                label={tr('Depth')}
                 value={p.duckDepth ?? 0.8}
                 min={0}
                 max={1}
@@ -1958,7 +1973,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <SliderRow
                 knob
                 modKey="duckAttack"
-                label="Release"
+                label={tr('Release')}
                 value={p.duckAttack ?? 0.15}
                 min={0.01}
                 max={1}
@@ -1967,7 +1982,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 onChange={(v) => setParam({ duckAttack: v }, false)}
               />
               <span className="text-[10px] text-zinc-400 leading-snug">
-                Every hit on this track pulls down the level of everything on that orbit.
+                {tr('Every hit on this track pulls down the level of everything on that orbit.')}
               </span>
             </>
           )}
@@ -1977,12 +1992,12 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <div className="flex items-center justify-between text-[11px]">
                 <span className="font-semibold text-zinc-100 truncate">{trackName}</span>
                 <span className="font-mono text-[10px] px-1.5 py-0.5 rounded studio-well border border-transparent text-zinc-300 tabular-nums">
-                  Orbit {trackOrbit}
+                  {tr('Orbit')} {trackOrbit}
                 </span>
               </div>
               <TrackOutMeter trackId={trackId} color={trackColor} />
               <span className="text-[10px] text-zinc-400">
-                Mix gain, pan &amp; mute controlled live in Mixer
+                {tr('Mix gain, pan & mute controlled live in Mixer')}
               </span>
             </div>
           )}

@@ -126,7 +126,7 @@ export const MODULE_PARAMS: Record<PatchNodeType, Partial<Record<ParamName, Modu
   duck: {
     duckTarget: { kind: 'orbit', hint: 'the track to push down (name or orbit); the module itself goes on the kick' },
     duckDepth: knob(0, 1, 'how far the other track is pushed down'),
-    duckAttack: knob(0.01, 1, 's until the level is back'),
+    duckAttack: knob(0.01, 1, 'seconds until the level is back'),
   },
   ott: { ottDepth: fixed(0, 1, 'how hard it squashes, 0 is off'), ottTime: fixed(0, 1, 'low is tight, high is smooth and pumping') },
   phaser: {

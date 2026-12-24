@@ -1,3 +1,5 @@
+import { compileGridLayers } from './compileGrid';
+import { gridFromClip } from './seedGrid';
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as core from '@strudel/core';
 import * as mini from '@strudel/mini';
@@ -224,6 +226,7 @@ describe('outputs and project options', () => {
     expect(res.cleanCode).toContain('._punchcard()');
     expect(res.cleanCode).toContain('await initHydra({ detectAudio: true })\nosc(10).out()');
     expect(res.runtimeCode).not.toContain('_punchcard');
+    expect(res.runtimeCode).not.toContain('osc(10)');
     const transpile = transpiler as (code: string) => { output: string };
     expect(() => transpile(res.cleanCode)).not.toThrow();
     expect(() => transpile(res.runtimeCode)).not.toThrow();
@@ -463,5 +466,32 @@ describe('clips over layered sources', () => {
     };
     expect(compileTrackGraph(track, 'clean', undefined, { kind: 'drums', mini: 'hh*8' }).expression).toBe('s("hh*8")');
     expect(compileTrackGraph(track, 'clean').expression).toContain('stack(s("sd"), s("bd").velocity(".5"))');
+  });
+
+  const n = (id: string, type: PatchNode['type'], params: PatchNode['params'] = {}): PatchNode => ({ id, type, label: id, position: { x: 0, y: 0 }, params });
+  const kit = {
+    id: 't',
+    name: 'T',
+    nodes: [n('a', 'drumPattern', { pattern: 'bd*4', bank: 'RolandTR808' }), n('b', 'drumPattern', { pattern: '[~ hh]*4', bank: 'RolandTR909' }), n('v', 'rawChain', { chain: 'hpf(900)' }), n('s', 'stack'), n('o', 'trackOut')],
+    edges: [['a', 's'], ['b', 'v'], ['v', 's'], ['s', 'o']].map(([source, target], i) => ({ id: `e${i}`, source, target })),
+  };
+  const play = (grid: ClipGrid) =>
+    compileTrackGraph(kit, 'clean', undefined, { kind: 'drums', mini: compileGridToMini(grid), layers: compileGridLayers(grid), grid }).expression;
+
+  it('keep the bank and modules of each source once they are a grid', () => {
+    const { grid, lossless } = gridFromClip(kit, { mode: 'track', patternOverride: '', rawCode: '', lengthBars: 1 });
+    expect(lossless).toBe(true);
+    const code = play(grid);
+    expect(code).toMatch(/s\("bd [^"]*"\)\.bank\('RolandTR808'\)/);
+    expect(code).toMatch(/s\("~[^"]*hh[^"]*"\)\.bank\('RolandTR909'\)\.hpf\(900\)/);
+  });
+
+  it('play full sample names, dropped samples and synth lanes without the drum bank', () => {
+    const lane = (sound: string, ownSound?: boolean) => ({ id: sound, sound, steps: [0], ownSound });
+    const grid: ClipGrid = { kind: 'drums', bars: 1, stepsPerBar: 4, notes: [], drumLanes: [lane('bd'), lane('9000_cr'), lane('casio', true), lane('sawtooth')] };
+    const code = play(grid);
+    expect(code).toContain("s(\"bd ~ ~ ~\").bank('RolandTR808')");
+    expect(code).toContain('s("9000_cr ~ ~ ~, casio ~ ~ ~, sawtooth ~ ~ ~")');
+    expect(code.match(/bank/g)).toHaveLength(1);
   });
 });

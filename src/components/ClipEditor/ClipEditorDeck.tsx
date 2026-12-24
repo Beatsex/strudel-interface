@@ -3,7 +3,7 @@ import { CopyPlus, FileCode2, Ghost, Grid3X3, Plus } from 'lucide-react';
 import { compileGridToMini } from '../../compiler/compileGrid';
 import { duplicateLaneBar, isTunedLane } from '../../compiler/lane';
 import { gridResolution, stepAt } from '../../compiler/resolution';
-import { extractClipSourcePattern, isLosslessGrid, seedGridFromPattern } from '../../compiler/seedGrid';
+import { gridFromClip } from '../../compiler/seedGrid';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useProjectStore } from '../../store/useProjectStore';
 import { useViewStore } from '../../store/useViewStore';
@@ -13,6 +13,7 @@ import { LanePianoRoll } from './LanePianoRoll';
 import { PianoRoll } from './PianoRoll';
 import { ghostNotesFor } from './rollMath';
 import { StepSequencer } from './StepSequencer';
+import { tr, trNodes } from '../../i18n';
 
 interface ClipEditorDeckProps {
   isPlaying: boolean;
@@ -91,18 +92,10 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
   const gridMini = useMemo(() => (grid ? compileGridToMini(grid) : ''), [grid]);
 
   const detectedKind = track ? detectTrackGridKind(track) : 'drums';
-  const sourcePatternPreview = track && clip ? extractClipSourcePattern(track, clip, detectedKind) : '';
-  const lengthBars = clip?.lengthBars ?? 1;
-  const clipMode = clip?.mode;
-  // Lossy hint only when there is a source the grid would round; chord modules etc. have none
-  const sourceIsLossy = useMemo(
-    () =>
-      clipMode !== 'grid' &&
-      clipMode !== 'code' &&
-      sourcePatternPreview !== '' &&
-      !isLosslessGrid(sourcePatternPreview, detectedKind, seedGridFromPattern(sourcePatternPreview, detectedKind), lengthBars),
-    [clipMode, sourcePatternPreview, detectedKind, lengthBars],
-  );
+  const converted = useMemo(() => (track && clip && clip.mode !== 'grid' ? gridFromClip(track, clip) : null), [track, clip]);
+  const sourcePatternPreview = converted?.source ?? '';
+  // Lossy hint only when there is a source the grid would change; chord modules etc. have none
+  const sourceIsLossy = Boolean(converted?.source) && clip?.mode !== 'code' && !converted?.lossless;
 
   // Only trigger a React update when the active bar or step actually changes
   useEffect(() => {
@@ -138,7 +131,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
       <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center text-zinc-400 bg-[var(--surface-well)]">
         <Grid3X3 className="w-7 h-7 text-zinc-600" />
         <div className="text-xs">
-          <strong className="text-zinc-200">{track.name}</strong> has no Clips yet.
+          {trNodes('{0} has no Clips yet.', <strong className="text-zinc-200">{track.name}</strong>)}
         </div>
         <button
           type="button"
@@ -148,7 +141,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
           className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
-          Add Clip to {track.name}
+          {tr('Add Clip to {0}', track.name)}
         </button>
       </div>
     );
@@ -215,9 +208,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
   };
 
   const handleConvertToGrid = (seedFromCurrent: boolean) => {
-    const nextGrid = seedFromCurrent
-      ? seedGridFromPattern(sourcePatternPreview, detectedKind)
-      : createDefaultGrid(detectedKind);
+    const nextGrid = seedFromCurrent && converted ? converted.grid : createDefaultGrid(detectedKind);
     updateClip(track.id, clip.id, { mode: 'grid', grid: nextGrid });
   };
 
@@ -225,8 +216,8 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
     if (!grid) return;
     if (
       grid.kind === 'drums' &&
-      grid.drumLanes.some(isTunedLane) &&
-      !window.confirm('Ejecting to a pattern drops the pitch and length of tuned lanes. Continue?')
+      grid.drumLanes.some((l) => isTunedLane(l) || l.source) &&
+      !window.confirm(tr('A pattern plays everything through one source. Pitch, length and separate sources of the lanes are lost. Continue?'))
     )
       return;
     updateClip(track.id, clip.id, {
@@ -256,14 +247,14 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
           </span>
           <span className="text-zinc-500">/</span>
           <select
-            aria-label="Select Clip to edit"
+            aria-label={tr('Select Clip to edit')}
             value={clip.id}
             onChange={(e) => selectClip(track.id, e.target.value)}
             className="studio-well border border-white/12 rounded px-2 py-0.5 text-xs text-zinc-100 focus:outline-none focus:border-amber-400/70 cursor-pointer"
           >
             {track.clips.map((c) => (
               <option key={c.id} value={c.id} className="bg-[var(--surface-2)]">
-                {c.name} (Bars {c.startBar + 1}–{c.startBar + c.lengthBars})
+                {tr('{0} (Bars {1}–{2})', c.name, c.startBar + 1, c.startBar + c.lengthBars)}
               </option>
             ))}
           </select>
@@ -273,8 +264,8 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
               <button
                 type="button"
                 ref={backBtnRef}
-                aria-label={`Back to step sequencer from ${openLane.sound} (Esc)`}
-                title="Back to step sequencer (Esc)"
+                aria-label={tr('Back to step sequencer from {0} (Esc)', openLane.sound)}
+                title={tr('Back to step sequencer (Esc)')}
                 onClick={() => setOpenLaneId(null)}
                 className="studio-btn px-2 py-0.5 rounded font-mono text-[11px] text-amber-300 hover:text-amber-200 cursor-pointer"
               >
@@ -289,7 +280,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
               <div className="h-4 w-px bg-white/10" />
               <div className="flex items-center gap-1">
                 <span className="text-[10px] font-semibold text-zinc-500">
-                  Bars
+                  {tr('Bars')}
                 </span>
                 <div className="flex items-center studio-well border border-transparent rounded p-0.5">
                   {([1, 2, 4] as const).map((b) => (
@@ -328,7 +319,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
                               : 'text-zinc-400 hover:text-zinc-200 border border-transparent'
                         }`}
                       >
-                        <span>Bar {barIdx + 1}</span>
+                        <span>{tr('Bar')} {barIdx + 1}</span>
                         {isPlayingBar ? (
                           <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
                         ) : hasData ? (
@@ -347,11 +338,11 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
                 type="button"
                 disabled={safeActiveBar >= 3}
                 onClick={handleDuplicateBar}
-                title="Copy current bar into next bar (expands Grid up to 4 bars)"
+                title={tr('Copy current bar into next bar (expands Grid up to 4 bars)')}
                 className="studio-btn flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium text-zinc-200 disabled:opacity-40 cursor-pointer"
               >
                 <CopyPlus className="w-3 h-3 text-amber-400" />
-                <span>Duplicate Bar</span>
+                <span>{tr('Duplicate Bar')}</span>
               </button>
             </>
           )}
@@ -364,21 +355,21 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
                 type="button"
                 aria-pressed={showGhostNotes}
                 onClick={toggleGhostNotes}
-                {...hintProps('Ghost notes: the other tracks behind this clip', { value: showGhostNotes ? 'on' : 'off', shortcut: 'Alt+V' })}
+                {...hintProps(tr('Ghost notes: the other tracks behind this clip'), { value: showGhostNotes ? tr('on') : tr('off'), shortcut: tr('Alt+V') })}
                 className={`studio-btn flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium cursor-pointer ${showGhostNotes ? 'text-amber-300' : 'text-zinc-400 hover:text-zinc-200'}`}
               >
                 <Ghost className="w-3 h-3" />
-                <span>Ghost</span>
+                <span>{tr('Ghost')}</span>
               </button>
             )}
             <button
               type="button"
               onClick={handleEjectToPattern}
-              title="One-way convert this Grid into editable Strudel mini-notation (ADR-0001)"
+              title={tr('One-way convert this Grid into editable Strudel mini-notation (ADR-0001)')}
               className="studio-btn flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium text-amber-300 hover:text-amber-200 cursor-pointer"
             >
               <FileCode2 className="w-3 h-3" />
-              <span>Eject to Pattern</span>
+              <span>{tr('Eject to Pattern')}</span>
             </button>
             <div className="flex items-center studio-well border border-transparent rounded p-0.5">
               {(
@@ -397,14 +388,14 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
                       : 'text-zinc-400 hover:text-zinc-200'
                   }`}
                 >
-                  {label}
+                  {tr(label)}
                 </button>
               ))}
             </div>
           </div>
         ) : (
           <span className="text-[10px] text-zinc-500">
-            Mode: {clip.mode}
+            {tr('Mode:')} {clip.mode}
           </span>
         )}
       </div>
@@ -414,19 +405,22 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
         <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
           {!sourceIsLossy ? (
             <div className="text-xs text-zinc-300 max-w-lg">
-              <strong className="text-zinc-100">{clip.name}</strong> is currently in{' '}
-              <span className="font-mono text-amber-300">{clip.mode}</span> mode. Convert it to a
-              visual <strong className="text-zinc-100">Grid</strong> to edit in the{' '}
-              {detectedKind === 'drums' ? 'Step Sequencer' : 'Piano Roll'}.
+              {trNodes(
+                detectedKind === 'drums'
+                  ? '{0} is in {1} mode. Convert it to a visual Grid to edit it in the Step Sequencer.'
+                  : '{0} is in {1} mode. Convert it to a visual Grid to edit it in the Piano Roll.',
+                <strong className="text-zinc-100">{clip.name}</strong>,
+                <span className="font-mono text-amber-300">{clip.mode}</span>,
+              )}
             </div>
           ) : (
             <div className="text-xs text-zinc-300 max-w-lg">
-              This clip has rhythms the grid can&apos;t show exactly. Converting rounds them.
+              {tr('The grid can\'t hold everything this clip plays. Converting rounds uneven rhythms and leaves out sources it has no lanes for.')}
             </div>
           )}
           {sourcePatternPreview && (
             <div className="max-w-lg px-3 py-1.5 rounded studio-well border border-transparent font-mono text-[11px] text-amber-200/90 break-all">
-              &quot;{sourcePatternPreview}&quot;
+              {`"${sourcePatternPreview}"`}
             </div>
           )}
           <div className="flex items-center gap-2">
@@ -437,14 +431,14 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
               className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 cursor-pointer"
             >
               <Grid3X3 className="w-3.5 h-3.5" />
-              {sourceIsLossy ? 'Convert anyway' : 'Convert to Grid'}
+              {sourceIsLossy ? tr('Convert anyway') : tr('Convert to Grid')}
             </button>
             <button
               type="button"
               onClick={() => handleConvertToGrid(false)}
               className="studio-btn px-3 py-1.5 rounded text-xs font-medium text-zinc-200 cursor-pointer"
             >
-              Start Empty Grid
+              {tr('Start Empty Grid')}
             </button>
           </div>
         </div>

@@ -1,0 +1,99 @@
+# User guide
+
+Every part of Strudel Interface in detail. New here? Start with the [README](../README.md).
+
+## Arrange
+
+Tracks and clips on a bar grid with a draggable loop range. Each clip draws its notes or drum hits, so you can read the song at a glance. Double-click a lane to add a clip, drag its right edge to resize it. Click or drag on the bar ruler to move the playhead, even while playing. Ctrl/Cmd + mouse wheel zooms the timeline around the pointer (or use the − / + buttons and `Ctrl/Cmd + =`, `-`, `0`), and *Fit* shows all bars at once. A Live tab turns the same clips into a scene launcher with next-bar quantised launches.
+
+## Patch
+
+Each track is a small patch of modules: sources (notes, drums, chords, synth voice, sampler, raw code), pattern transforms (speed, euclid, scale, groove, variation, time window for zoom, loop and step), and effects (filter with 24 dB and ladder models, wobble filter, DJ filter, envelope, tempo-synced delay, reverb, drive, waveshaper, phaser, trance gate, transient shaper, pitch shift, colour, sidechain duck, OTT squash). Any knob can be modulated by an LFO; click its value to type an exact one, double-click the knob to reset it. Drag a cable end to another port to rewire it, or onto empty canvas to unplug it. Modules have a preview button. The Synth Voice has pulse width with PWM, vibrato, a pitch envelope, noise and FM envelope, and starting sounds like *Wide pad*, *Zap bass*, *PWM strings*, *Reese bass*, *Electric piano* or *FM bell*, and shows only the controls the chosen sound reacts to.
+
+## Edit clips
+
+A drum step sequencer with steps from 1/64 to a whole bar, straight, dotted or triplet, plus probability, random choice, repeats, and per-lane volume and mute. Open a drum lane in the piano roll to tune its hits, or add a synth lane (sawtooth, square, triangle, sine, supersaw, pulse) to play a short synth line inside a drum clip (stack notes on one step for a chord, which shares one length); the roll previews notes with the lane's own sound. The piano roll has Draw, Paint, Select, Slice and Chord tools, the same step lengths (changing them leaves notes where they are), a velocity lane, scale highlighting and 1, 2 or 4 bar loops. Ctrl/Cmd + mouse wheel over the grid (or *Rows* in the toolbar) changes the row height. Double-click a clip and it opens straight in the editor. A clip in *Track Patch* mode plays the patterns written in the patch; a *Grid* clip starts as a copy of them and then has its own steps, still played through each source's bank and effects. Drag a sample from the browser onto a pad to put it there, onto a lane to swap its sound, or beside the lanes to add one. Drop a MIDI file anywhere in the window, or open one with the project files, to add its parts as tracks you can edit; an empty project also takes its tempo and time signature.
+
+![Step sequencer editing a drum clip](screenshots/clip-editor.png)
+
+![Piano roll on a synth lane with a chord progression stamped across one bar](screenshots/piano-roll.png)
+
+## Mix
+
+Faders read in dB with 0 dB at unity and +6 dB of headroom, plus pan, mute, solo and stereo peak meters in dBFS. The meters show each track's real output, after its reverb, delay and sidechain; the number on top holds the highest peak since Play (click to reset). Envelope times show in ms or s. Faders and knobs respond to MIDI learn, and changes apply while the music plays.
+
+## Find sounds
+
+Browse and search the 1,350 sounds in the default sample packs, preview them, and copy their names. Add your own audio files or any Strudel sample pack (`github:user/repo` or a `strudel.json` URL).
+
+![Sample browser searching for 909 sounds](screenshots/samples.png)
+
+## Read and keep the code
+
+The Strudel panel shows the code for the whole project as you work. Copy it, open it on strudel.cc, export WAV audio, save projects in the browser (`Ctrl/Cmd+S`), or share a song as a link.
+
+## Hydra visuals
+
+In the Strudel panel, open *Output* and pick *Hydra* under Visuals. Start from a sketch, add effects from the menu, or write your own [Hydra](https://hydra.ojack.xyz) code. `H("1 2 4")` steps through values in time with the music, and `a.fft[0]` to `a.fft[3]` follow it from bass to highs. On strudel.cc, `a.fft` listens through the microphone instead.
+
+## Piano roll chords
+
+- **Tools:** `P` / `B` / `E` / `C` / `K` pick Draw, Paint, Select, Slice and Chord.
+- **Chord tool:** stamps a major, minor, seventh, sus, diminished, augmented or power chord on the pitch you press. Drag right to stretch the whole chord.
+- **Scale chords:** with a Scale highlight set, *Scale triad* and *Scale 7th* stack the scale's own notes. Pressing the 2nd degree of C major stamps D minor; a pitch outside the scale stamps nothing.
+- **Inversions:** root position, 1st, 2nd, and 3rd for four-note chords. An inversion moves the lowest tones up an octave; near the top of the roll the whole chord drops an octave instead, so the voicing stays intact.
+- **Progressions:** with a Scale highlight set, type `I V vi IV`, `ii7 V7 I` or `1 6 4 5` and press *Stamp bar* or Enter. Case is ignored, a trailing `7` makes a seventh, and `*2` to `*8` gives a chord a longer share: `I*2 V vi IV`. Chords use the chosen inversion and start on the octave picked in the *Root* menu (the lowest by default).
+- **Span:** in a clip of several bars, the *Span* menu spreads the progression over all bars (*Stamp clip*). A chord that crosses a bar line is struck again at it.
+- **Replace** (on by default) clears the bar first, as one undo step: notes starting in it are removed, and an earlier note is shortened to end at the bar start. Untick it to stamp on top of what is there; tones that already sound are left alone.
+
+Chord type, inversion and progression settings are remembered between sessions.
+
+## Presets
+
+18 demo projects to play, take apart and build on. Each is a full arrangement of three to five tracks with its own patches, so the project menu is also a quick tour of the modules.
+
+| Preset | BPM | What it shows |
+| --- | --- | --- |
+| Midnight Electro | 124 | 24 dB acid bass, pluck arp that follows the chords, pattern and code clips |
+| Polyrhythm Techno | 132 | Five over sixteen rims, euclidean FM percussion, ladder-filter acid line ducked by the kick |
+| Ambient Chords | 88 | Phased pad, glass-key melody over four chords |
+| Lo-Fi Study Beat | 82 | Swung drums with ghost snares, tape crush, Rhodes ii-V-I, walking bass and pluck |
+| Deep House Night | 122 | 909 groove with shaker accents, syncopated stabs, pad ducked by the kick |
+| Liquid Drum & Bass | 174 | Two-step break with ghost notes, wobble-filtered Reese bass, strings |
+| Trap 808 | 140 | Triplet hat rolls, 808 sub with pitch drop, music box hook |
+| Synthwave Drive | 100 | LinnDrum with tom fill, octave bass, pulse arp and lead melody |
+| Dub Techno Haze | 118 | Phased chord stabs into long synced echoes |
+| Ambient Drone | 70 | Pad, choir and a slow celesta melody, no drums |
+| Big Beat Breaks | 130 | Break with ghost snares and stutter fill, waveshaper bass, vowel lead |
+| Minimal Techno | 128 | Euclidean rims, FM bleeps, rolling bass ducked by the kick |
+| UK Garage 2-Step | 132 | Skippy kick, rim ghosts, organ stabs, wobble sub, vowel chops |
+| Afro Polyrhythms | 120 | Tom call over euclid 7/12, son clave, kalimba, log bass |
+| Neo Soul Session | 88 | Laid-back kit, Rhodes comping with a soft gate, finger bass, sax |
+| Chiptune Quest | 150 | Bitcrushed drums, pulse lead with an answering phrase, fast arp |
+| Roots Dub | 75 | One drop with triplet hats, guitar skank, dub bass, melodica |
+| Industrial EBM | 125 | TR-707 metal, hard-clipped sequencer bass, hoover hits |
+
+Loading a preset replaces the open project; save your own work in **Projects** first. Every preset track is also listed under *Factory chains* in the patcher's **Presets** menu, so you can drop it into another project.
+
+## Keyboard shortcuts
+
+| Key | Action |
+| --- | --- |
+| `Space` | Play / stop |
+| `Home` / `←` / `→` | Go to start / back one bar / forward one bar |
+| `L` | Toggle loop |
+| `1` / `2` | Show patcher / clip editor |
+| `M` | Toggle mixer |
+| `C` | Toggle code panel |
+| `[` / `]` | Previous / next track |
+| `Ctrl/Cmd+B` (or `D`) | Duplicate the selected clip |
+| `Delete` | Delete the selected clip, module or cable |
+| `Ctrl/Cmd+S` | Save the project in this browser |
+| `Ctrl/Cmd+O` | Open a project from a file (native Open dialog in the desktop app) |
+| `Ctrl/Cmd+Shift+S` | Save the project to a file (native Save dialog in the desktop app) |
+| `Ctrl/Cmd+K` | Command palette (every action, searchable) |
+| `Ctrl/Cmd+=` / `-` / `0` | Zoom the timeline in / out / back to 100% |
+
+FL Studio users also get `F5` (patcher), `F6` / `F7` (step sequencer / piano roll) and `F9` (mixer).
+
+Panel dividers can be dragged, or focused and moved with the arrow keys; double-click resets them.

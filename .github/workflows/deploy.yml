@@ -1,4 +1,4 @@
-name: Deploy PatchCycle to GitHub Pages
+name: Deploy Strudel Interface to GitHub Pages
 
 on:
   push:

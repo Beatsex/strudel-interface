@@ -15,5 +15,5 @@ pub fn run() {
             midi::midi_send,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Patchcycle");
+        .expect("error while running Strudel Interface");
 }

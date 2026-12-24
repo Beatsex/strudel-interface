@@ -59,7 +59,7 @@ function compileClipExpression(
     if (!clip.grid) return { expression: 'silence', hasCycle: false };
     const mini = compileGridToMini(clip.grid);
     if (!mini) return { expression: 'silence', hasCycle: false };
-    const res = compileTrackGraph(track, mode, undefined, { kind: clip.grid.kind, mini, layers: compileGridLayers(clip.grid) }, orbits);
+    const res = compileTrackGraph(track, mode, undefined, { kind: clip.grid.kind, mini, layers: compileGridLayers(clip.grid), grid: clip.grid }, orbits);
     for (const w of res.warnings) {
       if (!warnings.includes(w)) warnings.push(w);
     }
@@ -363,7 +363,8 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: R
   ];
 
   const hydra = project.hydraCode?.trim();
-  if (hydra) {
+  // The app shows the sketch itself (hydraView.ts), so a mistake in it cannot stop the music
+  if (hydra && mode === 'clean') {
     headerLines.push('', '// Hydra visuals', 'await initHydra({ detectAudio: true })', hydra);
   }
   if (project.multiChannelOrbits && mode === 'clean') {

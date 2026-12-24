@@ -6,6 +6,7 @@ import { useProjectStore } from '../../store/useProjectStore';
 import type { TrackOutputTarget } from '../../types/project';
 import { HYDRA_EFFECTS, HYDRA_SKETCHES, addHydraEffect } from './hydraHelper';
 import { PatternVisualizer } from './PatternVisualizer';
+import { tr, trNodes } from '../../i18n';
 
 interface OutputPanelProps {
   isPlaying: boolean;
@@ -44,7 +45,7 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({ isPlaying, runtimeCode
     setExportError(null);
     try {
       liveParams.syncFromProject(project);
-      const slug = project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'patchcycle';
+      const slug = project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'strudel-interface';
       await strudelEngine.exportWav(runtimeCode, project.bpm, project.beatsPerCycle, loopLength, slug);
     } catch (err) {
       setExportError(err instanceof Error ? err.message : String(err));
@@ -64,22 +65,22 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({ isPlaying, runtimeCode
   return (
     <div className="flex flex-col gap-3 p-3 text-xs">
       <section className="flex flex-col gap-1.5">
-        <h3 className="text-[11px] font-semibold text-zinc-200">Visuals</h3>
+        <h3 className="text-[11px] font-semibold text-zinc-200">{tr('Visuals')}</h3>
         <PatternVisualizer
           isPlaying={isPlaying}
           trackIds={project.tracks.map((t) => t.id)}
-          hasHydra={Boolean(project.hydraCode?.trim())}
+          hydraCode={project.hydraCode ?? ''}
         />
         <Toggle
-          label="Add visuals to the strudel.cc export"
-          hint="Puts ._punchcard() under every track in the exported code."
+          label={tr('Add visuals to the strudel.cc export')}
+          hint={tr('Puts ._punchcard() under every track in the exported code.')}
           checked={Boolean(project.exportVisuals)}
           onChange={(v) => updateProjectOptions({ exportVisuals: v })}
         />
       </section>
 
       <section className="flex flex-col gap-1.5">
-        <h3 className="text-[11px] font-semibold text-zinc-200">Render</h3>
+        <h3 className="text-[11px] font-semibold text-zinc-200">{tr('Render')}</h3>
         <button
           type="button"
           onClick={() => void handleExportWav()}
@@ -87,16 +88,16 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({ isPlaying, runtimeCode
           className="studio-btn self-start flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-medium text-zinc-100 cursor-pointer disabled:opacity-50"
         >
           {exporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileAudio className="w-3.5 h-3.5" />}
-          <span>{exporting ? 'Rendering…' : `Export WAV (${loopLength} bars)`}</span>
+          <span>{exporting ? tr('Rendering…') : tr('Export WAV ({0} bars)', loopLength)}</span>
         </button>
         <span className="text-[10px] text-zinc-500 leading-snug">
-          Renders the loop range offline. Playback stops while it renders. MIDI and OSC tracks are not in the file.
+          {tr('Renders the loop range offline. Playback stops while it renders. MIDI and OSC tracks are not in the file.')}
         </span>
         {exportError && <span className="text-[10px] text-rose-300">{exportError}</span>}
       </section>
 
       <section className="flex flex-col gap-1.5">
-        <h3 className="text-[11px] font-semibold text-zinc-200">Track outputs</h3>
+        <h3 className="text-[11px] font-semibold text-zinc-200">{tr('Track outputs')}</h3>
         {project.tracks.map((track) => {
           const out = track.output ?? { target: 'audio' as TrackOutputTarget };
           return (
@@ -104,27 +105,27 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({ isPlaying, runtimeCode
               <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: track.color }} />
               <span className="w-20 truncate text-[11px] text-zinc-200">{track.name}</span>
               <select
-                aria-label={`${track.name} output`}
+                aria-label={tr('{0} output', track.name)}
                 value={out.target}
                 onChange={(e) => updateTrackOutput(track.id, { target: e.target.value as TrackOutputTarget })}
                 className={inputClass}
               >
-                <option value="audio" className="bg-[var(--surface-2)]">Audio</option>
-                <option value="midi" className="bg-[var(--surface-2)]">MIDI</option>
-                <option value="osc" className="bg-[var(--surface-2)]">OSC</option>
+                <option value="audio" className="bg-[var(--surface-2)]">{tr('Audio')}</option>
+                <option value="midi" className="bg-[var(--surface-2)]">{tr('MIDI')}</option>
+                <option value="osc" className="bg-[var(--surface-2)]">{tr('OSC')}</option>
               </select>
               {out.target === 'midi' && (
                 <>
                   <input
-                    aria-label={`${track.name} MIDI port`}
+                    aria-label={tr('{0} MIDI port', track.name)}
                     type="text"
                     value={out.midiPort ?? ''}
                     onChange={(e) => updateTrackOutput(track.id, { midiPort: e.target.value })}
-                    placeholder="first port"
+                    placeholder={tr('first port')}
                     className={`${inputClass} w-24`}
                   />
                   <input
-                    aria-label={`${track.name} MIDI channel`}
+                    aria-label={tr('{0} MIDI channel', track.name)}
                     type="number"
                     min={1}
                     max={16}
@@ -139,47 +140,47 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({ isPlaying, runtimeCode
         })}
         {hasMidi && (
           <span className="text-[10px] text-zinc-500 leading-snug">
-            WebMIDI works in Chrome and Edge, not in Safari or on iOS. The browser asks for MIDI access on Play.
+            {tr('WebMIDI works in Chrome and Edge, not in Safari or on iOS. The browser asks for MIDI access on Play.')}
           </span>
         )}
         {hasOsc && (
           <span className="text-[10px] text-zinc-500 leading-snug">
-            OSC needs SuperCollider with SuperDirt and Strudel&apos;s local OSC bridge (`pnpm run osc` in the Strudel repo).
+            {tr('OSC needs SuperCollider with SuperDirt and Strudel\'s local OSC bridge (`pnpm run osc` in the Strudel repo).')}
           </span>
         )}
         <Toggle
-          label="Multi-channel orbits"
-          hint="Orbit N plays on output channels 2N-1 and 2N, for routing tracks into a DAW via an audio interface."
+          label={tr('Multi-channel orbits')}
+          hint={tr('Orbit N plays on output channels 2N-1 and 2N, for routing tracks into a DAW via an audio interface.')}
           checked={Boolean(project.multiChannelOrbits)}
           onChange={handleMultiChannel}
         />
       </section>
 
       <section className="flex flex-col gap-1.5">
-        <h3 className="text-[11px] font-semibold text-zinc-200">Hydra visuals</h3>
+        <h3 className="text-[11px] font-semibold text-zinc-200">{tr('Hydra visuals')}</h3>
         <div className="flex flex-wrap items-center gap-1.5">
           <select
-            aria-label="Start from a Hydra sketch"
-            title="Replaces the code below; Ctrl+Z brings it back"
+            aria-label={tr('Start from a Hydra sketch')}
+            title={tr('Replaces the code below; Ctrl+Z brings it back')}
             value=""
             onChange={(e) => updateProjectOptions({ hydraCode: HYDRA_SKETCHES[Number(e.target.value)].code })}
             className={`${inputClass} min-h-6 w-28 cursor-pointer`}
           >
-            <option value="" disabled>Start from…</option>
+            <option value="" disabled>{tr('Start from…')}</option>
             {HYDRA_SKETCHES.map((sketch, i) => (
-              <option key={sketch.label} value={i} className="bg-[var(--surface-2)]">{sketch.label}</option>
+              <option key={sketch.label} value={i} className="bg-[var(--surface-2)]">{tr(sketch.label)}</option>
             ))}
           </select>
           <select
-            aria-label="Add a Hydra effect"
-            title="Adds the effect before .out()"
+            aria-label={tr('Add a Hydra effect')}
+            title={tr('Adds the effect before .out()')}
             value=""
             onChange={(e) => updateProjectOptions({ hydraCode: addHydraEffect(project.hydraCode ?? '', e.target.value) })}
             className={`${inputClass} min-h-6 w-28 cursor-pointer`}
           >
-            <option value="" disabled>+ Effect</option>
+            <option value="" disabled>{tr('+ Effect')}</option>
             {Object.entries(HYDRA_EFFECTS).map(([group, effects]) => (
-              <optgroup key={group} label={group}>
+              <optgroup key={group} label={tr(group)}>
                 {effects.map((effect) => (
                   <option key={effect} value={effect} className="bg-[var(--surface-2)]">{effect}</option>
                 ))}
@@ -189,16 +190,20 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({ isPlaying, runtimeCode
         </div>
         <textarea
           rows={6}
-          aria-label="Hydra code"
+          aria-label={tr('Hydra code')}
           value={project.hydraCode ?? ''}
           onChange={(e) => updateProjectOptions({ hydraCode: e.target.value })}
           spellCheck={false}
-          placeholder={'osc(10, 0.1, () => a.fft[0] * 4).kaleid(4).out()'}
+          placeholder={tr('osc(10, 0.1, () => a.fft[0] * 4).kaleid(4).out()')}
           className="w-full studio-well border border-white/12 rounded p-1.5 font-mono text-[10px] leading-relaxed text-amber-200 focus:outline-none focus:border-amber-400/70 resize-y"
         />
         <span className="text-[10px] text-zinc-500 leading-snug">
-          Press Play and pick Hydra under Visuals to watch it. <code>H(&quot;1 2 4&quot;)</code> steps through values in time with the music;{' '}
-          <code>a.fft</code> listens through the microphone, so the browser asks for access. Hydra loads from unpkg.com.
+          {trNodes(
+            'Pick Hydra under Visuals to watch it. {0} steps through values in time with the music; {1} to {2} follow the music from bass to highs. On strudel.cc they listen through the microphone. Hydra loads from unpkg.com.',
+            <code>H(&quot;1 2 4&quot;)</code>,
+            <code>a.fft[0]</code>,
+            <code>a.fft[3]</code>,
+          )}
         </span>
       </section>
     </div>

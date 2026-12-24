@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { filterGainDb, logUnit, toPath, unitLog, type FilterKind, type FilterModel, type Pt } from './curves';
 import { useHintStore } from '../../../store/useHintStore';
+import { tr } from '../../../i18n';
 
 interface Props {
   kind: FilterKind;
@@ -42,7 +43,7 @@ export const FilterCurveDisplay: React.FC<Props> = ({ kind, cutoff, resonance, m
     const v = 1 - Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
     const hz = Math.round(unitLog(u, F_LO, F_HI) / 10) * 10;
     const q = Math.round(v * Q_MAX * 5) / 5;
-    useHintStore.getState().setHint({ label: 'Filter curve', value: `${hz} Hz, Q ${q.toFixed(1)}`, tone: 'active' });
+    useHintStore.getState().setHint({ label: tr('Filter curve'), value: `${hz} Hz, Q ${q.toFixed(1)}`, tone: 'active' });
     onChange(Math.max(60, Math.min(8000, hz)), q);
   };
 
@@ -51,7 +52,7 @@ export const FilterCurveDisplay: React.FC<Props> = ({ kind, cutoff, resonance, m
       <svg
         ref={ref}
         role="img"
-        aria-label={`${kind} filter at ${Math.round(cutoff)} Hz, resonance ${resonance.toFixed(1)}. Drag to change.`}
+        aria-label={tr('{0} filter at {1} Hz, resonance {2}. Drag to change.', kind, Math.round(cutoff), resonance.toFixed(1))}
         viewBox={`0 0 ${W} ${H}`}
         className="w-full h-[56px] cursor-crosshair touch-none"
         preserveAspectRatio="none"
@@ -86,9 +87,9 @@ export const FilterCurveDisplay: React.FC<Props> = ({ kind, cutoff, resonance, m
         <circle cx={cx} cy={cy} r={3.5} fill="var(--text-primary)" stroke="var(--accent-amber)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
       </svg>
       <div className="absolute top-1 right-1.5 flex gap-1 pointer-events-none text-[9px] font-mono">
-        <span className="px-1 rounded bg-black/30 text-[var(--text-secondary)]">{model === '12db' ? '12 dB' : model === '24db' ? '24 dB' : 'ladder'}</span>
+        <span className="px-1 rounded bg-black/30 text-[var(--text-secondary)]">{model === '12db' ? '12 dB' : model === '24db' ? '24 dB' : tr('ladder')}</span>
         {kind === 'lpf' && Math.abs(envDepth) > 0.05 && (
-          <span className="px-1 rounded bg-black/30 text-[var(--accent-amber)]">lpenv {envDepth > 0 ? '+' : '−'}{Math.abs(envDepth)}</span>
+          <span className="px-1 rounded bg-black/30 text-[var(--accent-amber)]">{tr('lpenv')} {envDepth > 0 ? '+' : '−'}{Math.abs(envDepth)}</span>
         )}
       </div>
     </div>

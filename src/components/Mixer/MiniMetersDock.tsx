@@ -3,6 +3,7 @@ import { METER_FFT_SIZE } from '../../engine/stripAnalyzers';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useTheme } from '../../theme';
 import { DB_FLOOR, avgDb, correlation, dbToUnit, formatMeterDb, freqToUnit, holdPeak, peakRms, toDb, unitToBin } from '../../engine/meterMath';
+import { tr } from '../../i18n';
 
 const SPEC_LO = -84;
 const SPEC_HI = -6;
@@ -376,19 +377,19 @@ export const MiniMetersDock: React.FC = () => {
 
   return (
     <section
-      aria-label="MiniMeters"
+      aria-label={tr('MiniMeters')}
       className="h-[92px] shrink-0 flex gap-1.5 p-1.5 bg-[var(--surface-1)] border-b border-[var(--border-subtle)] select-none"
     >
-      <canvas ref={waveRef} aria-label="Waveform, coloured by frequency band" className="flex-[2] min-w-0 h-full rounded-sm" />
-      <canvas ref={specRef} aria-label="Spectrum" className="flex-[3] min-w-0 h-full rounded-sm" />
-      <canvas ref={scopeRef} aria-label="Stereometer and phase correlation" className="w-[80px] h-full shrink-0 rounded-sm" />
+      <canvas ref={waveRef} aria-label={tr('Waveform, coloured by frequency band')} className="flex-[2] min-w-0 h-full rounded-sm" />
+      <canvas ref={specRef} aria-label={tr('Spectrum')} className="flex-[3] min-w-0 h-full rounded-sm" />
+      <canvas ref={scopeRef} aria-label={tr('Stereometer and phase correlation')} className="w-[80px] h-full shrink-0 rounded-sm" />
       <div className="w-[96px] h-full shrink-0 flex flex-col gap-1">
-        <canvas ref={levelRef} aria-label="Peak and RMS level in dBFS, left and right" title="P: peak, R: RMS over 300 ms, both in dBFS" className="w-full flex-1 min-h-0 rounded-sm" />
+        <canvas ref={levelRef} aria-label={tr('Peak and RMS level in dBFS, left and right')} title={tr('P: peak, R: RMS over 300 ms, both in dBFS')} className="w-full flex-1 min-h-0 rounded-sm" />
         <button
           ref={clipRef}
           type="button"
-          title="Turns red when the master clips; click to reset"
-          aria-label="Clip indicator, click to reset"
+          title={tr('Turns red when the master clips; click to reset')}
+          aria-label={tr('Clip indicator, click to reset')}
           className="h-3.5 rounded-sm text-[8px] font-bold uppercase leading-none tracking-wide cursor-pointer border border-[var(--border-subtle)] text-[var(--text-muted)] data-[on='1']:bg-red-500 data-[on='1']:text-white data-[on='1']:border-red-300"
         />
       </div>

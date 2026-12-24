@@ -242,6 +242,10 @@ export interface DrumLane {
   id: string;
   /** Sound token. `hh|oh` picks one of the alternatives at random on each hit (mini-notation `|`). */
   sound: string;
+  /** `sound` is a complete sample name from the browser, so the track's drum bank does not apply to it. */
+  ownSound?: boolean;
+  /** Id of the Patch's drum source this lane plays through (its bank and modules); missing means the first one. */
+  source?: string;
   steps: number[];
   /** Per-step play probability (0..1) keyed by absolute step; missing means always (mini-notation `?`). */
   chance?: Record<number, number>;

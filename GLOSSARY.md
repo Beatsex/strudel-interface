@@ -1,4 +1,4 @@
-# PatchCycle
+# Strudel Interface
 
 A browser-based DAW and modular pattern environment powered by Strudel.
 

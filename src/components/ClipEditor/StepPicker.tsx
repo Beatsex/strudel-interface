@@ -1,6 +1,7 @@
 import React from 'react';
 import { NOTE_VALUES, noteValueLabel, resolutionOf, type NoteValue, type StepFeel } from '../../compiler/resolution';
 import { hintProps } from '../../tooltips';
+import { tr } from '../../i18n';
 
 const FEELS: Array<{ id: StepFeel; label: string; hint: string }> = [
   { id: 'straight', label: 'Straight', hint: 'Even steps' },
@@ -22,22 +23,22 @@ interface StepPickerProps {
 /** Step length from 1 bar to 1/64, straight, dotted or triplet. */
 export const StepPicker: React.FC<StepPickerProps> = ({ value, feel, onPick }) => (
   <div className="flex flex-wrap items-center gap-2">
-    <span className="text-[10px] font-semibold text-zinc-400">Step</span>
-    <div role="group" aria-label="Step length" className="flex items-center studio-well rounded p-0.5">
+    <span className="text-[10px] font-semibold text-zinc-400">{tr('Step')}</span>
+    <div role="group" aria-label={tr('Step length')} className="flex items-center studio-well rounded p-0.5">
       {NOTE_VALUES.map((v) => (
         <button
           key={v}
           type="button"
           aria-pressed={value === v}
           onClick={() => onPick(v, feel)}
-          {...hintProps(`Step length ${noteValueLabel(v)}`, { value: `${resolutionOf(v, feel).stepsPerBar} per bar` })}
+          {...hintProps(tr('Step length {0}', tr(noteValueLabel(v))), { value: tr('{0} per bar', resolutionOf(v, feel).stepsPerBar) })}
           className={buttonClass(value === v)}
         >
-          {noteValueLabel(v)}
+          {tr(noteValueLabel(v))}
         </button>
       ))}
     </div>
-    <div role="group" aria-label="Step feel" className="flex items-center studio-well rounded p-0.5">
+    <div role="group" aria-label={tr('Step feel')} className="flex items-center studio-well rounded p-0.5">
       {FEELS.map((f) => (
         <button
           key={f.id}
@@ -45,10 +46,10 @@ export const StepPicker: React.FC<StepPickerProps> = ({ value, feel, onPick }) =
           aria-pressed={feel === f.id}
           disabled={value === 1}
           onClick={() => onPick(value, f.id)}
-          {...hintProps(`${f.label} steps`, { shortcut: f.hint })}
+          {...hintProps(tr('{0} steps', tr(f.label)), { shortcut: tr(f.hint) })}
           className={buttonClass(feel === f.id)}
         >
-          {f.label}
+          {tr(f.label)}
         </button>
       ))}
     </div>

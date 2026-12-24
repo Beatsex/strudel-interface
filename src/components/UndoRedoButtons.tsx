@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { Redo2, Undo2 } from 'lucide-react';
 import { redo, undo, useHistoryStore } from '../store/history';
+import { tr } from '../i18n';
 
 const btn =
   'studio-btn p-1.5 rounded text-zinc-300 hover:text-white cursor-pointer disabled:opacity-35 disabled:cursor-default';
@@ -27,10 +28,10 @@ export const UndoRedoButtons: React.FC = () => {
 
   return (
     <>
-      <button id="undo-btn" type="button" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)" aria-label="Undo" className={btn}>
+      <button id="undo-btn" type="button" onClick={undo} disabled={!canUndo} title={tr('Undo (Ctrl+Z)')} aria-label={tr('Undo')} className={btn}>
         <Undo2 className="w-3.5 h-3.5" />
       </button>
-      <button id="redo-btn" type="button" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo" className={btn}>
+      <button id="redo-btn" type="button" onClick={redo} disabled={!canRedo} title={tr('Redo (Ctrl+Shift+Z)')} aria-label={tr('Redo')} className={btn}>
         <Redo2 className="w-3.5 h-3.5" />
       </button>
     </>

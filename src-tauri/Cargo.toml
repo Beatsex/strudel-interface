@@ -1,12 +1,12 @@
 [package]
-name = "patchcycle"
+name = "strudel-interface"
 version = "0.1.0"
-description = "Patchcycle desktop shell"
+description = "Strudel Interface desktop shell"
 license = "AGPL-3.0-or-later"
 edition = "2021"
 
 [lib]
-name = "patchcycle_lib"
+name = "strudel_interface_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

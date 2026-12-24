@@ -11,7 +11,7 @@ use midir::{Ignore, MidiInput, MidiInputConnection, MidiOutput, MidiOutputConnec
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 
-const CLIENT_NAME: &str = "Patchcycle";
+const CLIENT_NAME: &str = "Strudel Interface";
 
 #[derive(Default)]
 pub struct MidiState {
@@ -84,7 +84,7 @@ pub fn midi_open_input(app: AppHandle, state: State<'_, MidiState>, id: String) 
     let conn = input
         .connect(
             &port,
-            "patchcycle-in",
+            "strudel-interface-in",
             move |timestamp_us, bytes, _| {
                 let _ = app.emit(
                     "midi://message",
@@ -120,7 +120,7 @@ pub fn midi_open_output(state: State<'_, MidiState>, id: String) -> Result<(), S
     let port = output
         .find_port_by_id(id.clone())
         .ok_or_else(|| format!("MIDI output {id} is not available"))?;
-    let conn = output.connect(&port, "patchcycle-out").map_err(err)?;
+    let conn = output.connect(&port, "strudel-interface-out").map_err(err)?;
     open.insert(id, conn);
     Ok(())
 }

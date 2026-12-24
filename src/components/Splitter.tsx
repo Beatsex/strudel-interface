@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { tr } from '../i18n';
 
 /** Panel sizes are a per-browser preference, so they live in localStorage, never in the shared project. */
 const LAYOUT_KEY = 'patchcycle.layout.v1';
@@ -91,7 +92,7 @@ export const Splitter: React.FC<SplitterProps> = ({ orientation, label, value, m
       aria-valuenow={Math.round(value)}
       aria-valuemin={min}
       aria-valuemax={Math.round(Math.max(min, max))}
-      title={`${label}: drag to resize, double-click to reset`}
+      title={tr('{0}: drag to resize, double-click to reset', label)}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
