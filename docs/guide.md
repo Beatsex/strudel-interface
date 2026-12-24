@@ -32,7 +32,7 @@ Browse and search the 1,350 sounds in the default sample packs, preview them, an
 
 The Strudel panel shows the code for the whole project as you work. The selected clip's part is marked, and notes light up as they sound. Copy it, open it on strudel.cc, save projects in the browser (`Ctrl/Cmd+S`), or share a song as a link. The waveform button next to Save in the top bar exports the loop range as a WAV file.
 
-The *A* and *B* buttons above the deck hold two versions of the project to compare by ear. Pressing an empty one stores the current version, pressing a filled one switches to it without stopping the music, and the button beside them replaces a stored version. *Changed* means that what you hear is stored as neither. Both versions are kept with projects saved in the browser; share links and exported JSON leave them out.
+The *A* and *B* buttons above the deck hold two versions of the project to compare by ear. Pressing an empty one stores the current version, pressing a filled one switches to it without stopping the music, and the button beside them replaces a stored version. *Changed* means that what you hear is stored as neither. Name, samples and loop range are shared by both. Both versions are kept with projects saved in the browser; share links and exported JSON leave them out.
 
 ## Hydra visuals
 

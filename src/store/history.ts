@@ -61,8 +61,11 @@ function restore(step: Step) {
 /** Puts another version of the open project in its place, as an undo step of its own. */
 export function switchVersion(version: ProjectDocument) {
   const { project, openId, snapshots } = useProjectStore.getState();
+  const { id, name, loopEnabled, loopStart, loopEnd } = project;
+  // The loop stays, which keeps the position, unless the version is too short for it
+  const loop = loopEnd <= version.totalBars ? { loopEnabled, loopStart, loopEnd } : {};
   lastPushAt = 0;
-  applyStep({ project: { ...version, id: project.id, name: project.name }, openId, snapshots });
+  applyStep({ project: { ...version, id, name, ...loop }, openId, snapshots });
   lastPushAt = 0;
 }
 

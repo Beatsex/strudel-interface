@@ -26,10 +26,14 @@ export const AutosaveWarning: React.FC = () => {
       className="shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1 text-[11px] bg-rose-500/15 border-t border-rose-500/35 text-rose-200"
     >
       <span>{lost}</span>
-      <button type="button" onClick={download} className="studio-btn px-2 py-0.5 rounded font-medium text-zinc-100 cursor-pointer">
-        {tr('Download project (JSON)')}
-      </button>
-      <LocalFilesNote />
+      {failed === 'project' && (
+        <>
+          <button type="button" onClick={download} className="studio-btn px-2 py-0.5 rounded font-medium text-zinc-100 cursor-pointer">
+            {tr('Download project (JSON)')}
+          </button>
+          <LocalFilesNote />
+        </>
+      )}
       {exportFailed && <span>{tr('Could not save project file')}</span>}
     </div>
   );

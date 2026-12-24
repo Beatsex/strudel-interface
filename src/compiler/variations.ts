@@ -41,7 +41,8 @@ function vary<T>(hits: Hit<T>[], kind: Variation, perBar: number, bars: number):
       const half = Math.floor((next - step) / 2);
       // Counted from the end, so that the bar leads into the next one
       if (half < 1 || (onsets.length - 1 - i) % 2 === 1) return group;
-      return group.flatMap((h) => [
+      // A note held under the next ones stays: cut short, it would leave a hole
+      return group.flatMap((h) => h.length > next - step ? [h] : [
         { ...h, length: Math.min(h.length, half) },
         { ...h, step: step + half, length: Math.min(h.length, next - step - half) },
       ]);
