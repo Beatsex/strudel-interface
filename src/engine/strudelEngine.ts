@@ -421,7 +421,9 @@ class StrudelEngine {
     let value: Record<string, unknown>;
     let duration: number;
     if (params.kind === 'drums') {
-      value = { s: token, gain: 0.8, orbit };
+      // `bd:3` is sample 3 of bd; only Strudel's s() splits that by itself
+      const [sound, n] = token.split(':');
+      value = { s: sound, gain: 0.8, orbit, ...(n ? { n: Number(n) } : {}) };
       if (params.bank?.trim()) value.bank = params.bank.trim();
       if (params.note?.trim()) value.note = params.note.trim();
       value = withoutMissingBank(value);

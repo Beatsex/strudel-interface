@@ -749,7 +749,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   }, [ghosts]);
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-hidden select-none" onKeyDown={onRollKey}>
+    <div className="flex-1 flex flex-col min-h-[320px] overflow-hidden select-none" onKeyDown={onRollKey}>
       {/* Toolbar */}
       <div className="shrink-0 px-3 py-1.5 bg-[var(--surface-1)] border-b border-transparent flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-3">
@@ -956,7 +956,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
             {preview ? `note("${preview}")` : tr('empty')}
           </code>
           )}
-          <span className="text-[10px] text-zinc-500 hidden xl:inline">
+          <span title={tr(tools.find((t) => t.id === tool)?.hint ?? '')} className="min-w-0 truncate text-[10px] text-zinc-500">
             {tr(tools.find((t) => t.id === tool)?.hint ?? '')}. {tr('Right-click or right-drag erases notes.')}
           </span>
           <button

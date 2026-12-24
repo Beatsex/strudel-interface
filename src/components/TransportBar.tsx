@@ -148,7 +148,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             <img src={LOGO} alt="" className="w-7 h-7" />
           </div>
           {/* Brand text stays for screen readers but frees header width below xl. */}
-          <div className="leading-tight sr-only xl:not-sr-only">
+          <div className="leading-tight sr-only min-[1400px]:not-sr-only">
             <h1 className="text-xs font-semibold text-zinc-100">
               {tr('Strudel Interface')}
             </h1>
@@ -191,6 +191,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             type="button"
             onClick={handleExportJson}
             title={tr('Save project JSON')}
+            aria-label={tr('Save project JSON')}
             className="studio-btn p-1.5 rounded text-zinc-300 hover:text-white cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
@@ -358,6 +359,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           id="mixer-toggle-btn"
           type="button"
           title={tr('Mixer')}
+          aria-pressed={showMixer}
           onClick={toggleMixer}
           className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
             showMixer
@@ -366,13 +368,14 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           }`}
         >
           <Sliders className="w-3.5 h-3.5" />
-          <span className="hidden xl:inline">{tr('Mixer')}</span>
+          <span className="hidden min-[1400px]:inline">{tr('Mixer')}</span>
         </button>
 
         <button
           id="strudel-toggle-btn"
           type="button"
           title={tr('Strudel code')}
+          aria-pressed={showCodeInspector}
           onClick={toggleCodeInspector}
           className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
             showCodeInspector
@@ -381,7 +384,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           }`}
         >
           <Code2 className="w-3.5 h-3.5" />
-          <span className="hidden xl:inline">{tr('Strudel')}</span>
+          <span className="hidden min-[1400px]:inline">{tr('Strudel')}</span>
         </button>
       </div>
     </header>

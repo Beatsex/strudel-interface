@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useMenu } from '../useMenu';
+import React, { useMemo, useState } from 'react';
+import { roomBelow, useDismiss, useMenu } from '../useMenu';
 import { Boxes, ChevronDown, Library, Plus, Save, Trash2 } from 'lucide-react';
 import { useProjectStore } from '../../store/useProjectStore';
 import {
@@ -32,16 +32,7 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({ track, selectedNod
   const [name, setName] = useState('');
   const [filter, setFilter] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const ref = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as globalThis.Node)) setOpen(false);
-    };
-    window.addEventListener('mousedown', close);
-    return () => window.removeEventListener('mousedown', close);
-  }, [open]);
+  const ref = useDismiss<HTMLDivElement>(open, setOpen);
 
   const commit = (next: UserPreset[]) => {
     if (!saveUserPresets(next)) {
@@ -113,7 +104,7 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({ track, selectedNod
       </button>
 
       {open && (
-        <div className="absolute right-0 top-8 z-50 w-[300px] max-h-[70vh] overflow-y-auto rounded-lg studio-module border border-transparent p-2.5 flex flex-col gap-2.5 text-xs">
+        <div style={{ maxHeight: roomBelow(ref.current) }} className="absolute right-0 top-8 z-50 w-[300px] overflow-y-auto rounded-lg studio-module border border-transparent p-2.5 flex flex-col gap-2.5 text-xs">
           <div className="flex flex-col gap-1.5">
             <input
               value={name}

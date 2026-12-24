@@ -8,7 +8,7 @@ import { strudelEngine } from '../../engine/strudelEngine';
 import { useProjectStore } from '../../store/useProjectStore';
 import { useViewStore } from '../../store/useViewStore';
 import { hintProps } from '../../tooltips';
-import { createDefaultGrid, detectTrackGridKind, type ClipGrid, type GridKind } from '../../types/project';
+import { CLIP_MODE_LABELS, createDefaultGrid, detectTrackGridKind, type ClipGrid, type GridKind } from '../../types/project';
 import { LanePianoRoll } from './LanePianoRoll';
 import { PianoRoll } from './PianoRoll';
 import { ghostNotesFor } from './rollMath';
@@ -226,9 +226,11 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
     });
   };
 
+  const modeLabel = tr(CLIP_MODE_LABELS[clip.mode]);
+
   return (
     <div
-      className="flex-1 flex flex-col min-h-0 bg-[var(--surface-well)]"
+      className="flex-1 flex flex-col min-h-0 overflow-y-auto bg-[var(--surface-well)]"
       onKeyDown={(e) => {
         if (e.key !== 'Escape' || !openLane || e.defaultPrevented) return;
         if (e.target instanceof HTMLElement && e.target.closest('input, select, textarea')) return;
@@ -395,7 +397,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
           </div>
         ) : (
           <span className="text-[10px] text-zinc-500">
-            {tr('Mode:')} {clip.mode}
+            {tr('Mode:')} {modeLabel}
           </span>
         )}
       </div>
@@ -410,7 +412,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
                   ? '{0} is in {1} mode. Convert it to a visual Grid to edit it in the Step Sequencer.'
                   : '{0} is in {1} mode. Convert it to a visual Grid to edit it in the Piano Roll.',
                 <strong className="text-zinc-100">{clip.name}</strong>,
-                <span className="font-mono text-amber-300">{clip.mode}</span>,
+                <span className="font-mono text-amber-300">{modeLabel}</span>,
               )}
             </div>
           ) : (

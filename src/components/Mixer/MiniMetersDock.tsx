@@ -4,6 +4,7 @@ import { strudelEngine } from '../../engine/strudelEngine';
 import { useTheme } from '../../theme';
 import { DB_FLOOR, avgDb, correlation, dbToUnit, formatMeterDb, freqToUnit, holdPeak, peakRms, toDb, unitToBin } from '../../engine/meterMath';
 import { tr } from '../../i18n';
+import { METER_PRESETS, useViewStore } from '../../store/useViewStore';
 
 const SPEC_LO = -84;
 const SPEC_HI = -6;
@@ -79,6 +80,9 @@ export function levelColor(db: number): string {
  */
 export const MiniMetersDock: React.FC = () => {
   const theme = useTheme();
+  const presetId = useViewStore((s) => s.meterPreset);
+  const { shows, tall } = METER_PRESETS.find((p) => p.id === presetId)!;
+  const has = (meter: string) => shows.some((m) => m === meter);
   const waveRef = useRef<HTMLCanvasElement>(null);
   const specRef = useRef<HTMLCanvasElement>(null);
   const scopeRef = useRef<HTMLCanvasElement>(null);
@@ -378,11 +382,11 @@ export const MiniMetersDock: React.FC = () => {
   return (
     <section
       aria-label={tr('MiniMeters')}
-      className="h-[92px] shrink-0 flex gap-1.5 p-1.5 bg-[var(--surface-1)] border-b border-[var(--border-subtle)] select-none"
+      className={`${tall ? 'h-[min(180px,20vh)]' : 'h-[92px]'} shrink-0 flex gap-1.5 p-1.5 bg-[var(--surface-1)] border-b border-[var(--border-subtle)] select-none`}
     >
-      <canvas ref={waveRef} aria-label={tr('Waveform, coloured by frequency band')} className="flex-[2] min-w-0 h-full rounded-sm" />
-      <canvas ref={specRef} aria-label={tr('Spectrum')} className="flex-[3] min-w-0 h-full rounded-sm" />
-      <canvas ref={scopeRef} aria-label={tr('Stereometer and phase correlation')} className="w-[80px] h-full shrink-0 rounded-sm" />
+      {has('wave') && <canvas ref={waveRef} aria-label={tr('Waveform, coloured by frequency band')} className="flex-[2] min-w-0 h-full rounded-sm" />}
+      {has('spectrum') && <canvas ref={specRef} aria-label={tr('Spectrum')} className="flex-[3] min-w-0 h-full rounded-sm" />}
+      {has('stereo') && <canvas ref={scopeRef} aria-label={tr('Stereometer and phase correlation')} className={`${tall ? 'w-[180px]' : 'w-[80px]'} h-full shrink-0 rounded-sm`} />}
       <div className="w-[96px] h-full shrink-0 flex flex-col gap-1">
         <canvas ref={levelRef} aria-label={tr('Peak and RMS level in dBFS, left and right')} title={tr('P: peak, R: RMS over 300 ms, both in dBFS')} className="w-full flex-1 min-h-0 rounded-sm" />
         <button

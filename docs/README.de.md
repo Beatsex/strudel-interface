@@ -42,7 +42,7 @@ Ohne Installation, ohne Konto.
 | **Klänge** | 1.350 Klänge zum Durchsuchen, dazu eigene Audiodateien und Strudel-Sample-Pakete |
 | **Visuals** | Hydra-Grafiken, die auf die Musik reagieren |
 | **Import und Export** | MIDI-Dateien hinein; WAV, Links zum Teilen und Strudel-Code heraus |
-| **Sprachen** | Englisch, Deutsch, Spanisch und Französisch, im Menü neben den Themes |
+| **Sprachen** | Englisch, Deutsch, Spanisch und Französisch, im Menü *Ansicht* |
 
 **Module zu einem Klang verbinden**
 
@@ -58,7 +58,7 @@ Ohne Installation, ohne Konto.
 
 ## Themes
 
-Graphite (Bild oben) und vier weitere, im Theme-Menü über dem Patcher.
+Graphite (Bild oben) und vier weitere, im Menü *Ansicht* über dem Patcher.
 
 | Studio Grey | Night Steel |
 | --- | --- |

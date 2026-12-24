@@ -1,9 +1,9 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { Copy, Trash2, X } from 'lucide-react';
 import { describeResolution, gridResolution } from '../../compiler/resolution';
-import { gridFromClip } from '../../compiler/seedGrid';
+import { extractClipSourcePattern, gridFromClip } from '../../compiler/seedGrid';
 import { useProjectStore } from '../../store/useProjectStore';
-import type { ClipMode, TimelineClip, Track } from '../../types/project';
+import { CLIP_MODE_LABELS, detectTrackGridKind, type ClipMode, type TimelineClip, type Track } from '../../types/project';
 import { tr, trNodes } from '../../i18n';
 
 interface ClipInspectorBarProps {
@@ -16,10 +16,12 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
   const deleteClip = useProjectStore((s) => s.deleteClip);
   const duplicateClip = useProjectStore((s) => s.duplicateClip);
   const selectClip = useProjectStore((s) => s.selectClip);
-  const patchGrid = useMemo(() => gridFromClip(track, { ...clip, mode: 'track' }), [track, clip]);
+  const bottomTab = useProjectStore((s) => s.bottomTab);
+  const asPatch = { ...clip, mode: 'track' as const };
 
   return (
-    <div className="studio-chassis border-t border-transparent px-3 py-2 flex flex-wrap items-center gap-3 text-xs">
+    <div className="studio-chassis border-t border-transparent px-3 py-2 flex items-start gap-2 text-xs">
+      <div className="flex-1 min-w-0 flex flex-wrap items-center gap-2">
       <div className="flex items-center gap-2">
         <span
           className="w-2.5 h-2.5 rounded-sm shrink-0"
@@ -32,7 +34,7 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
           type="text"
           value={clip.name}
           onChange={(e) => updateClip(track.id, clip.id, { name: e.target.value })}
-          className="w-32 studio-well border border-white/12 rounded px-2 py-0.5 text-xs text-zinc-100 focus:outline-none focus:border-amber-400/70"
+          className="w-28 studio-well border border-white/12 rounded px-2 py-0.5 text-xs text-zinc-100 focus:outline-none focus:border-amber-400/70"
         />
       </div>
 
@@ -40,12 +42,12 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
       <div className="flex items-center studio-well border border-transparent rounded p-0.5 gap-0.5">
         {(
           [
-            ['track', 'Track Patch', 'Plays the patterns written in the Patch. Editing them changes every clip in this mode.'],
-            ['pattern', 'Pattern Override', 'Plays its own mini-notation through the Patch\'s sound and effects.'],
-            ['grid', 'Grid', 'Plays its own steps or notes through the Patch\'s sound and effects. Starts as a copy of what the clip plays now.'],
-            ['code', 'Raw Strudel Code', 'Plays its own Strudel code and skips the Patch.'],
-          ] as Array<[ClipMode, string, string]>
-        ).map(([modeKey, label, about]) => (
+            ['track', 'Plays the patterns written in the Patch. Editing them changes every clip in this mode.'],
+            ['pattern', 'Plays its own mini-notation through the Patch\'s sound and effects.'],
+            ['grid', 'Plays its own steps or notes through the Patch\'s sound and effects. Starts as a copy of what the clip plays now.'],
+            ['code', 'Plays its own Strudel code and skips the Patch.'],
+          ] as Array<[ClipMode, string]>
+        ).map(([modeKey, about]) => (
           <button
             key={modeKey}
             type="button"
@@ -58,7 +60,7 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
                 : 'text-zinc-400 hover:text-zinc-100 border border-transparent'
             }`}
           >
-            {tr(label)}
+            {tr(CLIP_MODE_LABELS[modeKey])}
           </button>
         ))}
       </div>
@@ -66,21 +68,25 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
       {/* Mode-specific inline editor */}
       {clip.mode === 'grid' && (
         <div className="flex items-center gap-2 flex-1">
-          <span className="text-[11px] text-emerald-300 whitespace-nowrap">
-            {tr('Visual Grid')}{clip.grid?.kind === 'drums' && tr(', {0} steps', describeResolution(gridResolution(clip.grid)).label)}
-          </span>
-          <button
-            type="button"
-            onClick={() => useProjectStore.getState().openClipEditor(track.id, clip.id)}
-            className="studio-btn px-2 py-0.5 rounded text-[11px] font-medium whitespace-nowrap text-emerald-300 hover:text-emerald-200 cursor-pointer"
-          >
-            {tr('Open Clip Editor')}
-          </button>
-          {patchGrid.source && (
+          {clip.grid?.kind === 'drums' && (
+            <span className="text-[11px] text-emerald-300 whitespace-nowrap">
+              {tr('{0} steps', describeResolution(gridResolution(clip.grid)).label)}
+            </span>
+          )}
+          {bottomTab !== 'clip' && (
+            <button
+              type="button"
+              onClick={() => useProjectStore.getState().openClipEditor(track.id, clip.id)}
+              className="studio-btn px-2 py-0.5 rounded text-[11px] font-medium whitespace-nowrap text-emerald-300 hover:text-emerald-200 cursor-pointer"
+            >
+              {tr('Open Clip Editor')}
+            </button>
+          )}
+          {extractClipSourcePattern(track, asPatch, detectTrackGridKind(track)) && (
             <button
               type="button"
               title={tr('Replace this clip\'s steps with the patterns in the Patch (undo brings them back)')}
-              onClick={() => updateClip(track.id, clip.id, { grid: patchGrid.grid })}
+              onClick={() => updateClip(track.id, clip.id, { grid: gridFromClip(track, asPatch).grid })}
               className="studio-btn px-2 py-0.5 rounded text-[11px] font-medium whitespace-nowrap text-zinc-300 hover:text-zinc-100 cursor-pointer"
             >
               {tr('Copy from Patch')}
@@ -126,8 +132,10 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
         </span>
       )}
 
+      </div>
+
       {/* Actions */}
-      <div className="flex items-center gap-1 ml-auto">
+      <div className="flex items-center gap-1 shrink-0">
         <button
           type="button"
           onClick={() => duplicateClip(track.id, clip.id)}

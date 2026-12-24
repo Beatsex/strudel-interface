@@ -3,8 +3,7 @@ import { Command, Grid3X3, Radio, Workflow } from 'lucide-react';
 import { compileLiveRuntime, compileProject } from './compiler/compileProject';
 import { ClipEditorDeck } from './components/ClipEditor/ClipEditorDeck';
 import { CommandPalette, OPEN_PALETTE_EVENT } from './components/CommandPalette';
-import { THEMES, applyTheme, parseTheme, useTheme } from './theme';
-import { hintProps, setTooltips, useTooltips } from './tooltips';
+import { ViewMenu } from './components/ViewMenu';
 import { PANEL_DEFAULTS, Splitter, clamp, usePanelSizes, useViewport } from './components/Splitter';
 import { SceneLaunchGrid } from './components/Live/SceneLaunchGrid';
 import { CodeInspectorDrawer } from './components/CodeInspector/CodeInspectorDrawer';
@@ -21,7 +20,7 @@ import { useLiveStore } from './store/useLiveStore';
 import { useProjectStore } from './store/useProjectStore';
 import { SmartBrowserDock } from './components/Browser/SmartBrowserDock';
 import { BROWSER_WIDTH, useViewStore } from './store/useViewStore';
-import { tr, LANGUAGES, setLanguage, useLanguage } from './i18n';
+import { tr, useLanguage } from './i18n';
 
 export const App: React.FC = () => {
   const project = useProjectStore((s) => s.project);
@@ -113,16 +112,14 @@ export const App: React.FC = () => {
   const selectedTrackCompiled = compiled.tracks.find((t) => t.trackId === selectedTrackId);
 
   const [sizes, setSize] = usePanelSizes();
-  const theme = useTheme();
   const language = useLanguage();
-  const showTips = useTooltips();
   const showMiniMeters = useViewStore((s) => s.showMiniMeters);
   const showBrowser = useViewStore((s) => s.showBrowser);
   const storedBrowserWidth = useViewStore((s) => s.browserWidth);
   const setBrowserWidth = useViewStore((s) => s.setBrowserWidth);
   const viewport = useViewport();
   // Limits keep every panel usable: the deck below the arrangement and the editing area left of the docks never collapse.
-  const arrangementLimits = { min: 140, max: viewport.h - 48 - 260 };
+  const arrangementLimits = { min: 140, max: viewport.h - 48 - 400 };
   const browserLimits = { min: BROWSER_WIDTH.min, max: Math.min(BROWSER_WIDTH.max, viewport.w - 560 - 200) };
   const browserWidth = showBrowser ? clamp(storedBrowserWidth, browserLimits.min, browserLimits.max) : 0;
   const codeLimits = { min: 260, max: Math.min(720, viewport.w - 560 - browserWidth - (showMixer ? 200 : 0)) };
@@ -188,11 +185,13 @@ export const App: React.FC = () => {
               {/* Deck Tab Strip */}
               <nav
                 aria-label={tr('Workspace Deck')}
-                className="h-8 shrink-0 bg-[var(--surface-0)] border-b border-transparent px-3 flex items-stretch gap-1 select-none overflow-hidden whitespace-nowrap [&>button]:shrink-0"
+                className="h-8 shrink-0 bg-[var(--surface-0)] border-b border-transparent px-3 flex items-stretch gap-1 select-none whitespace-nowrap"
               >
+                <div className="flex-1 min-w-0 flex items-stretch gap-1 overflow-x-auto overflow-y-hidden [&>button]:shrink-0">
                 <button
                   id="tab-patch"
                   type="button"
+                  aria-pressed={bottomTab === 'patch'}
                   onClick={() => setBottomTab('patch')}
                   className={`relative flex items-center gap-1.5 px-3 text-[11px] font-semibold transition-colors cursor-pointer ${
                     bottomTab === 'patch'
@@ -209,6 +208,7 @@ export const App: React.FC = () => {
                 <button
                   id="tab-clip"
                   type="button"
+                  aria-pressed={bottomTab === 'clip'}
                   onClick={() => setBottomTab('clip')}
                   className={`relative flex items-center gap-1.5 px-3 text-[11px] font-semibold transition-colors cursor-pointer ${
                     bottomTab === 'clip'
@@ -225,6 +225,7 @@ export const App: React.FC = () => {
                 <button
                   id="tab-live"
                   type="button"
+                  aria-pressed={bottomTab === 'live'}
                   onClick={() => setBottomTab('live')}
                   className={`relative flex items-center gap-1.5 px-3 text-[11px] font-semibold transition-colors cursor-pointer ${
                     bottomTab === 'live'
@@ -238,62 +239,8 @@ export const App: React.FC = () => {
                     <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-amber-400" />
                   )}
                 </button>
-                <button
-                  type="button"
-                  aria-pressed={showTips}
-                  onClick={() => setTooltips(!showTips)}
-                  title={tr('Show plain-language hints when you hover over a control')}
-                  className={`ml-auto self-center px-2 py-0.5 rounded text-[11px] cursor-pointer focus-visible:outline focus-visible:outline-amber-400 ${
-                    showTips ? 'text-zinc-300' : 'text-zinc-500 hover:text-zinc-200'
-                  }`}
-                >
-                  {tr('Hover tips')} {showTips ? tr('on') : tr('off')}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={showMiniMeters}
-                  onClick={() => useViewStore.getState().toggleMiniMeters()}
-                  {...hintProps(tr('MiniMeters: waveform, spectrum and stereo field of the master output'), { shortcut: tr('Alt+M') })}
-                  className={`self-center px-2 py-0.5 rounded text-[11px] cursor-pointer focus-visible:outline focus-visible:outline-amber-400 ${
-                    showMiniMeters ? 'text-zinc-300' : 'text-zinc-500 hover:text-zinc-200'
-                  }`}
-                >
-                  {tr('Meters')} {showMiniMeters ? tr('on') : tr('off')}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={showBrowser}
-                  onClick={() => useViewStore.getState().toggleBrowser()}
-                  {...hintProps(tr('Browser dock: samples, presets and modules'), { shortcut: tr('Alt+B') })}
-                  className={`self-center px-2 py-0.5 rounded text-[11px] cursor-pointer focus-visible:outline focus-visible:outline-amber-400 ${
-                    showBrowser ? 'text-zinc-300' : 'text-zinc-500 hover:text-zinc-200'
-                  }`}
-                >
-                  {tr('Browser')}
-                </button>
-                <select
-                  aria-label={tr('Theme')}
-                  title={tr('Theme')}
-                  value={theme}
-                  onChange={(e) => applyTheme(parseTheme(e.target.value))}
-                  className="self-center w-[74px] bg-transparent text-[11px] text-zinc-500 hover:text-zinc-200 rounded px-1 py-0.5 cursor-pointer focus-visible:outline focus-visible:outline-amber-400"
-                >
-                  {THEMES.map((t) => (
-                    <option key={t.id} value={t.id} className="bg-[var(--surface-2)] text-zinc-200">{tr(t.label)}</option>
-                  ))}
-                </select>
-                <select
-                  id="language-select"
-                  aria-label={tr('Language')}
-                  title={tr('Language')}
-                  value={language}
-                  onChange={(e) => void setLanguage(e.target.value)}
-                  className="self-center w-[74px] bg-transparent text-[11px] text-zinc-500 hover:text-zinc-200 rounded px-1 py-0.5 cursor-pointer focus-visible:outline focus-visible:outline-amber-400"
-                >
-                  {LANGUAGES.map((l) => (
-                    <option key={l.id} value={l.id} lang={l.id} className="bg-[var(--surface-2)] text-zinc-200">{l.label}</option>
-                  ))}
-                </select>
+                </div>
+                <ViewMenu />
                 <button
                   id="command-palette-btn"
                   type="button"
@@ -308,7 +255,7 @@ export const App: React.FC = () => {
 
               {project.tracks.length === 0 ? (
                 <div className="flex-1 flex items-center justify-center p-6 text-center text-xs text-zinc-400">
-                  {tr('Add a Synth, Drums or Code track on the left to start.')}
+                  {tr('Add a Synth, Drums or Code track in the arrangement above to start.')}
                 </div>
               ) : bottomTab === 'patch' ? (
                 <NodePatcher

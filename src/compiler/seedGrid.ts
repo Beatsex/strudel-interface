@@ -1,5 +1,5 @@
 import { m } from '@strudel/mini';
-import { SOURCE_TYPES } from './compileGraph';
+import { pluggedIn, SOURCE_TYPES } from './compileGraph';
 import { compileGridToMini } from './compileGrid';
 import { NOTE_UNITS, roundStep } from './resolution';
 import {
@@ -40,7 +40,7 @@ function normalizePitch(raw: string): string | null {
  * so "Convert to Grid" can pre-populate steps/notes via @strudel/mini.
  */
 export function extractClipSourcePattern(
-  track: Pick<Track, 'nodes'>,
+  track: Pick<Track, 'nodes' | 'edges'>,
   clip: Pick<TimelineClip, 'mode' | 'patternOverride' | 'rawCode'>,
   kind: GridKind,
 ): string {
@@ -53,19 +53,21 @@ export function extractClipSourcePattern(
     return match?.[1]?.trim() ?? '';
   }
 
+  const reached = pluggedIn(track);
+  const nodes = track.nodes.filter((n) => reached.has(n.id));
   if (kind === 'drums') {
-    const drumPatterns = track.nodes
+    const drumPatterns = nodes
       .filter((n) => n.type === 'drumPattern' && !n.bypassed && n.params.pattern?.trim())
       .map((n) => n.params.pattern!.trim());
     return drumPatterns.join(', ');
   }
 
-  const noteNode = track.nodes.find((n) => n.type === 'notePattern' && !n.bypassed);
+  const noteNode = nodes.find((n) => n.type === 'notePattern' && !n.bypassed);
   if (noteNode?.params.pattern?.trim()) {
     return noteNode.params.pattern.trim();
   }
 
-  const rawNode = track.nodes.find((n) => n.type === 'rawCode' && !n.bypassed);
+  const rawNode = nodes.find((n) => n.type === 'rawCode' && !n.bypassed);
   if (rawNode?.params.code) {
     const match = rawNode.params.code.match(/(?:note|s)\(\s*["'`]([^"'`]+)["'`]\s*\)/);
     return match?.[1]?.trim() ?? '';
@@ -121,11 +123,11 @@ export function seedGridFromPattern(
     grid.stepsPerBar = effectiveSteps;
     const laneBySound = new Map(grid.drumLanes.map((l) => [l.sound.toLowerCase(), l]));
     for (const hap of haps) {
-      if (!hap.whole || typeof hap.value !== 'string') continue;
-      const rawToken = hap.value.trim();
-      if (!rawToken || rawToken === '~') continue;
-      const sound = rawToken.split(':')[0].trim();
-      if (!sound) continue;
+      // Mini-notation gives `bd:3` as ['bd', 3]
+      const value = Array.isArray(hap.value) ? hap.value.join(':') : hap.value;
+      if (!hap.whole || typeof value !== 'string') continue;
+      const sound = value.trim();
+      if (!sound || sound === '~') continue;
 
       const begin = hap.whole.begin?.valueOf() ?? 0;
       if (begin < 0 || begin >= grid.bars) continue;
@@ -220,27 +222,30 @@ export function isLosslessGrid(source: string, kind: GridKind, grid: ClipGrid, b
  * Patch keeps its own lanes, so they still go through that source's bank and modules.
  */
 export function gridFromClip(
-  track: Pick<Track, 'nodes'>,
+  track: Pick<Track, 'nodes' | 'edges'>,
   clip: Pick<TimelineClip, 'mode' | 'patternOverride' | 'rawCode' | 'lengthBars'>,
 ): { grid: ClipGrid; source: string; lossless: boolean } {
   const kind = detectTrackGridKind(track);
   const source = extractClipSourcePattern(track, clip, kind);
-  const grid = seedGridFromPattern(source, kind, 16, clip.lengthBars);
+  // The pattern goes on where it stopped each time the song loops, so one pass of the clip does not show all of it
+  const bars = Math.max(8, 2 * clip.lengthBars);
+  const grid = seedGridFromPattern(source, kind, 16, bars);
   if (!source) return { grid, source, lossless: false };
 
   const usesPatch = clip.mode === 'track' || (clip.mode === 'pattern' && !clip.patternOverride.trim());
-  const sources = usesPatch ? track.nodes.filter((n) => SOURCE_TYPES.has(n.type) && !n.bypassed) : [];
+  const reached = pluggedIn(track);
+  const sources = usesPatch ? track.nodes.filter((n) => SOURCE_TYPES.has(n.type) && !n.bypassed && reached.has(n.id)) : [];
   const drums = sources.filter((n) => n.type === 'drumPattern' && n.params.pattern?.trim());
   if (kind === 'melodic' || drums.length < 2) {
     // A source the grid has no place for (a second melody, chords, code) would go missing
-    return { grid, source, lossless: sources.length <= 1 && isLosslessGrid(source, kind, grid, clip.lengthBars) };
+    return { grid, source, lossless: sources.length <= 1 && isLosslessGrid(source, kind, grid, bars) };
   }
 
   const parts = drums.map((node) => {
     const pattern = node.params.pattern!.trim();
-    const part = seedGridFromPattern(pattern, kind, 16, clip.lengthBars, grid);
+    const part = seedGridFromPattern(pattern, kind, 16, bars, grid);
     const drumLanes = part.drumLanes.filter((l) => l.steps.length > 0).map((l) => ({ ...l, id: `${l.id}_${node.id}`, source: node.id }));
-    return { drumLanes, exact: isLosslessGrid(pattern, kind, { ...part, drumLanes }, clip.lengthBars) };
+    return { drumLanes, exact: isLosslessGrid(pattern, kind, { ...part, drumLanes }, bars) };
   });
   const used = parts.flatMap((p) => p.drumLanes);
   const spare = createDefaultGrid(kind).drumLanes.filter((l) => !used.some((u) => u.sound === l.sound));

@@ -494,4 +494,50 @@ describe('clips over layered sources', () => {
     expect(code).toContain('s("9000_cr ~ ~ ~, casio ~ ~ ~, sawtooth ~ ~ ~")');
     expect(code.match(/bank/g)).toHaveLength(1);
   });
+
+  const asIs = { mode: 'track' as const, patternOverride: '', rawCode: '' };
+  const single = (type: PatchNode['type'], pattern: string) => ({
+    ...kit,
+    nodes: [n('a', type, { pattern }), n('o', 'trackOut')],
+    edges: [{ id: 'e', source: 'a', target: 'o' }],
+  });
+
+  it('convert without asking only when later passes of the clip stay the same too', () => {
+    const convert = (type: PatchNode['type'], pattern: string, lengthBars: number) => {
+      const { grid, lossless } = gridFromClip(single(type, pattern), { ...asIs, lengthBars });
+      return [grid.bars, lossless];
+    };
+    expect(convert('notePattern', '<c3 e3 g3>', 4)).toEqual([4, false]);
+    expect(convert('drumPattern', 'hh*4?', 4)).toEqual([4, false]);
+    expect(convert('notePattern', '<c3 e3>', 1)).toEqual([2, true]);
+    expect(convert('drumPattern', 'bd*4', 4)).toEqual([1, true]);
+  });
+
+  it('leave out sources that are not plugged in, with their bank', () => {
+    const track = { ...kit, edges: [{ id: 'e', source: 'b', target: 'o' }] };
+    const { grid, source } = gridFromClip(track, { ...asIs, lengthBars: 1 });
+    expect(source).toBe('[~ hh]*4');
+    const layers = compileGridLayers(grid);
+    const code = compileTrackGraph(track, 'clean', undefined, { kind: 'drums', mini: compileGridToMini(grid), layers, grid }).expression;
+    expect(code).toContain("bank('RolandTR909')");
+    expect(code).not.toContain('bd');
+  });
+
+  it('silence the lanes of a source that is bypassed or unplugged, and move those of a deleted one', () => {
+    const { grid } = gridFromClip(kit, { ...asIs, lengthBars: 1 });
+    const code = (track: typeof kit) =>
+      compileTrackGraph(track, 'clean', undefined, { kind: 'drums', mini: compileGridToMini(grid), layers: compileGridLayers(grid), grid }).expression;
+    const bypass = (...ids: string[]) => ({ ...kit, nodes: kit.nodes.map((x) => (ids.includes(x.id) ? { ...x, bypassed: true } : x)) });
+    expect(code(bypass('b'))).toContain('bd');
+    expect(code(bypass('b'))).not.toContain('hh');
+    expect(code(bypass('a', 'b'))).toBe('silence');
+    expect(code({ ...kit, edges: kit.edges.filter((e) => e.source !== 'b') })).not.toContain('hh');
+    expect(code({ ...kit, nodes: kit.nodes.filter((x) => x.id !== 'b') })).toContain('hh');
+  });
+
+  it('keep numbered samples', () => {
+    const { grid, lossless } = gridFromClip(single('drumPattern', 'bd:3 sd:1'), { ...asIs, lengthBars: 1 });
+    expect(lossless).toBe(true);
+    expect(grid.drumLanes.filter((l) => l.steps.length > 0).map((l) => [l.sound, l.steps])).toEqual([['bd:3', [0]], ['sd:1', [8]]]);
+  });
 });

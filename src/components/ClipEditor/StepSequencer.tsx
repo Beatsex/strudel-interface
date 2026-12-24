@@ -119,7 +119,8 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
   const { value, feel } = describeResolution(res);
   const barOffset = activeBar * stepsPerBar;
   const drumSources = track.nodes.filter((n) => n.type === 'drumPattern' && !n.bypassed);
-  const sourceOf = (lane: Pick<ClipGrid['drumLanes'][number], 'source'>) => drumSources.find((n) => n.id === lane.source) ?? drumSources[0];
+  const sourceOf = (lane: Pick<ClipGrid['drumLanes'][number], 'source'>) =>
+    track.nodes.find((n) => n.id === lane.source) ?? drumSources[0];
 
   const auditionSound = (lane: Pick<ClipGrid['drumLanes'][number], 'sound' | 'ownSound' | 'source'>) => {
     void strudelEngine.audition({
@@ -310,7 +311,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-hidden select-none">
+    <div className="flex-1 flex flex-col min-h-[240px] overflow-hidden select-none">
       {/* Toolbar */}
       <div className="shrink-0 px-3 py-1.5 bg-[var(--surface-1)] border-b border-transparent flex flex-wrap items-center justify-between gap-2 text-xs">
         <StepPicker value={value} feel={feel} onPick={setResolution} />
