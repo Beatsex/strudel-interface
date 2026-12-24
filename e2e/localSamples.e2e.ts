@@ -1,0 +1,187 @@
+import { readFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+import { stubNetwork, wavFile } from './stubNetwork';
+
+const tone = { name: 'My Tone.wav', mimeType: 'audio/wav', buffer: wavFile(true) };
+
+/** Opens a Project that plays nothing but `sound`. */
+async function openToneProject(page: Page, sound = 'my_tone') {
+  await page.locator('#bpm-input').fill('121');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('patchcycle.autosave'))).toContain('"bpm":121');
+  const doc = await page.evaluate((sound) => {
+    const project = JSON.parse(localStorage.getItem('patchcycle.autosave')!);
+    const [track] = project.tracks;
+    track.clips = [{ ...track.clips[0], startBar: 0, lengthBars: 1, mode: 'code', rawCode: `s("${sound}*4")` }];
+    return { ...project, id: 'prj_tone', name: 'Tone', tracks: [track], loopStart: 0, loopEnd: 1, loopEnabled: true };
+  }, sound);
+  await choose(page, '#import-json-btn', { name: 'tone.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(doc)) });
+  await expect(page.locator('#preset-select')).toHaveValue('custom');
+}
+
+async function choose(page: Page, button: string, file: typeof tone) {
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator(button).click()]);
+  await chooser.setFiles(file);
+}
+
+async function addTone(page: Page) {
+  await page.locator('#samples-toggle-btn').click();
+  await choose(page, 'button:has-text("Add Audio")', tone);
+  await expect(page.getByText('My Tone.wav', { exact: true })).toBeVisible();
+}
+
+const savedToAutosave = (page: Page) => page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 600)));
+
+const storedFiles = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number>((resolve, reject) => {
+        const open = indexedDB.open('patchcycle.samples', 1);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const count = open.result.transaction('files').objectStore('files').count();
+          count.onsuccess = () => {
+            open.result.close();
+            resolve(count.result);
+          };
+        };
+      }),
+  );
+
+/** Plays until the track's peak meter shows a signal, then stops. */
+async function expectSound(page: Page) {
+  const peak = page.getByRole('button', { name: /highest peak/ });
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(peak).toHaveAccessibleName(/peak −?\d/);
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+}
+
+/** Plays past the first beat without a signal, then stops. */
+async function expectSilence(page: Page) {
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(page.getByText(/^\d\d:\d:\d$/)).toHaveText(/^01:[34]:/, { timeout: 10_000 });
+  await expect(page.getByRole('button', { name: /highest peak/ })).toHaveAccessibleName(/peak −∞/);
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+}
+
+/** Loudest sample of the exported WAV, 0 to 32768. */
+async function exportedPeak(page: Page): Promise<number> {
+  if (!(await page.getByRole('button', { name: 'Output', exact: true }).isVisible())) await page.locator('#strudel-toggle-btn').click();
+  await page.getByRole('button', { name: 'Output', exact: true }).click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /^Export WAV/ }).click()]);
+  const wav = readFileSync(await download.path());
+  let peak = 0;
+  for (let i = 44; i + 1 < wav.length; i += 2) peak = Math.max(peak, Math.abs(wav.readInt16LE(i)));
+  return peak;
+}
+
+test.beforeEach(async ({ page }) => {
+  await stubNetwork(page);
+  await page.goto('/');
+  await openToneProject(page);
+});
+
+test('a local sample plays and exports after a reload', async ({ page }) => {
+  await addTone(page);
+  await savedToAutosave(page);
+  await page.reload();
+  expect(await exportedPeak(page)).toBeGreaterThan(1000);
+  await expectSound(page);
+});
+
+test('a saved Project brings its samples back until it is deleted', async ({ page }) => {
+  await addTone(page);
+  await page.locator('#projects-toggle-btn').click();
+  await expect(page.getByText('Share links and exported JSON leave the audio out.')).toBeVisible();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.locator('#preset-select').selectOption('new-empty');
+  await savedToAutosave(page);
+  await page.reload();
+
+  await page.locator('#projects-toggle-btn').click();
+  await page.getByTitle('Open "Tone"').click();
+  await expectSound(page);
+
+  await page.locator('#preset-select').selectOption('new-empty');
+  page.once('dialog', (dialog) => void dialog.accept());
+  expect(await storedFiles(page)).toBe(1);
+  await page.locator('#projects-toggle-btn').click();
+  await page.getByRole('button', { name: 'Delete Tone' }).click();
+  await expect.poll(() => storedFiles(page)).toBe(0);
+});
+
+test('removing a sample frees its storage unless a saved Project uses it', async ({ page }) => {
+  await addTone(page);
+  await page.getByRole('button', { name: 'Remove custom sample' }).click();
+  await expect.poll(() => storedFiles(page)).toBe(0);
+
+  await choose(page, 'button:has-text("Add Audio")', tone);
+  await expect(page.getByText('My Tone.wav', { exact: true })).toBeVisible();
+  await page.locator('#projects-toggle-btn').click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.locator('#samples-toggle-btn').click();
+  await page.getByRole('button', { name: 'Remove custom sample' }).click();
+  await savedToAutosave(page);
+  expect(await storedFiles(page)).toBe(1);
+});
+
+test('files of a replaced, unsaved Project go at the next start, but not while another tab is open', async ({ page, context }) => {
+  await addTone(page);
+  await page.locator('#preset-select').selectOption('new-empty');
+  await savedToAutosave(page);
+
+  const second = await context.newPage();
+  await stubNetwork(second);
+  await second.goto('/');
+  await savedToAutosave(second);
+  expect(await storedFiles(second)).toBe(1);
+  await second.close();
+
+  await page.locator('#preset-select').focus();
+  await page.getByRole('button', { name: /^Undo/ }).click();
+  await expectSound(page);
+  await page.locator('#preset-select').selectOption('new-empty');
+  await savedToAutosave(page);
+  await page.reload();
+  await expect.poll(() => storedFiles(page)).toBe(0);
+});
+
+test('a file that cannot be stored is reported and still plays, then shows as missing and can be added again', async ({ page }) => {
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+  });
+  await addTone(page);
+  await expect(page.getByRole('alert')).toContainText('Could not store My Tone.wav');
+  await expectSound(page);
+  await savedToAutosave(page);
+  await page.reload();
+
+  const missing = page.getByText('Audio missing. Add the file again.');
+  await page.locator('#samples-toggle-btn').click();
+  await expect(missing).toBeVisible();
+  await expectSilence(page);
+
+  await page.locator('#samples-toggle-btn').click();
+  await expect(missing).toBeVisible();
+  await choose(page, 'button:has-text("Add Audio")', tone);
+  await expect(missing).toHaveCount(0);
+  await expect(page.getByText('My Tone.wav', { exact: true })).toHaveCount(1);
+  await savedToAutosave(page);
+  await page.reload();
+  await expectSound(page);
+});
+
+test('a file named like a kit sound replaces it, and the kit sound returns when the file is removed', async ({ page }) => {
+  await openToneProject(page, 'sd');
+  await expectSilence(page); // the stubbed kit is silent
+  await page.locator('#samples-toggle-btn').click();
+  await choose(page, 'button:has-text("Add Audio")', { ...tone, name: 'sd.wav' });
+  await expect(page.getByText('sd.wav', { exact: true })).toBeVisible();
+  await savedToAutosave(page);
+  await page.reload();
+  await expectSound(page);
+  await page.locator('#samples-toggle-btn').click();
+  await page.getByRole('button', { name: 'Remove custom sample' }).click();
+  await expectSilence(page);
+});

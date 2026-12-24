@@ -67,6 +67,8 @@ export const TransportBar: React.FC<TransportBarProps> = ({
     return `${String(barNumber).padStart(2, '0')}:${beatNumber}:${subBeat}`;
   };
 
+  const hasLocalFiles = (project.customSamples ?? []).some((s) => s.kind === 'file');
+
   const [clockText, setClockText] = useState(() => formatClock(0));
 
   // Subscribe directly to telemetry: draw oscilloscope canvas imperatively (0 React re-renders)
@@ -190,7 +192,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             id="export-json-btn"
             type="button"
             onClick={handleExportJson}
-            title={tr('Save project JSON')}
+            title={[tr('Save project JSON'), hasLocalFiles && tr('Local audio files stay in this browser. Share links and exported JSON leave the audio out.')].filter(Boolean).join('. ')}
             aria-label={tr('Save project JSON')}
             className="studio-btn p-1.5 rounded text-zinc-300 hover:text-white cursor-pointer"
           >

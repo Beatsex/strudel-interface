@@ -27,12 +27,20 @@ describe('persistence', () => {
     const doc = clonePreset('midnight-electro');
     doc.customSamples = [
       { id: 'a', kind: 'url', url: 'github:x/y' },
-      { id: 'b', kind: 'file', name: 'kick', fileName: 'kick.wav', blobUrl: 'blob:z' },
+      { id: 'b', kind: 'file', name: 'kick', fileName: 'kick.wav' },
     ];
     const code = await encodeShareCode(doc);
     expect(code).toMatch(/^[A-Za-z0-9_-]+$/);
     const back = await decodeShareCode(code);
     expect(back).toEqual({ ...doc, customSamples: [doc.customSamples[0]] });
+  });
+
+  it('keeps local file samples in saves and autosave, where their audio can be found again', () => {
+    const doc = clonePreset('midnight-electro');
+    doc.customSamples = [{ id: 'b', kind: 'file', name: 'kick', fileName: 'kick.wav' }];
+    expect(saveProject('A', doc)[0].doc.customSamples).toEqual(doc.customSamples);
+    writeAutosave(doc);
+    expect(readAutosave()?.customSamples).toEqual(doc.customSamples);
   });
 
   it('rejects garbage share codes', async () => {

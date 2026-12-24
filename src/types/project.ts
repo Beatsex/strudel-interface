@@ -360,12 +360,12 @@ export type CustomSampleSource =
       kind: 'url';
       url: string;
     }
+  /** An audio file from this computer; store/localSamples.ts keeps the audio under `id`. */
   | {
       id: string;
       kind: 'file';
       name: string;
       fileName: string;
-      blobUrl: string;
     };
 
 export function sanitizeSampleName(raw: string): string {

@@ -62,6 +62,9 @@ class StrudelEngine {
   private loopLength = 1;
   private multiChannelOrbits = false;
   private exporting = false;
+  private localSounds: Promise<Record<string, string>> = Promise.resolve({});
+  /** Registered local sounds and what each replaced (the kit's `bd`, say), to bring that back. */
+  private localEntries = new Map<string, { own: object; replaced: object | undefined }>();
 
   private telemetryListeners = new Set<TelemetryListener>();
   private statusListeners = new Set<StatusListener>();
@@ -182,6 +185,7 @@ class StrudelEngine {
     }
     if (!this.audioReady) {
       await initAudio({ multiChannelOrbits: this.multiChannelOrbits });
+      await this.registerLocalSounds();
       this.audioReady = true;
       this.emitStatus();
     }
@@ -189,6 +193,7 @@ class StrudelEngine {
     if (!this.samplesLoadingPromise) {
       this.samplesLoadingPromise = this.loadDefaultSamples();
     }
+    await this.localSounds;
   }
 
   private async loadDefaultSamples(): Promise<void> {
@@ -196,6 +201,7 @@ class StrudelEngine {
       const results = await Promise.allSettled(DEFAULT_SAMPLE_PACKS.map((url) => samples(url)));
       // Aliases only reach sounds that are already registered, so they have to come after the packs
       await aliasBank(DEFAULT_ALIAS_BANK).catch((err) => console.warn('[samples] no bank aliases', err));
+      await this.registerLocalSounds(); // the packs may have taken over their names
       // Only advertise KIT when at least one sample manifest actually loaded
       this.samplesLoaded = results.some((r) => r.status === 'fulfilled');
       // Nothing loaded (offline?): forget this attempt so the next unlock or "Try again" fetches again.
@@ -487,14 +493,25 @@ class StrudelEngine {
     await samples(trimmed);
   }
 
-  /**
-   * Register a local audio file via Blob URL into superdough's soundMap for immediate playback.
-   */
-  async registerLocalSample(name: string, file: File): Promise<string> {
-    await this.unlockAudio();
-    const blobUrl = URL.createObjectURL(file);
-    await samples({ [name]: blobUrl });
-    return blobUrl;
+  /** The open project's own audio files, as sound name to URL. They win over pack sounds of the same name. */
+  setLocalSounds(sounds: Promise<Record<string, string>>): void {
+    this.localSounds = sounds;
+    if (this.scopeReady) void this.registerLocalSounds();
+  }
+
+  private async registerLocalSounds(): Promise<void> {
+    const pending = this.localSounds;
+    const sounds = await pending;
+    if (pending !== this.localSounds) return; // another project was opened meanwhile
+    for (const [name, { own, replaced }] of this.localEntries) {
+      if (soundMap.get()[name] === own) soundMap.setKey(name, replaced);
+    }
+    this.localEntries.clear();
+    for (const [name, url] of Object.entries(sounds)) {
+      const replaced = soundMap.get()[name];
+      void samples({ [name]: url }); // registers at once: there is no manifest to fetch
+      this.localEntries.set(name, { own: soundMap.get()[name], replaced });
+    }
   }
 
   subscribeTelemetry(listener: TelemetryListener): () => void {

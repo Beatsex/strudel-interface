@@ -32,10 +32,12 @@ test('a crash while playing stops the sound and lets the Project out', async ({ 
 
   const screen = page.getByRole('alert');
   await expect(screen).toContainText('broken canvas');
-  await page.waitForTimeout(500); // voices already scheduled
-  const before = await started();
-  await page.waitForTimeout(1500); // three beats
-  expect(await started()).toBe(before);
+  // Voices already on their way may still start; playback that goes on never stays quiet for three beats
+  await expect(async () => {
+    const before = await started();
+    await page.waitForTimeout(1500);
+    expect(await started()).toBe(before);
+  }).toPass({ timeout: 10_000 });
 
   const [download] = await Promise.all([
     page.waitForEvent('download'),

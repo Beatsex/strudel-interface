@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import { ErrorScreen } from './components/ErrorScreen';
 import { useProjectStore } from './store/useProjectStore';
+import { startLocalSamples } from './store/localSamples';
 import { useViewStore } from './store/useViewStore';
 import { decodeShareCode, readAutosave, readShareCodeFromUrl, writeAutosave } from './store/persistence';
 import { installWebMidiBridge } from './platform/webMidiBridge';
@@ -22,6 +23,8 @@ if (autosaved) {
     useProjectStore.setState({ project: autosaved });
   }
 }
+startLocalSamples();
+
 const shareCode = readShareCodeFromUrl();
 if (shareCode) {
   void decodeShareCode(shareCode).then((doc) => {

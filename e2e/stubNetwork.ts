@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-/** 0.1 s of silence: 8 kHz, mono, 8 bit. */
-function silentWav(): Buffer {
+/** 0.1 s of silence, or of a loud 400 Hz square wave: 8 kHz, mono, 8 bit. */
+export function wavFile(loud = false): Buffer {
   const samples = 800;
   const wav = Buffer.alloc(44 + samples, 0x80);
   wav.write('RIFF', 0);
@@ -16,6 +16,7 @@ function silentWav(): Buffer {
   wav.writeUInt16LE(8, 34);
   wav.write('data', 36);
   wav.writeUInt32LE(samples, 40);
+  if (loud) for (let i = 0; i < samples; i++) wav[44 + i] = i % 20 < 10 ? 0xf0 : 0x10;
   return wav;
 }
 
@@ -33,7 +34,7 @@ export async function stubNetwork(page: Page) {
       const { pathname } = new URL(route.request().url());
       if (pathname.endsWith('/strudel.json') || pathname.endsWith('/tidal-drum-machines.json')) return route.fulfill({ json: pack, headers });
       if (pathname.endsWith('/tidal-drum-machines-alias.json')) return route.fulfill({ json: {}, headers });
-      if (pathname.endsWith('.wav')) return route.fulfill({ body: silentWav(), contentType: 'audio/wav', headers });
+      if (pathname.endsWith('.wav')) return route.fulfill({ body: wavFile(), contentType: 'audio/wav', headers });
       return route.abort();
     },
   );

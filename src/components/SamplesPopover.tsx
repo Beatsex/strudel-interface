@@ -6,6 +6,7 @@ import { filterSounds, type SampleSound } from '../engine/sampleCatalog';
 import { strudelEngine } from '../engine/strudelEngine';
 import { startSampleDrag } from './Browser/dnd';
 import { useProjectStore } from '../store/useProjectStore';
+import { addLocalSample, removeSample, useMissingSamples } from '../store/localSamples';
 import { sanitizeSampleName, type CustomSampleSource } from '../types/project';
 import { tr, trNodes } from '../i18n';
 
@@ -151,7 +152,7 @@ export const SampleBrowser: React.FC<{ dock?: boolean }> = ({ dock = false }) =>
 export const SamplesPopover: React.FC = () => {
   const customSamples = useProjectStore((s) => s.project.customSamples ?? EMPTY_SAMPLES);
   const addCustomSample = useProjectStore((s) => s.addCustomSample);
-  const removeCustomSample = useProjectStore((s) => s.removeCustomSample);
+  const missing = useMissingSamples((s) => s.ids);
 
   const [open, setOpen] = useMenu();
   const ref = useDismiss<HTMLDivElement>(open, setOpen);
@@ -192,9 +193,12 @@ export const SamplesPopover: React.FC = () => {
     setBusy(true);
     setError(null);
     try {
+      await strudelEngine.unlockAudio();
+      // A missing sample's name is free: adding its file again repairs it
       const usedNames = new Set(
-        customSamples.filter((s) => s.kind === 'file').map((s) => s.name),
+        customSamples.flatMap((s) => (s.kind === 'file' && !missing.includes(s.id) ? [s.name] : [])),
       );
+      const notStored: string[] = [];
       for (const file of files) {
         const base = sanitizeSampleName(file.name);
         let name = base;
@@ -204,8 +208,10 @@ export const SamplesPopover: React.FC = () => {
           idx += 1;
         }
         usedNames.add(name);
-        const blobUrl = await strudelEngine.registerLocalSample(name, file);
-        addCustomSample({ kind: 'file', name, fileName: file.name, blobUrl });
+        if (!(await addLocalSample(name, file))) notStored.push(file.name);
+      }
+      if (notStored.length) {
+        setError(tr('Could not store {0} in this browser. It plays until you close this tab.', notStored.join(', ')));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : tr('Failed to load local audio file'));
@@ -301,7 +307,7 @@ export const SamplesPopover: React.FC = () => {
           </div>
 
           {error && (
-            <div className="px-2 py-1.5 rounded bg-rose-500/15 border border-rose-500/35 text-[11px] text-rose-200">
+            <div role="alert" className="px-2 py-1.5 rounded bg-rose-500/15 border border-rose-500/35 text-[11px] text-rose-200">
               {error}
             </div>
           )}
@@ -337,13 +343,16 @@ export const SamplesPopover: React.FC = () => {
                           {s.name}
                         </div>
                         <div className="text-[10px] text-zinc-500 truncate">{s.fileName}</div>
+                        {missing.includes(s.id) && (
+                          <div className="text-[10px] text-rose-300">{tr('Audio missing. Add the file again.')}</div>
+                        )}
                       </div>
                     </div>
                   )}
                   <button
                     type="button"
                     aria-label={tr('Remove custom sample')}
-                    onClick={() => removeCustomSample(s.id)}
+                    onClick={() => removeSample(s.id)}
                     className="p-1 rounded text-zinc-500 hover:text-rose-400 cursor-pointer shrink-0"
                   >
                     <Trash2 className="w-3 h-3" />

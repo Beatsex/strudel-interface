@@ -540,7 +540,7 @@
   "Project name": "Nombre del proyecto",
   "Save": "Guardar",
   "Copy share link": "Copiar enlace para compartir",
-  "Local audio files stay in this tab and are left out of saves and links.": "Los archivos de audio locales se quedan en esta pestaña y no se incluyen en proyectos guardados ni enlaces.",
+  "Local audio files stay in this browser. Share links and exported JSON leave the audio out.": "Los archivos de audio locales se quedan en este navegador. Los enlaces y el JSON exportado no incluyen el audio.",
   "No saved projects yet.": "Aún no hay proyectos guardados.",
   "Open \"{0}\"": "Abrir «{0}»",
   "Delete {0}": "Eliminar {0}",
@@ -814,5 +814,7 @@
   "Reload": "Recargar",
   "Start with an empty project": "Empezar con un proyecto vacío",
   "This replaces the current project. Download it first if you want to keep it. Continue?": "Esto reemplaza el proyecto actual. Descárgalo antes si quieres conservarlo. ¿Continuar?",
-  "Autosave failed: this browser cannot store the project. Download it to keep your changes.": "Error en el guardado automático: este navegador no puede guardar el proyecto. Descárgalo para conservar tus cambios."
+  "Autosave failed: this browser cannot store the project. Download it to keep your changes.": "Error en el guardado automático: este navegador no puede guardar el proyecto. Descárgalo para conservar tus cambios.",
+  "Could not store {0} in this browser. It plays until you close this tab.": "No se pudo guardar {0} en este navegador. Suena hasta que cierres esta pestaña.",
+  "Audio missing. Add the file again.": "Falta el audio. Añade el archivo otra vez."
 }

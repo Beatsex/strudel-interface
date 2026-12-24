@@ -526,7 +526,7 @@
   "Project name": "Nom du projet",
   "Save": "Enregistrer",
   "Copy share link": "Copier le lien de partage",
-  "Local audio files stay in this tab and are left out of saves and links.": "Les fichiers audio locaux restent dans cet onglet et ne sont pas inclus dans les projets enregistrés ni les liens.",
+  "Local audio files stay in this browser. Share links and exported JSON leave the audio out.": "Les fichiers audio locaux restent dans ce navigateur. Les liens et le JSON exporté ne contiennent pas l'audio.",
   "No saved projects yet.": "Aucun projet enregistré.",
   "Open \"{0}\"": "Ouvrir « {0} »",
   "Delete {0}": "Supprimer {0}",
@@ -801,5 +801,7 @@
   "Reload": "Recharger",
   "Start with an empty project": "Commencer avec un projet vide",
   "This replaces the current project. Download it first if you want to keep it. Continue?": "Cela remplace le projet actuel. Télécharge-le d'abord si tu veux le garder. Continuer ?",
-  "Autosave failed: this browser cannot store the project. Download it to keep your changes.": "Échec de l'enregistrement automatique : ce navigateur ne peut pas enregistrer le projet. Télécharge-le pour garder tes modifications."
+  "Autosave failed: this browser cannot store the project. Download it to keep your changes.": "Échec de l'enregistrement automatique : ce navigateur ne peut pas enregistrer le projet. Télécharge-le pour garder tes modifications.",
+  "Could not store {0} in this browser. It plays until you close this tab.": "Impossible d'enregistrer {0} dans ce navigateur. Le son joue jusqu'à la fermeture de cet onglet.",
+  "Audio missing. Add the file again.": "Audio manquant. Ajoute le fichier à nouveau."
 }

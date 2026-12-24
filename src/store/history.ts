@@ -1,14 +1,15 @@
 import { create } from 'zustand';
 import { liveParams } from '../engine/liveParams';
-import type { ProjectDocument } from '../types/project';
 import { useProjectStore } from './useProjectStore';
 
 const LIMIT = 100;
 /** Edits closer together than this merge into one undo step, so a fader or node drag undoes in one go. */
 const COALESCE_MS = 400;
 
-let past: ProjectDocument[] = [];
-let future: ProjectDocument[] = [];
+type Step = Pick<ReturnType<typeof useProjectStore.getState>, 'project' | 'openId'>;
+
+let past: Step[] = [];
+let future: Step[] = [];
 let lastPushAt = 0;
 let restoring = false;
 
@@ -21,8 +22,8 @@ const publish = () =>
 useProjectStore.subscribe((state, prev) => {
   if (restoring || state.project === prev.project) return;
   const now = Date.now();
-  if (now - lastPushAt > COALESCE_MS) {
-    past.push(prev.project);
+  if (now - lastPushAt > COALESCE_MS || state.openId !== prev.openId) {
+    past.push(prev);
     if (past.length > LIMIT) past.shift();
   }
   lastPushAt = now;
@@ -30,17 +31,18 @@ useProjectStore.subscribe((state, prev) => {
   publish();
 });
 
-function restore(target: ProjectDocument) {
-  const { project: current, selectedTrackId, selectedClipId, structureVersion } =
+function restore({ project: target, openId }: Step) {
+  const { project: current, openId: currentOpenId, selectedTrackId, selectedClipId, structureVersion } =
     useProjectStore.getState();
-  // Custom samples stay out of history: a removed file sample's blob URL is already revoked.
-  const project = { ...target, customSamples: current.customSamples };
+  // Custom samples stay out of history: a removed file is already deleted. Going back to another project brings its own.
+  const project = openId === currentOpenId ? { ...target, customSamples: current.customSamples } : target;
   const track = project.tracks.find((t) => t.id === selectedTrackId) ?? project.tracks[0];
   const clipExists = track?.clips.some((c) => c.id === selectedClipId);
   restoring = true;
   liveParams.syncFromProject(project);
   useProjectStore.setState({
     project,
+    openId,
     selectedTrackId: track?.id ?? '',
     selectedClipId: clipExists ? selectedClipId : null,
     structureVersion: structureVersion + 1,
@@ -53,14 +55,14 @@ function restore(target: ProjectDocument) {
 export function undo() {
   const target = past.pop();
   if (!target) return;
-  future.push(useProjectStore.getState().project);
+  future.push(useProjectStore.getState());
   restore(target);
 }
 
 export function redo() {
   const target = future.pop();
   if (!target) return;
-  past.push(useProjectStore.getState().project);
+  past.push(useProjectStore.getState());
   restore(target);
 }
 
