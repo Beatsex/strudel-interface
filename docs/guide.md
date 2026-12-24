@@ -6,6 +6,8 @@ Every part of Strudel Interface in detail. New here? Start with the [README](../
 
 Tracks and clips on a bar grid with a draggable loop range. Each clip draws its notes or drum hits, so you can read the song at a glance. Double-click a lane to add a clip, drag its right edge to resize it. Click or drag on the bar ruler to move the playhead, even while playing. Ctrl/Cmd + mouse wheel zooms the timeline around the pointer (or use the − / + buttons and `Ctrl/Cmd + =`, `-`, `0`), and *Fit* shows all bars at once. A Live tab turns the same clips into a scene launcher with next-bar quantised launches. With Live mode on, its *Record* button writes what you launch and stop into the arrangement until you press it again, stop playback or jump to another bar. The recording goes to the bars where you heard it if they are free, and behind your existing clips otherwise; from there one click puts it in their place.
 
+![Live tab recording launched clips, with the arrangement above](screenshots/live.png)
+
 ## Patch
 
 Each track is a small patch of modules: sources (notes, drums, chords, synth voice, sampler, raw code), pattern transforms (speed, euclid, scale, groove, variation, time window for zoom, loop and step), and effects (filter with 24 dB and ladder models, wobble filter, DJ filter, envelope, tempo-synced delay, reverb, drive, waveshaper, phaser, trance gate, transient shaper, pitch shift, colour, sidechain duck, OTT squash). Any knob can be modulated by an LFO; click its value to type an exact one, double-click the knob to reset it. Drag a cable end to another port to rewire it, or onto empty canvas to unplug it. Modules have a preview button. The Synth Voice has pulse width with PWM, vibrato, a pitch envelope, noise and FM envelope, and starting sounds like *Wide pad*, *Zap bass*, *PWM strings*, *Reese bass*, *Electric piano* or *FM bell*, and shows only the controls the chosen sound reacts to.
@@ -24,7 +26,7 @@ Faders read in dB with 0 dB at unity and +6 dB of headroom, plus pan, mute, solo
 
 ## Find sounds
 
-Browse and search the 1,350 sounds in the default sample packs, preview them, and copy their names. Add your own audio files or any Strudel sample pack (`github:user/repo` or a `strudel.json` URL). Your files are kept in this browser with the projects that use them; share links and exported JSON leave the audio out, so a project opened elsewhere shows them as missing until you add them again.
+Browse and search the more than 1,300 sounds in the default sample packs, preview them, and copy their names. Add your own audio files or any Strudel sample pack (`github:user/repo` or a `strudel.json` URL). Your files are kept in this browser with the projects that use them; share links and exported JSON leave the audio out, so a project opened elsewhere shows them as missing until you add them again.
 
 ![Sample browser searching for 909 sounds](screenshots/samples.png)
 

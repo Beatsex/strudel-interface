@@ -17,6 +17,7 @@ describe('catalogFromSoundMap', () => {
   it('keeps samples and wavetables, counts them, skips synths, sorts by name', () => {
     const list = catalogFromSoundMap({
       sawtooth: { data: { type: 'synth' } },
+      _base: { data: { type: 'sample', samples: 'https://example.com/' } },
       sd: { data: { type: 'sample', samples: ['a.wav', 'b.wav'], baseUrl: 'github:tidalcycles/uzu-drumkit' } },
       bd: { data: { type: 'sample', samples: ['k.wav'], baseUrl: 'github:tidalcycles/uzu-drumkit' } },
       piano: { data: { type: 'sample', samples: { c3: 'c3.mp3', c4: 'c4.mp3', c5: 'c5.mp3' } } },
