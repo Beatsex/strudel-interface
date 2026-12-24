@@ -378,6 +378,8 @@ export function clipSet(
     next.mode = 'track';
     said.push("now plays the track's patch");
   }
+  // New content starts on its own first bar, also in a recorded Clip
+  if (next.mode !== clip.mode || next.grid !== clip.grid || next.rawCode !== clip.rawCode) next.offsetBars = undefined;
   if (opts.gridBars !== undefined) {
     const bars = ([1, 2, 4] as const).find((b) => b === opts.gridBars);
     if (!bars) return { project, result: failResult('grid-bars must be 1, 2 or 4') };

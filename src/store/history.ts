@@ -32,11 +32,10 @@ useProjectStore.subscribe((state, prev) => {
   publish();
 });
 
-function show({ project: target, openId, snapshots }: Step) {
+function applyStep({ project: target, openId, snapshots }: Step) {
   const { project: current, openId: currentOpenId, snapshots: currentSnapshots, selectedTrackId, selectedClipId, structureVersion } =
     useProjectStore.getState();
-  // Snapshots are not undone either.
-  // Custom samples stay out of history: a removed file is already deleted. Going back to another project brings its own.
+  // Custom samples stay out of history: a removed file is already deleted. So do snapshots. Going back to another project brings its own.
   const project = openId === currentOpenId ? { ...target, customSamples: current.customSamples } : target;
   const track = project.tracks.find((t) => t.id === selectedTrackId) ?? project.tracks[0];
   const clipExists = track?.clips.some((c) => c.id === selectedClipId);
@@ -53,18 +52,34 @@ function show({ project: target, openId, snapshots }: Step) {
 
 function restore(step: Step) {
   restoring = true;
-  show(step);
+  applyStep(step);
   restoring = false;
   lastPushAt = 0;
   publish();
 }
 
-/** Puts another version of the open project in its place, as an undo step of its own. */
+/** Replaces the content of the open project, as an undo step of its own. */
+export function commitProject(project: ProjectDocument) {
+  const { openId, snapshots } = useProjectStore.getState();
+  lastPushAt = 0;
+  applyStep({ project, openId, snapshots });
+  lastPushAt = 0;
+}
+
+/** Adds a later state of a project that was just left, for Undo or Redo to come back to. */
+export function commitToLeft(left: ProjectDocument, project: ProjectDocument) {
+  past = past.flatMap((s) => (s.project === left ? [s, { ...s, project }] : [s]));
+  // Redo takes the last one first
+  future = future.flatMap((s) => (s.project === left ? [{ ...s, project }, s] : [s]));
+}
+
+/** Puts another version of the open project in its place. */
 export function switchVersion(version: ProjectDocument) {
-  const { project, openId, snapshots } = useProjectStore.getState();
-  lastPushAt = 0;
-  show({ project: { ...version, id: project.id, name: project.name }, openId, snapshots });
-  lastPushAt = 0;
+  const { project } = useProjectStore.getState();
+  const { id, name, loopEnabled, loopStart, loopEnd } = project;
+  // The loop stays, which keeps the position, unless the version is too short for it
+  const loop = loopEnd <= version.totalBars ? { loopEnabled, loopStart, loopEnd } : {};
+  commitProject({ ...version, id, name, ...loop });
 }
 
 export function undo() {

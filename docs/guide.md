@@ -4,7 +4,7 @@ Every part of Strudel Interface in detail. New here? Start with the [README](../
 
 ## Arrange
 
-Tracks and clips on a bar grid with a draggable loop range. Each clip draws its notes or drum hits, so you can read the song at a glance. Double-click a lane to add a clip, drag its right edge to resize it. Click or drag on the bar ruler to move the playhead, even while playing. Ctrl/Cmd + mouse wheel zooms the timeline around the pointer (or use the − / + buttons and `Ctrl/Cmd + =`, `-`, `0`), and *Fit* shows all bars at once. A Live tab turns the same clips into a scene launcher with next-bar quantised launches.
+Tracks and clips on a bar grid with a draggable loop range. Each clip draws its notes or drum hits, so you can read the song at a glance. Double-click a lane to add a clip, drag its right edge to resize it. Click or drag on the bar ruler to move the playhead, even while playing. Ctrl/Cmd + mouse wheel zooms the timeline around the pointer (or use the − / + buttons and `Ctrl/Cmd + =`, `-`, `0`), and *Fit* shows all bars at once. A Live tab turns the same clips into a scene launcher with next-bar quantised launches. With Live mode on, its *Record* button writes what you launch and stop into the arrangement until you press it again, stop playback or jump to another bar. The recording goes to the bars where you heard it if they are free, and behind your existing clips otherwise; from there one click puts it in their place.
 
 ## Patch
 
@@ -12,7 +12,7 @@ Each track is a small patch of modules: sources (notes, drums, chords, synth voi
 
 ## Edit clips
 
-A drum step sequencer with steps from 1/64 to a whole bar, straight, dotted or triplet, plus probability, random choice, repeats, and per-lane volume and mute. Open a drum lane in the piano roll to tune its hits, or add a synth lane (sawtooth, square, triangle, sine, supersaw, pulse) to play a short synth line inside a drum clip (stack notes on one step for a chord, which shares one length); the roll previews notes with the lane's own sound. The piano roll has Draw, Paint, Select, Slice and Chord tools, the same step lengths (changing them leaves notes where they are), a velocity lane, scale highlighting and 1, 2 or 4 bar loops. Ctrl/Cmd + mouse wheel over the grid (or *Rows* in the toolbar) changes the row height. Double-click a clip and it opens straight in the editor. A clip in *Track Patch* mode plays the patterns written in the patch; a *Grid* clip starts as a copy of them and then has its own steps, still played through each source's bank and effects. Drag a sample from the browser onto a pad to put it there, onto a lane to swap its sound, or beside the lanes to add one. Drop a MIDI file anywhere in the window, or open one with the project files, to add its parts as tracks you can edit; an empty project also takes its tempo and time signature.
+A drum step sequencer with steps from 1/64 to a whole bar, straight, dotted or triplet, plus probability, random choice, repeats, and per-lane volume and mute. Open a drum lane in the piano roll to tune its hits, or add a synth lane (sawtooth, square, triangle, sine, supersaw, pulse) to play a short synth line inside a drum clip (stack notes on one step for a chord, which shares one length); the roll previews notes with the lane's own sound. The piano roll has Draw, Paint, Select, Slice and Chord tools, the same step lengths (changing them leaves notes where they are), a velocity lane, scale highlighting and 1, 2 or 4 bar loops. Ctrl/Cmd + mouse wheel over the grid (or *Rows* in the toolbar) changes the row height. Double-click a clip and it opens straight in the editor. A clip in *Track Patch* mode plays the patterns written in the patch; a *Grid* clip starts as a copy of them and then has its own steps, still played through each source's bank and effects. Drag a sample from the browser onto a pad to put it there, onto a lane to swap its sound, or beside the lanes to add one. The *Variation* menu tries a busier, sparser, half-time, shifted or reversed version of the grid while the music plays; *Keep* writes it into the clip, *Cancel* or leaving the clip drops it. Drop a MIDI file anywhere in the window, or open one with the project files, to add its parts as tracks you can edit; an empty project also takes its tempo and time signature.
 
 ![Step sequencer editing a drum clip](screenshots/clip-editor.png)
 
@@ -30,7 +30,9 @@ Browse and search the 1,350 sounds in the default sample packs, preview them, an
 
 ## Read and keep the code
 
-The Strudel panel shows the code for the whole project as you work. Copy it, open it on strudel.cc, save projects in the browser (`Ctrl/Cmd+S`), or share a song as a link. The waveform button next to Save in the top bar exports the loop range as a WAV file.
+The Strudel panel shows the code for the whole project as you work. The selected clip's part is marked, and notes light up as they sound. Copy it, open it on strudel.cc, save projects in the browser (`Ctrl/Cmd+S`), or share a song as a link. The waveform button next to Save in the top bar exports the loop range as a WAV file.
+
+The *A* and *B* buttons above the deck hold two versions of the project to compare by ear. Pressing an empty one stores the current version, pressing a filled one switches to it without stopping the music, and the button beside them replaces a stored version. *Changed* means that what you hear is stored as neither. Name, samples and loop range are shared by both. Both versions are kept with projects saved in the browser; share links and exported JSON leave them out.
 
 ## Hydra visuals
 

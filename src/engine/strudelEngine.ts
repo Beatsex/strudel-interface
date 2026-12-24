@@ -84,6 +84,7 @@ class StrudelEngine {
   private telemetryListeners = new Set<TelemetryListener>();
   private statusListeners = new Set<StatusListener>();
   private noteListeners = new Set<NoteListener>();
+  private breakListeners = new Set<(cycle: number) => void>();
   /** What the scheduler plays; `currentCode` is already the next one while an edit is being evaluated. */
   private playing: CodePiece = { code: '', clips: [] };
   private trackedIds: string[] = [];
@@ -378,6 +379,7 @@ class StrudelEngine {
     this.cueCycle = rel;
     const scheduler = this.instance?.scheduler;
     if (this.isPlaying && scheduler) {
+      this.emitBreak();
       const elapsed = Math.max(0, scheduler.now() - this.playOriginCycle);
       scheduler.lastEnd = this.playOriginCycle + Math.floor(elapsed / L) * L + rel;
       scheduler.num_ticks_since_checkpoint = 0;
@@ -431,6 +433,7 @@ class StrudelEngine {
   }
 
   stop(): void {
+    this.emitBreak();
     if (this.instance) {
       this.instance.stop();
     }
@@ -574,6 +577,18 @@ class StrudelEngine {
     return () => {
       this.noteListeners.delete(listener);
     };
+  }
+
+  /** Called with the current cycle just before Stop or a jump interrupts playback. */
+  subscribeBreak(listener: (cycle: number) => void): () => void {
+    this.breakListeners.add(listener);
+    return () => {
+      this.breakListeners.delete(listener);
+    };
+  }
+
+  private emitBreak(): void {
+    if (this.isPlaying) for (const listener of this.breakListeners) listener(this.nowCycle());
   }
 
   /** The clock `PlayedNote` times are on, in seconds. */

@@ -53,6 +53,9 @@ describe('note variations', () => {
     expect(new Set(grid.notes.map((n) => n.id)).size).toBe(4);
     expect(grid.notes.every((n) => n.velocity === 0.5)).toBe(true);
   });
+  it('busier leaves a note held under others alone', () => {
+    expect(played(varyGrid(notes([['c2', 0, 16], ['e3', 0, 4], ['g3', 4, 12]]), 'busier', makeId))).toEqual([['c2', 0, 16], ['e3', 0, 4], ['g3', 4, 6], ['g3', 10, 6]]);
+  });
   it('sparser drops whole chords', () => {
     expect(played(varyGrid(notes([['c3', 0, 4], ['e3', 0, 4], ['d3', 4, 4], ['f3', 8, 4]]), 'sparser', makeId))).toEqual([['c3', 0, 4], ['e3', 0, 4], ['f3', 8, 4]]);
   });

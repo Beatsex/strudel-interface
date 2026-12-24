@@ -20,6 +20,7 @@ import { liveParams } from './engine/liveParams';
 import { strudelEngine } from './engine/strudelEngine';
 import { useLiveStore } from './store/useLiveStore';
 import { useProjectStore } from './store/useProjectStore';
+import { useRecordStore } from './store/useRecordStore';
 import { useVariationStore, withVariation } from './store/useVariationStore';
 import { SmartBrowserDock } from './components/Browser/SmartBrowserDock';
 import { BROWSER_WIDTH, useViewStore } from './store/useViewStore';
@@ -41,6 +42,7 @@ export const App: React.FC = () => {
   const [isExporting, setIsExporting] = useState(false);
 
   const liveEnabled = useLiveStore((s) => s.enabled);
+  const isRecording = useRecordStore((s) => s.status === 'recording');
   const liveSlots = useLiveStore((s) => s.slots);
 
   // A variation being tried out is heard and shown in the code, but is not part of the project yet
@@ -253,6 +255,9 @@ export const App: React.FC = () => {
                 >
                   <Radio className={`w-3.5 h-3.5 ${bottomTab === 'live' || liveEnabled ? 'text-rose-400' : ''}`} />
                   <span>{tr('Live')}</span>
+                  {isRecording && (
+                    <span role="img" aria-label={tr('Recording')} title={tr('Recording')} className="w-2 h-2 rounded-full bg-rose-500 motion-safe:animate-pulse" />
+                  )}
                   {bottomTab === 'live' && (
                     <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-amber-400" />
                   )}

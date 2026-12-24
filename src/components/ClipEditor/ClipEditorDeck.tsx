@@ -10,7 +10,7 @@ import { makeId, useProjectStore } from '../../store/useProjectStore';
 import { useVariationStore } from '../../store/useVariationStore';
 import { useViewStore } from '../../store/useViewStore';
 import { hintProps } from '../../tooltips';
-import { CLIP_MODE_LABELS, createDefaultGrid, detectTrackGridKind, type ClipGrid, type GridKind } from '../../types/project';
+import { CLIP_MODE_LABELS, createDefaultGrid, detectTrackGridKind, patternBar, type ClipGrid, type GridKind } from '../../types/project';
 import { LanePianoRoll } from './LanePianoRoll';
 import { PianoRoll } from './PianoRoll';
 import { ghostNotesFor } from './rollMath';
@@ -130,7 +130,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
         frame.isPlaying &&
         playheadBar >= clip.startBar &&
         playheadBar < clip.startBar + clip.lengthBars;
-      const nextBar = inClip ? Math.floor(playheadBar - clip.startBar) % grid.bars : null;
+      const nextBar = inClip ? Math.floor(patternBar(clip, playheadBar)) % grid.bars : null;
       const nextStep =
         nextBar === safeActiveBar
           ? stepAt(gridResolution(grid), (playheadBar - clip.startBar) % 1)

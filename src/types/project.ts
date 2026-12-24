@@ -319,11 +319,16 @@ export interface TimelineClip {
   name: string;
   startBar: number;
   lengthBars: number;
+  /** Set on recorded Clips: the bars of the pattern that come before the Clip's first bar, since a recording can begin in the middle of one. */
+  offsetBars?: number;
   mode: ClipMode;
   patternOverride: string;
   rawCode: string;
   grid?: ClipGrid;
 }
+
+/** The bar of the Clip's pattern that plays at `bar` of the Arrangement. */
+export const patternBar = (clip: Pick<TimelineClip, 'startBar' | 'offsetBars'>, bar: number) => bar - clip.startBar + (clip.offsetBars ?? 0);
 
 export interface TrackMixer {
   gain: number; // linear amplitude; the fader reaches 0 .. 2 (+6 dB)

@@ -42,6 +42,8 @@ test('a failed export says so next to the button and can be tried again', async 
     OfflineAudioContext.prototype.startRendering = function () {
       return this.length > 10 * this.sampleRate ? Promise.reject(new Error('Not enough memory')) : start.call(this);
     };
+    // Only newest browsers can close an offline context
+    Object.defineProperty(OfflineAudioContext.prototype, 'close', { value: undefined, writable: true });
   });
   await page.goto('/');
 
@@ -52,6 +54,9 @@ test('a failed export says so next to the button and can be tried again', async 
   await expect(button).toBeEnabled();
   await alert.getByRole('button').click();
   await expect(alert).toBeHidden();
+  // The sound works again too
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(page.getByText(/^\d\d:\d:\d$/)).toHaveText(/^(?!01:1:)/);
 });
 
 for (const language of ['en', 'de', 'es', 'fr']) {

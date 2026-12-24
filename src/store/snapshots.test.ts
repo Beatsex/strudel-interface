@@ -48,6 +48,18 @@ describe('A/B snapshots', () => {
     expect(isVersion(s().project, s().snapshots.A)).toBe(true);
   });
 
+  it('keeps the loop when switching, unless the version is too short for it', () => {
+    store('A');
+    s().toggleLoop();
+    s().setLoopRange(2, 4);
+    const { loopEnabled } = s().project;
+    expect(isVersion(s().project, s().snapshots.A)).toBe(true);
+    switchVersion(s().snapshots.A!);
+    expect(s().project).toMatchObject({ loopEnabled, loopStart: 2, loopEnd: 4 });
+    switchVersion({ ...s().project, totalBars: 3, loopStart: 0, loopEnd: 3 });
+    expect(s().project).toMatchObject({ loopStart: 0, loopEnd: 3 });
+  });
+
   it('belong to their Project: another one starts without, and going back brings them along', () => {
     store('A');
     const a = s().snapshots.A;

@@ -58,6 +58,19 @@ test('sounding notes light up beside the Clip mark, but not on muted Tracks or a
   await expect.poll(() => page.evaluate(() => CSS.highlights.has('playing-notes'))).toBe(false);
 });
 
+test('a long note stays lit while the Project is edited', async ({ page }) => {
+  await stubNetwork(page);
+  await page.goto('/');
+  await page.locator('#preset-select').selectOption('ambient-drone');
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect.poll(async () => (await lit(page)).length).toBeGreaterThan(0);
+  const before = await lit(page);
+  await page.locator('#bpm-input').fill('61');
+  // The next frames, long before another note begins
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 200)));
+  expect(await lit(page)).toEqual(expect.arrayContaining(before));
+});
+
 test('nothing lights up for people who prefer reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await stubNetwork(page);

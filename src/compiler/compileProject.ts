@@ -107,10 +107,10 @@ function compileClipExpression(
   return { expression: res.expression, hasCycle: res.hasCycle };
 }
 
-const clipPiece = (track: Track, clip: TimelineClip, code: string): CodePiece => ({
-  code,
-  clips: [{ trackId: track.id, clipId: clip.id, start: 0, end: code.length }],
-});
+function clipPiece(track: Track, clip: TimelineClip, expression: string): CodePiece {
+  const code = clip.offsetBars && expression !== 'silence' ? `(${expression}).early(${fmtNum(clip.offsetBars)})` : expression;
+  return { code, clips: [{ trackId: track.id, clipId: clip.id, start: 0, end: code.length }] };
+}
 
 /**
  * Slice a track's clips onto [windowStart, windowEnd), clamping overlaps cleanly
@@ -351,8 +351,9 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: R
       warnings.push(...trackWarnings);
       hasCycle = built.hasCycle;
       arranged = arrangeSegments(built.segments);
+      // Patterns run on when the song repeats; a recording has to repeat as it was played
+      if (arranged.code !== 'silence' && track.clips.some((c) => c.offsetBars !== undefined)) arranged = wrap('', arranged, `.ribbon(0, ${fmtNum(loopLength)})`);
     }
-
 
     const withMixer = wrapMixerChain(arranged, track, mode, Boolean(orbits));
 

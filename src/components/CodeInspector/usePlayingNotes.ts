@@ -1,7 +1,7 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { ClipRange, CodePiece } from '../../compiler/compileProject';
 import { noteFinder, type NoteSpan } from '../../compiler/playedNotes';
-import { strudelEngine } from '../../engine/strudelEngine';
+import { strudelEngine, type PlayedNote } from '../../engine/strudelEngine';
 import { useProjectStore } from '../../store/useProjectStore';
 import { isTrackAudible } from '../../types/project';
 
@@ -42,33 +42,35 @@ function textRange(root: HTMLElement, { start, end }: NoteSpan): Range {
  */
 export function usePlayingNotes(ref: RefObject<HTMLElement | null>, code: string, clips: ClipRange[] | undefined): void {
   const reduced = useReducedMotion();
+  // Outlives an edit, so that a long note stays lit when the code around it changes
+  const notes = useRef<PlayedNote[]>([]);
   useEffect(() => {
-    if (!clips || reduced || !('highlights' in CSS)) return;
-    let source: CodePiece | null = null;
-    let find: ReturnType<typeof noteFinder> = () => null;
-    let notes: Array<{ span: NoteSpan; begin: number; end: number }> = [];
+    if (!clips || reduced || !('highlights' in CSS)) {
+      notes.current = [];
+      return;
+    }
+    const finders = new Map<CodePiece, ReturnType<typeof noteFinder>>();
+    const find = (source: CodePiece) => {
+      const known = finders.get(source) ?? noteFinder(source, { code, clips });
+      finders.set(source, known);
+      return known;
+    };
 
-    const unsubscribe = strudelEngine.subscribeNotes((note) => {
-      if (note.source !== source) {
-        source = note.source;
-        find = noteFinder(source, { code, clips });
-      }
-      for (const at of note.locations) {
-        const span = find(at);
-        if (span) notes.push({ span, begin: note.begin, end: note.end });
-      }
-    });
+    const unsubscribe = strudelEngine.subscribeNotes((note) => notes.current.push(note));
 
     let frame = 0;
     let shown = '';
     const draw = () => {
       frame = requestAnimationFrame(draw);
       const now = strudelEngine.audioTime();
-      notes = notes.filter((n) => n.end > now);
+      notes.current = notes.current.filter((n) => n.end > now);
       const { tracks } = useProjectStore.getState().project;
       const audible = new Set(tracks.filter((t) => isTrackAudible(tracks, t)).map((t) => t.id));
-      const lit = new Map(
-        notes.filter((n) => n.begin <= now && audible.has(n.span.trackId)).map((n) => [`${n.span.start}-${n.span.end}`, n.span]),
+      const lit = new Map<string, NoteSpan>(
+        notes.current
+          .filter((n) => n.begin <= now)
+          .flatMap((n) => n.locations.map(find(n.source)))
+          .flatMap((span) => (span && audible.has(span.trackId) ? [[`${span.start}-${span.end}`, span]] : [])),
       );
       // Marking another Clip splits the text differently, which empties the ranges set before
       const key = lit.size ? [ref.current?.firstChild?.textContent?.length, ...lit.keys()].join() : '';

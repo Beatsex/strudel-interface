@@ -60,6 +60,35 @@ test('store A and B, compare them while playing, and find them again after a rel
   await expect(versions).not.toContainText('Changed');
 });
 
+test('storing a variation that is only tried out keeps it, and Undo reaches what was there before', async ({ page }) => {
+  await stubNetwork(page);
+  await page.goto('/');
+  const versions = page.getByRole('group', { name: 'Versions A and B' });
+  const pads = page.locator('[data-pad][aria-pressed="true"]');
+  await versions.getByRole('button', { name: 'Store the current version as B' }).click();
+  await page.getByRole('button', { name: 'Clip Editor' }).click();
+  await page.getByRole('button', { name: /^Convert/ }).click();
+  const own = await pads.count();
+  await page.getByLabel('Variation').selectOption('Sparser');
+  await versions.getByRole('button', { name: 'Store the current version as A' }).click();
+  await expect(page.getByLabel('Variation')).toHaveValue('');
+  const sparser = await pads.count();
+  expect(sparser).toBeLessThan(own);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(pads).toHaveCount(own);
+
+  // Leaving one that is stored nowhere asks, and Undo brings it back
+  await page.getByLabel('Variation').selectOption('Sparser');
+  await expect(versions).not.toContainText('Changed');
+  await page.getByLabel('Variation').selectOption('Reversed');
+  await expect(versions).toContainText('Changed');
+  const reversed = await pads.evaluateAll((els) => els.map((el) => el.getAttribute('data-pad')));
+  await versions.getByRole('button', { name: 'Switch to version B' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Switch to B' }).click();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => pads.evaluateAll((els) => els.map((el) => el.getAttribute('data-pad')))).toEqual(reversed);
+});
+
 test('says so when the browser has room for the Project but not for its versions', async ({ page }) => {
   await stubNetwork(page);
   await page.goto('/');

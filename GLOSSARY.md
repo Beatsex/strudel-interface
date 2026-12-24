@@ -45,12 +45,16 @@ The pitch-oriented editor view for a **Grid**, arranged as chromatic note rows w
 _Avoid_: Note editor, melody grid
 
 **Variation**:
-A changed copy of a **Clip**'s **Grid** (busier, sparser, half-time, shifted or reversed) that can be heard before it is kept.
+A changed copy of a **Clip**'s **Grid** (busier, sparser, half-time, shifted or reversed) that can be heard before it is kept. Not the **Module** of the same name, which changes a pattern inside a **Patch**.
 _Avoid_: Fill, randomize
 
 **Snapshot**:
 One of two stored versions, A and B, of the open **Project**, kept beside it for comparing by ear.
 _Avoid_: Backup, preset, scene
+
+**Take**:
+A recorded Live performance: the **Clips** launched and stopped on each **Track**, before it is written into the **Arrangement**. The interface calls it a recording.
+_Avoid_: Session, capture
 
 **Operation**:
 A named, validated change to or query of a **Project** that an agent runs from the command line or over MCP.

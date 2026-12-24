@@ -13,6 +13,7 @@ const ITEM = 'studio-btn px-2 py-1 rounded font-medium text-zinc-100 cursor-poin
 /** Versions A and B of the project: which one `heard` is, and switching between them while the music plays. */
 export const SnapshotSwitch: React.FC<{ heard: ProjectDocument }> = ({ heard }) => {
   const snapshots = useProjectStore((s) => s.snapshots);
+  const project = useProjectStore((s) => s.project);
   const storeSnapshot = useProjectStore((s) => s.storeSnapshot);
   const [open, setOpen] = useMenu();
   const ref = useDismiss<HTMLDivElement>(open, setOpen);
@@ -30,14 +31,20 @@ export const SnapshotSwitch: React.FC<{ heard: ProjectDocument }> = ({ heard }) 
     setOpen(false);
     slotButtons.current[slot]?.focus();
   };
+  /** Storing or leaving a variation that is only tried out keeps it, so nothing heard or edited is out of Undo's reach. */
+  const keepVariation = () => {
+    if (heard !== project) switchVersion(heard);
+    useVariationStore.setState({ preview: null });
+  };
   const store = (slot: SnapshotSlot) => {
+    keepVariation();
     storeSnapshot(slot, heard);
     finish(slot);
   };
   const switchTo = (slot: SnapshotSlot) => {
     const version = snapshots[slot];
     if (!version) return;
-    useVariationStore.setState({ preview: null });
+    keepVariation();
     switchVersion(version);
     finish(slot);
   };

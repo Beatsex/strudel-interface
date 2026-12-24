@@ -826,5 +826,19 @@
   "Switch to {0}": "Passer à {0}",
   "Replace {0} with the current version": "Remplacer {0} par la version actuelle",
   "A replaced version cannot be brought back.": "Une version remplacée ne peut pas être récupérée.",
-  "Browser storage is full: versions A and B are gone when you close this tab. The current version is saved.": "Le stockage du navigateur est plein : les versions A et B seront perdues à la fermeture de cet onglet. La version actuelle est enregistrée."
+  "Browser storage is full: versions A and B are gone when you close this tab. The current version is saved.": "Le stockage du navigateur est plein : les versions A et B seront perdues à la fermeture de cet onglet. La version actuelle est enregistrée.",
+  "Write the Clips you launch and stop into the Arrangement": "Écrire dans l'arrangement les clips que tu lances et arrêtes",
+  "Record": "Enregistrer",
+  "Stop recording": "Arrêter l'enregistrement",
+  "Waiting for Play": "En attente de Play",
+  "Recording": "Enregistrement en cours",
+  "Nothing was recorded: no Clip was playing.": "Rien n'a été enregistré : aucun clip ne jouait.",
+  "Turn Live mode off to hear it in the Arrangement.": "Désactive le mode live pour l'entendre dans l'arrangement.",
+  "Stop playback first": "Arrête d'abord la lecture",
+  "Replace bars {0}–{1} with it": "Remplacer les mesures {0}–{1} par lui",
+  "Close": "Fermer",
+  "Turn Live mode on to record": "Active le mode live pour enregistrer",
+  "You left the project while recording. The recording is kept there: Undo takes you back to it.": "Tu as quitté le projet pendant l'enregistrement. L'enregistrement y est conservé : Annuler t'y ramène.",
+  "Recorded to bars {0}–{1}, behind your existing Clips. The loop is set to them.": "Enregistré aux mesures {0}–{1}, après tes clips existants. La boucle est placée dessus.",
+  "Recorded to bars {0}–{1}. The loop is set to them.": "Enregistré aux mesures {0}–{1}. La boucle est placée dessus."
 }

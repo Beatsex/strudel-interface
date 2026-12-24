@@ -838,5 +838,19 @@
   "Switch to {0}": "Cambiar a {0}",
   "Replace {0} with the current version": "Reemplazar {0} por la versión actual",
   "A replaced version cannot be brought back.": "Una versión reemplazada no se puede recuperar.",
-  "Browser storage is full: versions A and B are gone when you close this tab. The current version is saved.": "El almacenamiento del navegador está lleno: las versiones A y B se pierden al cerrar esta pestaña. La versión actual está guardada."
+  "Browser storage is full: versions A and B are gone when you close this tab. The current version is saved.": "El almacenamiento del navegador está lleno: las versiones A y B se pierden al cerrar esta pestaña. La versión actual está guardada.",
+  "Write the Clips you launch and stop into the Arrangement": "Escribir en el arreglo los clips que lanzas y detienes",
+  "Record": "Grabar",
+  "Stop recording": "Detener grabación",
+  "Waiting for Play": "Esperando Play",
+  "Recording": "Grabando",
+  "Nothing was recorded: no Clip was playing.": "No se grabó nada: no sonaba ningún clip.",
+  "Turn Live mode off to hear it in the Arrangement.": "Desactiva el modo en vivo para oírlo en el arreglo.",
+  "Stop playback first": "Detén primero la reproducción",
+  "Replace bars {0}–{1} with it": "Reemplazar los compases {0}–{1} con ella",
+  "Close": "Cerrar",
+  "Turn Live mode on to record": "Activa el modo en vivo para grabar",
+  "You left the project while recording. The recording is kept there: Undo takes you back to it.": "Saliste del proyecto mientras grababas. La grabación está allí: con Deshacer vuelves a él.",
+  "Recorded to bars {0}–{1}, behind your existing Clips. The loop is set to them.": "Grabado en los compases {0}–{1}, después de tus clips existentes. El loop abarca esos compases.",
+  "Recorded to bars {0}–{1}. The loop is set to them.": "Grabado en los compases {0}–{1}. El loop abarca esos compases."
 }
