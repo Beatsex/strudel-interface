@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { placeTake, recordSlots, type LiveTake, type PlacedTake } from '../compiler/recordLive';
 import { strudelEngine } from '../engine/strudelEngine';
 import type { ProjectDocument } from '../types/project';
-import { commitProject, undo } from './history';
+import { commitProject, commitToLeft, undo } from './history';
 import { useLiveStore } from './useLiveStore';
 import { makeId, useProjectStore } from './useProjectStore';
 
@@ -12,8 +12,10 @@ const TOLERANCE = 0.1;
 interface Finished {
   /** Null when there was nothing to hear. */
   bars: [number, number] | null;
-  /** Set when Clips were in the way and the recording went behind them: how to put it where it was heard. */
-  instead: { bars: [number, number]; recorded: ProjectDocument; project: ProjectDocument } | null;
+  /** Set when Clips were in the way and the recording went behind them: the version with it where it was heard. */
+  inPlace?: PlacedTake & { recorded: ProjectDocument };
+  /** Another project was opened meanwhile; the recording is in the one before. */
+  leftProject?: boolean;
 }
 
 interface RecordState {
@@ -24,69 +26,81 @@ interface RecordState {
 
 export const useRecordStore = create<RecordState>(() => ({ status: 'off', finished: null }));
 
-let take: LiveTake | null = null;
-/** The bar of the Arrangement where the take began. */
-let at = 0;
-let openId = 0;
+/** What is being recorded, and the bar of the Arrangement where it began. */
+let running: { take: LiveTake; startBar: number } | null = null;
+/** The loop has moved, so the next Play starts at its beginning. */
+let rewind = false;
 
 function begin() {
-  const { project, openId: open } = useProjectStore.getState();
+  const { project } = useProjectStore.getState();
   const windowStart = project.loopEnabled ? project.loopStart : 0;
   const windowLength = (project.loopEnabled ? project.loopEnd : project.totalBars) - windowStart;
-  at = windowStart + (Math.floor(strudelEngine.position() + TOLERANCE) % windowLength);
-  openId = open;
-  take = recordSlots({ start: Math.floor(strudelEngine.nowCycle() + TOLERANCE), tracks: {} }, useLiveStore.getState().slots);
+  const start = Math.floor(strudelEngine.nowCycle() + TOLERANCE);
+  running = {
+    take: recordSlots({ start, tracks: {} }, useLiveStore.getState().slots, project),
+    startBar: windowStart + (Math.floor(strudelEngine.position() + TOLERANCE) % windowLength),
+  };
   useRecordStore.setState({ status: 'recording', finished: null });
 }
 
-function commit({ project, bars }: PlacedTake) {
-  commitProject(project);
-  return { bars, recorded: useProjectStore.getState().project };
+/** Ends the recording at `cycle` and returns it placed in `project`, both ways; null when nothing was heard. */
+function endTake(project: ProjectDocument, cycle: number) {
+  const { take, startBar } = running!;
+  running = null;
+  useRecordStore.setState({ status: 'off' });
+  const options = { end: Math.max(take.start + 1, Math.ceil(cycle - TOLERANCE)), at: startBar, makeId };
+  const placed = placeTake(project, take, { ...options, replace: false });
+  return placed && { placed, inPlace: placed.bars[0] === startBar ? null : placeTake(project, take, { ...options, replace: true }) };
 }
 
 function finish(cycle: number) {
-  const done = take;
-  take = null;
-  useRecordStore.setState({ status: 'off' });
-  const state = useProjectStore.getState();
-  // Another project was opened meanwhile: the launched Clips are not in this one
-  if (!done || state.openId !== openId) return;
-  const options = { end: Math.max(done.start + 1, Math.ceil(cycle - TOLERANCE)), at, makeId };
-  const placed = placeTake(state.project, done, { ...options, replace: false });
-  if (!placed) return useRecordStore.setState({ finished: { bars: null, instead: null } });
-  const inPlace = placed.bars[0] === at ? null : placeTake(state.project, done, { ...options, replace: true });
-  const { bars, recorded } = commit(placed);
-  useRecordStore.setState({ finished: { bars, instead: inPlace && { ...inPlace, recorded } } });
+  const result = endTake(useProjectStore.getState().project, cycle);
+  if (!result) return useRecordStore.setState({ finished: { bars: null } });
+  commitProject(result.placed.project);
+  rewind = true;
+  const recorded = useProjectStore.getState().project;
+  useRecordStore.setState({ finished: { bars: result.placed.bars, inPlace: result.inPlace ? { ...result.inPlace, recorded } : undefined } });
 }
 
 /** The Record button: starts at once while playing and with Play otherwise; pressed again, it ends the recording. */
 export function toggleRecording(isPlaying: boolean) {
   const { status } = useRecordStore.getState();
-  if (status === 'recording') return finish(strudelEngine.nowCycle());
-  if (status === 'armed') return useRecordStore.setState({ status: 'off' });
-  useLiveStore.getState().setEnabled(true);
-  if (isPlaying) begin();
+  if (status === 'recording') finish(strudelEngine.nowCycle());
+  else if (status === 'armed') useRecordStore.setState({ status: 'off' });
+  else if (isPlaying) begin();
   else useRecordStore.setState({ status: 'armed', finished: null });
 }
 
 /** Puts the last recording where it was heard, in place of the Clips there. Still one undo step. */
 export function replaceWithRecording() {
-  const instead = useRecordStore.getState().finished?.instead;
-  if (!instead || useProjectStore.getState().project !== instead.recorded) return;
+  const inPlace = useRecordStore.getState().finished?.inPlace;
+  if (!inPlace || useProjectStore.getState().project !== inPlace.recorded) return;
   undo();
-  const { bars } = commit(instead);
-  useRecordStore.setState({ finished: { bars, instead: null } });
+  commitProject(inPlace.project);
+  strudelEngine.seek(0);
+  useRecordStore.setState({ finished: { bars: inPlace.bars } });
 }
 
 strudelEngine.subscribeStatus(({ isPlaying }) => {
   if (isPlaying && useRecordStore.getState().status === 'armed') begin();
+  if (!isPlaying && rewind) {
+    rewind = false;
+    strudelEngine.seek(0);
+  }
 });
 // Stop, or a jump, after which bars no longer follow each other
 strudelEngine.subscribeBreak((cycle) => {
-  if (take) finish(cycle);
+  if (running) finish(cycle);
 });
 useLiveStore.subscribe(({ enabled, slots }) => {
-  if (take && !enabled) finish(strudelEngine.nowCycle());
-  else if (take) take = recordSlots(take, slots);
+  if (running && !enabled) finish(strudelEngine.nowCycle());
+  else if (running) running.take = recordSlots(running.take, slots, useProjectStore.getState().project);
   else if (!enabled && useRecordStore.getState().status === 'armed') useRecordStore.setState({ status: 'off' });
+});
+useProjectStore.subscribe((state, prev) => {
+  if (!running || state.openId === prev.openId) return;
+  const result = endTake(prev.project, strudelEngine.nowCycle());
+  if (!result) return;
+  commitToLeft(prev.project, result.placed.project);
+  useRecordStore.setState({ finished: { bars: null, leftProject: true } });
 });

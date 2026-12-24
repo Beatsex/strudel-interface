@@ -52,6 +52,10 @@ _Avoid_: Fill, randomize
 One of two stored versions, A and B, of the open **Project**, kept beside it for comparing by ear.
 _Avoid_: Backup, preset, scene
 
+**Take**:
+A recorded Live performance: the **Clips** launched and stopped on each **Track**, before it is written into the **Arrangement**. The interface calls it a recording.
+_Avoid_: Session, capture
+
 **Operation**:
 A named, validated change to or query of a **Project** that an agent runs from the command line or over MCP.
 _Avoid_: Command, Tool

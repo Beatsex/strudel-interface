@@ -1,10 +1,11 @@
-import type { ProjectDocument, TimelineClip, Track } from '../types/project';
+import { patternBar, type ProjectDocument, type TimelineClip, type Track } from '../types/project';
 import type { LiveSlot } from './compileProject';
 
 /** A Clip (or silence) heard from bar line `at` on; its first bar was at `from`. Both are absolute cycles. */
 interface TakeEntry {
   at: number;
-  clipId: string | null;
+  /** As it was when launched, so deleting it later loses nothing that was heard. */
+  clip: TimelineClip | null;
   from: number;
 }
 
@@ -15,13 +16,17 @@ export interface LiveTake {
 }
 
 /** Notes the launches in `slots` that the take does not have yet. Call it at the start and after every launch. */
-export function recordSlots(take: LiveTake, slots: Record<string, LiveSlot>): LiveTake {
+export function recordSlots(take: LiveTake, slots: Record<string, LiveSlot>, project: ProjectDocument): LiveTake {
   const tracks = { ...take.tracks };
   for (const [trackId, { clipId, from, queued }] of Object.entries(slots)) {
+    const find = (id: string | null) => project.tracks.find((t) => t.id === trackId)?.clips.find((c) => c.id === id) ?? null;
     const landed = queued && queued.at <= take.start;
-    const entries = tracks[trackId] ?? [landed ? { at: take.start, clipId: queued.clipId, from: queued.at } : { at: take.start, clipId, from }];
+    const entries = tracks[trackId] ?? [landed ? { at: take.start, clip: find(queued.clipId), from: queued.at } : { at: take.start, clip: find(clipId), from }];
+    const known = entries.at(-1);
+    // Already noted, by a launch on another Track
+    if (!queued || landed || (known?.at === queued.at && known.clip?.id === (queued.clipId ?? undefined))) tracks[trackId] = entries;
     // A launch replaces the one still waiting for the same bar
-    tracks[trackId] = queued && !landed ? [...entries.filter((e) => e.at < queued.at), { at: queued.at, clipId: queued.clipId, from: queued.at }] : entries;
+    else tracks[trackId] = [...entries.filter((e) => e.at < queued.at), { at: queued.at, clip: find(queued.clipId), from: queued.at }];
   }
   return { ...take, tracks };
 }
@@ -33,10 +38,9 @@ function takeClips(project: ProjectDocument, take: LiveTake, end: number, at: nu
     project.tracks.map((track) => {
       const entries = (take.tracks[track.id] ?? []).filter((e) => e.at < end);
       const clips = entries.flatMap((entry, i): TimelineClip[] => {
-        const source = track.clips.find((c) => c.id === entry.clipId);
-        if (!source) return [];
-        const offsetBars = (source.offsetBars ?? 0) + entry.at - entry.from;
-        return [{ ...source, id: makeId('clip'), startBar: entry.at + shift, lengthBars: (entries[i + 1]?.at ?? end) - entry.at, offsetBars: offsetBars || undefined }];
+        if (!entry.clip) return [];
+        const offsetBars = (entry.clip.offsetBars ?? 0) + entry.at - entry.from;
+        return [{ ...entry.clip, id: makeId('clip'), startBar: entry.at + shift, lengthBars: (entries[i + 1]?.at ?? end) - entry.at, offsetBars }];
       });
       return [track.id, clips];
     }),
@@ -49,7 +53,7 @@ function clearBars(track: Track, from: number, to: number, makeId: (prefix: stri
     const end = clip.startBar + clip.lengthBars;
     if (end <= from || clip.startBar >= to) return [clip];
     const before = clip.startBar < from ? [{ ...clip, lengthBars: from - clip.startBar }] : [];
-    const after = end > to ? [{ ...clip, id: before.length ? makeId('clip') : clip.id, startBar: to, lengthBars: end - to, offsetBars: (clip.offsetBars ?? 0) + to - clip.startBar }] : [];
+    const after = end > to ? [{ ...clip, id: before.length ? makeId('clip') : clip.id, startBar: to, lengthBars: end - to, offsetBars: patternBar(clip, to) }] : [];
     return [...before, ...after];
   });
 }

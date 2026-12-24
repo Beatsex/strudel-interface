@@ -52,8 +52,8 @@ async function perform(project: ProjectDocument, start: number, end: number, lau
     // A launch is made during the bar before; the ones at 0 while stopped
     for (const [at, changes] of launches) if (at === bar + 1) launch(changes, at);
       else if (at === 0 && bar === 0) launch(changes, null);
-    if (bar === start) take = recordSlots({ start, tracks: {} }, slots());
-    else if (take) take = recordSlots(take, slots());
+    if (bar === start) take = recordSlots({ start, tracks: {} }, slots(), project);
+    else if (take) take = recordSlots(take, slots(), project);
     if (bar >= start) bars.push(...(await heard(compileLiveRuntime(project, slots()).code, bar, 1)));
   }
   return { take: take!, bars };
@@ -75,6 +75,18 @@ describe('recording Live launches', () => {
     ]);
     expect(await heard(compileProject(placed.project).runtimeCode, 0, 9)).toEqual(bars);
     expect(bars[6]).toEqual([]);
+    // Every pass of the loop, not only the first: 9 bars are no multiple of the patterns' lengths
+    expect(await heard(compileProject(placed.project).runtimeCode, 9, 18)).toEqual([...bars, ...bars]);
+  });
+
+  it('keeps what was heard of a Clip that is deleted before the recording ends', async () => {
+    const project = song([A, B]);
+    const { take, bars } = await perform(project, 0, 5, [[0, { t0: 'a' }], [3, { t0: 'b' }]]);
+    const without = { ...project, tracks: project.tracks.map((t) => ({ ...t, clips: [B] })) };
+    const placed = placeTake(without, take, { end: 5, at: 0, replace: true, makeId })!;
+    expect(await heard(compileProject(placed.project).runtimeCode, 0, 5)).toEqual(bars);
+    // Launches on other Tracks look at the slots again, when the Clip is gone
+    expect(recordSlots(take, { t0: { clipId: 'a', from: 0, queued: { clipId: 'b', at: 3 } } }, { ...project, tracks: [] })).toEqual(take);
   });
 
   it('starts a Clip that already plays on the bar it has reached', async () => {

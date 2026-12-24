@@ -78,3 +78,23 @@ test('recording started while playing ends with its button, and the music plays 
   await page.locator('#bpm-input').fill('200');
   await expect(replace).toBeHidden();
 });
+
+test('opening another Project while recording keeps the recording in the one before', async ({ page }) => {
+  await stubNetwork(page);
+  await page.goto('/');
+  await page.locator('#bpm-input').fill('240');
+  await page.getByRole('button', { name: 'Live', exact: true }).click();
+  const live = page.getByRole('region', { name: 'Live performance' });
+  // With Live mode off there are no launches to record
+  await expect(live.getByRole('button', { name: 'Record', exact: true })).toBeDisabled();
+  await live.getByRole('button', { name: 'Four-on-Floor' }).click();
+  await live.getByRole('button', { name: 'Record', exact: true }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await reached(page, '02:3');
+  await page.locator('#preset-select').selectOption('synthwave');
+  await expect(live.getByRole('status')).toContainText('The recording is kept there');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  expect((await clips(page, 'Drums')).at(-1)).toEqual({ name: 'Four-on-Floor', startBar: 8, lengthBars: 2 });
+  await page.getByRole('button', { name: 'Undo' }).click();
+  expect(await clips(page, 'Drums')).toHaveLength(2);
+});

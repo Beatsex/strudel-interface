@@ -833,10 +833,12 @@
   "Waiting for Play": "En attente de Play",
   "Recording": "Enregistrement en cours",
   "Nothing was recorded: no Clip was playing.": "Rien n'a été enregistré : aucun clip ne jouait.",
-  "Recorded to bars {0}–{1}, behind your existing Clips.": "Enregistré aux mesures {0}–{1}, après tes clips existants.",
-  "Recorded to bars {0}–{1}.": "Enregistré aux mesures {0}–{1}.",
   "Turn Live mode off to hear it in the Arrangement.": "Désactive le mode live pour l'entendre dans l'arrangement.",
   "Stop playback first": "Arrête d'abord la lecture",
   "Replace bars {0}–{1} with it": "Remplacer les mesures {0}–{1} par lui",
-  "Close": "Fermer"
+  "Close": "Fermer",
+  "Turn Live mode on to record": "Active le mode live pour enregistrer",
+  "You left the project while recording. The recording is kept there: Undo takes you back to it.": "Tu as quitté le projet pendant l'enregistrement. L'enregistrement y est conservé : Annuler t'y ramène.",
+  "Recorded to bars {0}–{1}, behind your existing Clips. The loop is set to them.": "Enregistré aux mesures {0}–{1}, après tes clips existants. La boucle est placée dessus.",
+  "Recorded to bars {0}–{1}. The loop is set to them.": "Enregistré aux mesures {0}–{1}. La boucle est placée dessus."
 }

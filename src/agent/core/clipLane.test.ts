@@ -149,6 +149,11 @@ describe('agent operations: clips and lanes', () => {
 
     it('keeps the same kind of grid, replaces a different one, and can switch to code or the patch', () => {
       const withHit = run(beat(), (p) => laneSetStep(p, { clip: 'Beat@5', lane: 'sd', step: 5 })).project;
+      // A recorded Clip starts in the middle of its pattern; new content does not
+      const recorded = { ...withHit, tracks: withHit.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => ({ ...c, offsetBars: 2 })) })) };
+      const offsets = (r: ReturnType<typeof clipSet>) => r.project.tracks.flatMap((t) => t.clips.map((c) => c.offsetBars));
+      expect(offsets(clipSet(recorded, { clip: 'Beat@5', name: 'New' }))).toContain(2);
+      expect(clipSet(recorded, { clip: 'Beat@5', code: 's("bd")' }).project.tracks.flatMap((t) => t.clips).find((c) => c.startBar === 4)?.offsetBars).toBeUndefined();
       const same = clipSet(withHit, { clip: 'Beat@5', grid: 'drums' });
       expect(same.result.summary).toContain('still a drums grid');
       expect(same.result.code).toContain('sd');

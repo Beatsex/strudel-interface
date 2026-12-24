@@ -827,10 +827,12 @@
   "Waiting for Play": "Wartet auf Play",
   "Recording": "Aufnahme läuft",
   "Nothing was recorded: no Clip was playing.": "Nichts aufgenommen: Es lief kein Clip.",
-  "Recorded to bars {0}–{1}, behind your existing Clips.": "In Takt {0}–{1} aufgenommen, hinter deinen vorhandenen Clips.",
-  "Recorded to bars {0}–{1}.": "In Takt {0}–{1} aufgenommen.",
   "Turn Live mode off to hear it in the Arrangement.": "Schalte den Live-Modus aus, um es im Arrangement zu hören.",
   "Stop playback first": "Stoppe zuerst die Wiedergabe",
   "Replace bars {0}–{1} with it": "Takt {0}–{1} damit ersetzen",
-  "Close": "Schließen"
+  "Close": "Schließen",
+  "Turn Live mode on to record": "Schalte den Live-Modus ein, um aufzunehmen",
+  "You left the project while recording. The recording is kept there: Undo takes you back to it.": "Du hast das Projekt während der Aufnahme verlassen. Die Aufnahme liegt dort: Mit Rückgängig kommst du zurück.",
+  "Recorded to bars {0}–{1}, behind your existing Clips. The loop is set to them.": "In Takt {0}–{1} aufgenommen, hinter deinen vorhandenen Clips. Der Loop liegt darauf.",
+  "Recorded to bars {0}–{1}. The loop is set to them.": "In Takt {0}–{1} aufgenommen. Der Loop liegt darauf."
 }

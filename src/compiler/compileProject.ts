@@ -351,8 +351,9 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: R
       warnings.push(...trackWarnings);
       hasCycle = built.hasCycle;
       arranged = arrangeSegments(built.segments);
+      // Patterns run on when the song repeats; a recording has to repeat as it was played
+      if (arranged.code !== 'silence' && track.clips.some((c) => c.offsetBars !== undefined)) arranged = wrap('', arranged, `.ribbon(0, ${fmtNum(loopLength)})`);
     }
-
 
     const withMixer = wrapMixerChain(arranged, track, mode, Boolean(orbits));
 

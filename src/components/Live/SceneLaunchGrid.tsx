@@ -70,10 +70,12 @@ export const SceneLaunchGrid: React.FC<{ isPlaying: boolean }> = ({ isPlaying })
         <span title={about} className="min-w-0 line-clamp-2 text-[10px] text-zinc-400">{about}</span>
         <button
           type="button"
+          // Turning Live mode on here would silence a playing Arrangement
+          disabled={!enabled}
           onClick={() => toggleRecording(isPlaying)}
           aria-pressed={status !== 'off'}
-          title={tr('Write the Clips you launch and stop into the Arrangement')}
-          className={`ml-auto shrink-0 flex items-center gap-1.5 px-2 py-1 rounded text-[11px] font-semibold border cursor-pointer ${
+          title={enabled ? tr('Write the Clips you launch and stop into the Arrangement') : tr('Turn Live mode on to record')}
+          className={`ml-auto shrink-0 flex items-center gap-1.5 px-2 py-1 rounded text-[11px] font-semibold border cursor-pointer disabled:opacity-40 disabled:cursor-default ${
             status === 'recording' ? 'bg-rose-500 border-rose-400 text-zinc-950' : status === 'armed' ? 'border-rose-400/70 text-rose-300' : 'border-transparent text-zinc-300 hover:text-zinc-100'
           }`}
         >
@@ -92,14 +94,16 @@ export const SceneLaunchGrid: React.FC<{ isPlaying: boolean }> = ({ isPlaying })
         {finished && (
           <div className="px-3 py-1.5 flex flex-wrap items-center gap-2 text-[11px] text-zinc-200 bg-emerald-500/10">
             <span>
-              {!finished.bars
-                ? tr('Nothing was recorded: no Clip was playing.')
-                : finished.instead
-                  ? tr('Recorded to bars {0}–{1}, behind your existing Clips.', finished.bars[0] + 1, finished.bars[1])
-                  : tr('Recorded to bars {0}–{1}.', finished.bars[0] + 1, finished.bars[1])}{' '}
+              {finished.leftProject
+                ? tr('You left the project while recording. The recording is kept there: Undo takes you back to it.')
+                : !finished.bars
+                  ? tr('Nothing was recorded: no Clip was playing.')
+                  : finished.inPlace
+                    ? tr('Recorded to bars {0}–{1}, behind your existing Clips. The loop is set to them.', finished.bars[0] + 1, finished.bars[1])
+                    : tr('Recorded to bars {0}–{1}. The loop is set to them.', finished.bars[0] + 1, finished.bars[1])}{' '}
               {finished.bars && enabled && tr('Turn Live mode off to hear it in the Arrangement.')}
             </span>
-            {finished.instead?.recorded === project && (
+            {finished.inPlace?.recorded === project && (
               <button
                 type="button"
                 // The launched Clips may be among the replaced ones, which would cut them off
@@ -108,7 +112,7 @@ export const SceneLaunchGrid: React.FC<{ isPlaying: boolean }> = ({ isPlaying })
                 onClick={replaceWithRecording}
                 className="studio-btn px-2 py-0.5 rounded font-medium text-zinc-100 cursor-pointer disabled:opacity-40 disabled:cursor-default"
               >
-                {tr('Replace bars {0}–{1} with it', finished.instead.bars[0] + 1, finished.instead.bars[1])}
+                {tr('Replace bars {0}–{1} with it', finished.inPlace.bars[0] + 1, finished.inPlace.bars[1])}
               </button>
             )}
             <button

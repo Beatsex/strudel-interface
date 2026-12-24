@@ -1,4 +1,4 @@
-import type { Track, TimelineClip } from '../../types/project';
+import { patternBar, type Track, type TimelineClip } from '../../types/project';
 
 const STEPS = 16;
 
@@ -34,7 +34,7 @@ export function ghostNotesFor(
         const g = c.grid;
         if (c.mode !== 'grid' || !g || g.kind !== 'melodic') continue;
         if (absBar < c.startBar || absBar >= c.startBar + c.lengthBars) continue;
-        const first = g.bars === 1 ? 0 : ((absBar - c.startBar + (c.offsetBars ?? 0)) % g.bars) * STEPS;
+        const first = g.bars === 1 ? 0 : (patternBar(c, absBar) % g.bars) * STEPS;
         for (const n of g.notes) {
           if (n.step < first || n.step >= first + STEPS) continue;
           const step = n.step - first;

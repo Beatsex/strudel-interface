@@ -845,10 +845,12 @@
   "Waiting for Play": "Esperando Play",
   "Recording": "Grabando",
   "Nothing was recorded: no Clip was playing.": "No se grabó nada: no sonaba ningún clip.",
-  "Recorded to bars {0}–{1}, behind your existing Clips.": "Grabado en los compases {0}–{1}, después de tus clips existentes.",
-  "Recorded to bars {0}–{1}.": "Grabado en los compases {0}–{1}.",
   "Turn Live mode off to hear it in the Arrangement.": "Desactiva el modo en vivo para oírlo en el arreglo.",
   "Stop playback first": "Detén primero la reproducción",
   "Replace bars {0}–{1} with it": "Reemplazar los compases {0}–{1} con ella",
-  "Close": "Cerrar"
+  "Close": "Cerrar",
+  "Turn Live mode on to record": "Activa el modo en vivo para grabar",
+  "You left the project while recording. The recording is kept there: Undo takes you back to it.": "Saliste del proyecto mientras grababas. La grabación está allí: con Deshacer vuelves a él.",
+  "Recorded to bars {0}–{1}, behind your existing Clips. The loop is set to them.": "Grabado en los compases {0}–{1}, después de tus clips existentes. El loop abarca esos compases.",
+  "Recorded to bars {0}–{1}. The loop is set to them.": "Grabado en los compases {0}–{1}. El loop abarca esos compases."
 }

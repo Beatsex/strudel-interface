@@ -66,6 +66,13 @@ export function commitProject(project: ProjectDocument) {
   lastPushAt = 0;
 }
 
+/** Adds a later state of a project that was just left, for Undo or Redo to come back to. */
+export function commitToLeft(left: ProjectDocument, project: ProjectDocument) {
+  past = past.flatMap((s) => (s.project === left ? [s, { ...s, project }] : [s]));
+  // Redo takes the last one first
+  future = future.flatMap((s) => (s.project === left ? [{ ...s, project }, s] : [s]));
+}
+
 /** Puts another version of the open project in its place. */
 export function switchVersion(version: ProjectDocument) {
   const { project } = useProjectStore.getState();
