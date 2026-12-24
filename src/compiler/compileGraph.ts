@@ -42,7 +42,7 @@ const SUPERDOUGH_CONTROLS = new Set([
   'distort', 'dist', 'crush', 'coarse', 'shape', 'phaser', 'tremolo', 'compressor',
   'gain', 'velocity', 'postgain', 'pan',
   'begin', 'end', 'speed', 'cut', 'tremolodepth', 'duckorbit', 'unison', 'spread',
-  'stretch', 'transient', 'djf',
+  'stretch', 'transient', 'djf', 'penv', 'vib', 'fm', 'wt', 'warp', 'clip',
 ]);
 
 /** Find superdough controls set by literal `.name(` calls in user-written Strudel code. */
@@ -83,7 +83,10 @@ function repeats(p: PatchNode['params'], amount: string, feedback: string): stri
 function nodeControls(node: PatchNode): string[] {
   if (node.bypassed) return [];
   const p = node.params;
+  if (SIMPLE_MODULES[node.type]) return controlsInCode(simpleCalls(node, 'clean'));
   switch (node.type) {
+    case 'stereo':
+      return Math.abs((p.panPos ?? 0.5) - 0.5) > 0.005 ? ['pan'] : [];
     case 'filter': {
       const ft = p.filterType ?? 'lpf';
       const qFn = ft === 'hpf' ? 'hpq' : ft === 'bpf' ? 'bpq' : 'lpq';
@@ -134,8 +137,10 @@ function nodeControls(node: PatchNode): string[] {
       return ['tremolo'];
     case 'shaper':
       return ['distort'];
-    case 'wobble':
-      return ['lpf', 'lpq', 'ftype'];
+    case 'wobble': {
+      const ft = p.wobbleFilter ?? 'lpf';
+      return ft === 'lpf' ? ['lpf', 'lpq', 'ftype'] : [ft, `${ft.slice(0, 2)}q`];
+    }
     case 'transient':
       return p.transAttack || p.transSustain ? ['transient'] : [];
     case 'pitchShift':
@@ -180,8 +185,10 @@ function paramExpr(
   value: number,
   mode: CompileMode,
 ): string {
-  const mod = node.params.mods?.[paramName];
-  if (mod) return modExpr(mod);
+  const mod = node.params.mods?.[paramName] as WiredMod | undefined;
+  if (mod?.signal) return mod.signal;
+  // A live LFO moves around the knob, which keeps its value
+  if (mod && !mod.live) return modExpr(mod);
   const clean = fmtNum(value);
   if (mode === 'runtime') {
     // Single quotes: the Strudel transpiler turns double-quoted strings into mini-notation patterns,
@@ -227,6 +234,28 @@ const VARIATION_ACTIONS: Record<string, string> = {
   ply2: 'ply(2)',
   jux: 'jux(rev)',
 };
+
+/** The change as a function argument: `rev`, or `x => x.fast(2)`. */
+const actionFn = (action = 'rev'): string => (action === 'rev' ? 'rev' : `x => x.${VARIATION_ACTIONS[action] ?? 'rev()'}`);
+
+/** LFO depth of a delay time, in seconds: fractions of a millisecond count here. */
+const sweep = (seconds: number): number => Math.round(seconds * 1e5) / 1e5;
+
+/** The calls of a module from `simpleModules.ts`. */
+function simpleCalls(node: PatchNode, mode: CompileMode): string {
+  const p: NodeParamValues = { ...PARAM_REST, ...NODE_TEMPLATES[node.type].defaultParams, ...node.params };
+  let out = '';
+  for (const { gate, calls } of SIMPLE_MODULES[node.type] ?? []) {
+    if (gate && !Number(p[gate]) && !p.mods?.[gate]) continue;
+    for (const { param, method, neutral } of calls) {
+      const value = p[param];
+      if (value === undefined || (value === neutral && !p.mods?.[param])) continue;
+      const text = typeof value === 'number' ? paramExpr(node, param, value, mode) : method === 'pcurve' ? '1' : `'${escapeStr(String(value))}'`;
+      out += method.includes('$') ? method.replace('$', text) : `.${method}(${text})`;
+    }
+  }
+  return out;
+}
 
 function applyNodeTransform(
   node: PatchNode,
@@ -386,6 +415,14 @@ function applyNodeTransform(
       }
       const model = filterModel(p, ft);
       if (model) out += `.ftype('${model}')`;
+      const pre = { lpf: 'lp', hpf: 'hp', bpf: 'bp' }[ft];
+      if (Math.abs(envDepth) > 0.05 || node.params.mods?.envDepth) {
+        for (const [value, stage] of [[p.fltAttack, 'attack'], [p.fltDecay, 'decay'], [p.fltSustain, 'sustain'], [p.fltRelease, 'release']] as const) {
+          if (value !== undefined) out += `.${pre}${stage}(${fmtNum(value)})`;
+        }
+        if (p.fltAnchor) out += `.fanchor(${fmtNum(p.fltAnchor)})`;
+      }
+      if (model === 'ladder' && p.fltDrive !== undefined) out += `.drive(${fmtNum(p.fltDrive)})`;
       return out;
     }
 
@@ -422,6 +459,7 @@ function applyNodeTransform(
       const size = Math.max(0.1, p.size ?? 2.5);
       if (!isActive(node, 'amount', amount, 0.001) && mode === 'clean') return upstream;
       let out = `${upstream}.room(${paramExpr(node, 'amount', amount, mode)}).roomsize(${paramExpr(node, 'size', size, mode)})`;
+      if (p.reverbDry !== undefined && p.reverbDry < 0.999) out += `.dry(${fmtNum(p.reverbDry)})`;
       const ir = p.irSound?.trim();
       if (ir) {
         // superdough plays the sound backwards for every speed below 1, so -1 is "as recorded, reversed"
@@ -525,10 +563,13 @@ function applyNodeTransform(
       let out = upstream;
       const sliceCount = Math.round(p.sliceCount ?? 0);
       if (sliceCount > 1) {
-        out += `.slice(${sliceCount}, ${mini(p.slicePattern?.trim() || '0')})`;
+        out += `.${p.sliceMode === 'splice' ? 'splice' : 'slice'}(${sliceCount}, ${mini(p.slicePattern?.trim() || '0')})`;
       }
       const chop = Math.round(p.chop ?? 1);
       if (chop > 1) out += `.chop(${chop})`;
+      const striate = Math.round(p.striate ?? 1);
+      if (striate > 1) out += `.striate(${striate})`;
+      if (p.sampleFit && p.sampleFit !== 'off') out += p.sampleFit === 'note' ? '.fit()' : `.loopAt(${Number(p.sampleFit)})`;
       const begin = p.begin ?? 0;
       const end = p.end ?? 1;
       if (isActive(node, 'begin', begin, 0.001)) out += `.begin(${paramExpr(node, 'begin', begin, mode)})`;
@@ -539,7 +580,11 @@ function applyNodeTransform(
       }
       const cut = Math.round(p.cutGroup ?? 0);
       if (cut > 0) out += `.cut(${cut})`;
-      if (p.loop) out += '.loop(1)';
+      if (p.loop) {
+        out += '.loop(1)';
+        if (p.loopBegin) out += `.loopBegin(${fmtNum(p.loopBegin)})`;
+        if (p.loopEnd !== undefined && p.loopEnd < 0.999) out += `.loopEnd(${fmtNum(p.loopEnd)})`;
+      }
       return out;
     }
 
@@ -569,14 +614,17 @@ function applyNodeTransform(
       return `${upstream}.phaser(${paramExpr(node, 'phaserRate', p.phaserRate ?? 0.5, mode)}).phaserdepth(${paramExpr(node, 'phaserDepth', p.phaserDepth ?? 0.75, mode)}).phasercenter(${paramExpr(node, 'phaserCenter', p.phaserCenter ?? 1000, mode)}).phasersweep(${paramExpr(node, 'phaserSweep', p.phaserSweep ?? 2000, mode)})`;
 
     case 'gate':
-      return `${upstream}.tremolosync(${Math.max(1, Math.round(p.gateRate ?? 16))}).tremolodepth(${paramExpr(node, 'gateDepth', p.gateDepth ?? 1, mode)}).tremoloshape('${escapeStr(p.gateShape ?? 'square')}').tremoloskew(${paramExpr(node, 'gateSkew', p.gateSkew ?? 0.5, mode)})`;
+      return `${upstream}.tremolosync(${Math.max(1, Math.round(p.gateRate ?? 16))}).tremolodepth(${paramExpr(node, 'gateDepth', p.gateDepth ?? 1, mode)}).tremoloshape('${escapeStr(p.gateShape ?? 'square')}').tremoloskew(${paramExpr(node, 'gateSkew', p.gateSkew ?? 0.5, mode)})${p.gatePhase ? `.tremolophase(${fmtNum(p.gatePhase)})` : ''}`;
 
     case 'shaper':
       return `${upstream}.distort(${paramExpr(node, 'shaperDrive', p.shaperDrive ?? 1.5, mode)}).distorttype('${escapeStr(p.shaperType ?? 'fold')}').distortvol(${paramExpr(node, 'shaperLevel', p.shaperLevel ?? 0.6, mode)})`;
 
-    case 'wobble':
-      // The ladder model: swept this fast, the plain filters ring up to full scale
-      return `${upstream}.lpf(${paramExpr(node, 'wobbleCutoff', p.wobbleCutoff ?? 600, mode)}).lpq(${paramExpr(node, 'wobbleResonance', p.wobbleResonance ?? 6, mode)}).lpsync(${paramExpr(node, 'wobbleRate', p.wobbleRate ?? 4, mode)}).lpdepth(${paramExpr(node, 'wobbleDepth', p.wobbleDepth ?? 2, mode)}).lpshape('${escapeStr(p.wobbleShape ?? 'tri')}').ftype('ladder')`;
+    case 'wobble': {
+      const ft = p.wobbleFilter ?? 'lpf';
+      const pre = ft.slice(0, 2);
+      // The ladder model where there is one: swept this fast, the plain filters ring up to full scale
+      return `${upstream}.${ft}(${paramExpr(node, 'wobbleCutoff', p.wobbleCutoff ?? 600, mode)}).${pre}q(${paramExpr(node, 'wobbleResonance', p.wobbleResonance ?? 6, mode)}).${pre}sync(${paramExpr(node, 'wobbleRate', p.wobbleRate ?? 4, mode)}).${pre}depth(${paramExpr(node, 'wobbleDepth', p.wobbleDepth ?? 2, mode)}).${pre}shape('${escapeStr(p.wobbleShape ?? 'tri')}')${ft === 'lpf' ? `.ftype('ladder')` : ''}`;
+    }
 
     case 'transient': {
       const [attack, sustain] = [p.transAttack ?? 0, p.transSustain ?? 0];
@@ -594,8 +642,59 @@ function applyNodeTransform(
 
     case 'duck': {
       const target = Math.max(1, Math.round(p.duckTarget ?? 2));
-      return `${upstream}.duckorbit(${target}).duckdepth(${paramExpr(node, 'duckDepth', p.duckDepth ?? 0.8, mode)}).duckattack(${paramExpr(node, 'duckAttack', p.duckAttack ?? 0.15, mode)})`;
+      return `${upstream}.duckorbit(${target}).duckdepth(${paramExpr(node, 'duckDepth', p.duckDepth ?? 0.8, mode)}).duckattack(${paramExpr(node, 'duckAttack', p.duckAttack ?? 0.15, mode)})${p.duckOnset === undefined ? '' : `.duckonset(${fmtNum(p.duckOnset)})`}`;
     }
+
+    case 'chorus': {
+      const mix = p.chorusMix ?? 0.7;
+      const time = p.chorusTime ?? 0.015;
+      if (mix <= 0.001) return upstream;
+      // A short echo per note whose length wobbles, which is what a chorus is
+      return `${upstream}.FX(delay(${fmtNum(mix)}).delaytime(${fmtNum(time)}).delayfeedback(0.01).lfo({ control: 'delaytime', rate: ${fmtNum(p.chorusRate ?? 0.8)}, shape: 'sine', depthabs: ${sweep(time * (p.chorusDepth ?? 0.4))} }))`;
+    }
+
+    case 'flanger': {
+      const mix = p.flangeMix ?? 0.8;
+      const time = p.flangeTime ?? 0.005;
+      if (mix <= 0.001) return upstream;
+      // superdough needs some feedback, or it leaves the echo out
+      const feedback = Math.max(0.01, p.flangeFeedback ?? 0.6);
+      return `${upstream}.FX(delay(${fmtNum(mix)}).delaytime(${fmtNum(time)}).delayfeedback(${fmtNum(feedback)}).lfo({ control: 'delaytime', rate: ${fmtNum(p.flangeRate ?? 0.3)}, depthabs: ${sweep(time * 1.4 * (p.flangeDepth ?? 0.6))} }))`;
+    }
+
+    case 'stereo': {
+      const pos = p.panPos ?? 0.5;
+      let out = upstream;
+      if (Math.abs(pos - 0.5) > 0.005 || node.params.mods?.panPos) out += `.pan(${paramExpr(node, 'panPos', pos, mode)})`;
+      const amount = p.juxAmount ?? 0;
+      return amount > 0.005 ? `${out}.juxBy(${fmtNum(amount)}, ${actionFn(p.juxAction)})` : out;
+    }
+
+    case 'rhythm': {
+      let out = upstream;
+      if (p.linger && p.linger !== '1') out += `.linger(${p.linger})`;
+      const [shuffle, scramble, chunk] = [p.shuffleParts, p.scrambleParts, p.chunkParts].map((n) => Math.round(n ?? 0));
+      if (shuffle > 1) out += `.shuffle(${shuffle})`;
+      if (scramble > 1) out += `.scramble(${scramble})`;
+      if (chunk > 1) out += `.chunk(${chunk}, ${actionFn(p.chunkAction)})`;
+      if (Math.abs((p.hurry ?? 1) - 1) > 0.005 || node.params.mods?.hurry) out += `.hurry(${paramExpr(node, 'hurry', Math.max(0.1, p.hurry ?? 1), mode)})`;
+      if (isActive(node, 'press', p.press ?? 0, 0.005)) out += `.pressBy(${paramExpr(node, 'press', p.press ?? 0, mode)})`;
+      if (isActive(node, 'late', p.late ?? 0, 0.0005)) out += `.late(${paramExpr(node, 'late', p.late ?? 0, mode)})`;
+      return p.brak ? `${out}.brak()` : out;
+    }
+
+    // Taken out by wireModulators before anything is compiled
+    case 'lfo':
+    case 'modEnv':
+      return 'silence';
+
+    case 'compressor':
+    case 'level':
+    case 'pitchMotion':
+    case 'fmStack':
+    case 'wavetable':
+    case 'zzfx':
+      return upstream + simpleCalls(node, mode);
 
     case 'trackOut': {
       if (upstreamExprs.length === 0) return 'silence';
@@ -641,6 +740,7 @@ export function compileTrackGraph(
   sourceReplacement?: GraphSourceReplacement,
   orbits?: OrbitPlan,
 ): GraphCompileResult {
+  track = wireModulators(track);
   const warnings: string[] = [];
   const overwrites: Record<string, string[]> = {};
   const nodeMap = new Map<string, PatchNode>(track.nodes.map((n) => [n.id, n]));
@@ -817,7 +917,7 @@ export function compileTrackGraph(
       overrideApplied = true;
     }
 
-    const expr = orderDspChain(applyNodeTransform(node, upstreamExprs, mode, overrideForNode));
+    const expr = orderDspChain(applyNodeTransform(node, upstreamExprs, mode, overrideForNode)) + (node.bypassed ? '' : liveCalls(node));
 
     const upstreamControls = new Set<string>();
     for (const edge of sortedEdges) {

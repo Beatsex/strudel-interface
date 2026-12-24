@@ -7,7 +7,7 @@ import { formatMeterDb, meterUnit } from '../../engine/meterMath';
 import { useTrackActivity, useTrackLevel } from '../../engine/useTrackTelemetry';
 import { formatSeconds } from '../../engine/units';
 import { useProjectStore } from '../../store/useProjectStore';
-import { MODULE_PARAMS, type ParamName } from '../../types/moduleParams';
+import { MODULE_PARAMS, PARAM_REST, type ParamName } from '../../types/moduleParams';
 import { DELAY_SOUNDS, REVERB_SOUNDS, SYNTH_SOUNDS, firstToken, voiceControls, voiceLabel } from './instruments';
 import { useTooltips } from '../../tooltips';
 import { Knob } from '../ui/Knob';
@@ -248,10 +248,6 @@ const SCALE_ROOTS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb',
 const SCALE_MODES = ['minor', 'major', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'locrian', 'pentatonic', 'minor pentatonic', 'harmonic minor', 'melodic minor', 'blues', 'phrygian dominant', 'hirajoshi', 'whole tone', 'chromatic'];
 const DELAY_SYNC_OPTIONS = ['free', ...Object.keys(DELAY_SYNCS)] as DelaySync[];
 
-/** Where optional knobs rest when a module does not store them yet: what a reset returns to. */
-const RESTING: NodeParamValues = {
-  vibmod: 0, vib: 5, penv: 0, pdecay: 0.1, noise: 0, fmdecay: 0, fmsustain: 0, pw: 0.5, pwsweep: 0, pwrate: 1, beat: 0, scaleSteps: 0, damp: 15000, dampEnd: 1000, swell: 0.1, irBegin: 0, irSpeed: 1, repeats: 4, pingPong: 0, echoDark: 0, echoPitch: 0,
-};
 
 interface SliderRowProps {
   label: string;
@@ -546,7 +542,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
     type: patchNode.type,
     nodeId: patchNode.id,
     mods: p.mods ?? {},
-    defaults: { ...RESTING, ...tpl.defaultParams },
+    defaults: { ...PARAM_REST, ...tpl.defaultParams },
     setMod: (key, mod) => {
       const next = { ...(p.mods ?? {}) };
       if (mod) next[key] = mod;

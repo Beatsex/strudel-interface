@@ -12,9 +12,17 @@ export function withConnection(
   const targetNode = nodes.find((n) => n.id === target);
   if (!targetNode || !nodes.some((n) => n.id === source)) return null;
   if (edges.some((e) => e.source === source && e.target === target)) return null;
-  const kept = takesSeveralInputs(targetNode) ? edges : edges.filter((e) => e.target !== target);
+  // Nothing feeds an LFO, and its cable joins the one that carries the sound instead of taking its place
+  if (isModulator(targetNode)) return null;
+  const modulates = isModulator(nodes.find((n) => n.id === source)!);
+  const kept = modulates || takesSeveralInputs(targetNode) ? edges : edges.filter((e) => e.target !== target || !carriesSound(nodes, e));
   return [...kept, { id: makeId('e'), source, target }];
 }
+
+/** LFO and Mod Envelope: their cables move a knob and carry no sound. */
+export const isModulator = (node: Pick<PatchNode, 'type'>): boolean => NODE_TEMPLATES[node.type].category === 'mod';
+
+export const carriesSound = (nodes: PatchNode[], edge: PatchEdge): boolean => !nodes.some((n) => n.id === edge.source && isModulator(n));
 
 export const takesSeveralInputs = (node: PatchNode): boolean =>
   Boolean(NODE_TEMPLATES[node.type].multiInput) || node.type === 'trackOut';
