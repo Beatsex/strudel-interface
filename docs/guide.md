@@ -46,7 +46,7 @@ Drop a MIDI file (`.mid`) or an Ableton Live Set (`.als`, Live 9 and later) anyw
 
 From a Live Set come the notes with their loops, track names, volume, pan and mute, including those of groups. The Arrangement counts; if it is empty, the Session scenes are placed one after another. Drum racks play the default kit by the names of their pads, so does a single drum sample by its track's name, and other tracks get a similar sound chosen by the track's name. Instruments, effects, sends, automation and audio clips stay in Live; a list shows what was left out after the import.
 
-You can also drop or choose (folder button, or "Open Live project folder…" in the palette) the whole Live project folder. The Set in it is imported, and the sound files it points to are looked up in the folder; those that are missing are listed by name, so you can use Collect All and Save in Live and import again. Playing those sounds here comes later.
+You can also drop or choose (*Projects* → "Open Live project folder…", or the same entry in the command palette) the whole Live project folder. The Set in it is imported, and the sound files it points to are looked up in the folder; those that are missing are listed by name, so you can use Collect All and Save in Live and import again. Playing those sounds here comes later.
 
 ## Read and keep the code
 

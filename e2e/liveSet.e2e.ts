@@ -56,6 +56,7 @@ test('open a Live project folder: its Set is found and missing sound files are n
   await stubNetwork(page);
   await page.goto('/');
   const chooser = page.waitForEvent('filechooser');
+  await page.locator('#projects-toggle-btn').click();
   await page.getByRole('button', { name: 'Open Live project folder…' }).click();
   await (await chooser).setFiles(dir);
   await expect(page.getByText('Night Bass', { exact: true }).first()).toBeVisible();
@@ -69,6 +70,7 @@ test('a folder with two Live Sets asks which one, and Cancel imports nothing', a
   await stubNetwork(page);
   await page.goto('/');
   const chooser = page.waitForEvent('filechooser');
+  await page.locator('#projects-toggle-btn').click();
   await page.getByRole('button', { name: 'Open Live project folder…' }).click();
   await (await chooser).setFiles(dir);
   const dialog = page.getByRole('dialog', { name: 'Which Live Set should be imported?' });
@@ -83,6 +85,7 @@ test('Escape closes the Set chooser even when focus is on the page', async ({ pa
   await stubNetwork(page);
   await page.goto('/');
   const chooser = page.waitForEvent('filechooser');
+  await page.locator('#projects-toggle-btn').click();
   await page.getByRole('button', { name: 'Open Live project folder…' }).click();
   await (await chooser).setFiles(dir);
   const dialog = page.getByRole('dialog', { name: 'Which Live Set should be imported?' });
@@ -96,9 +99,10 @@ test('cancelling the folder dialog shows no error and imports nothing', async ({
   await stubNetwork(page);
   await page.goto('/');
   const chooser = page.waitForEvent('filechooser');
+  await page.locator('#projects-toggle-btn').click();
   await page.getByRole('button', { name: 'Open Live project folder…' }).click();
   // Playwright has no cancel for a directory chooser; an empty folder gives the same empty pick
   await (await chooser).setFiles(fs.mkdtempSync(path.join(os.tmpdir(), 'live-empty-')));
-  await expect(page.getByRole('alert')).toBeHidden();
+  await expect(page.getByText('This folder holds no Live Set (.als)')).toBeHidden();
   await expect(page.getByRole('status', { name: 'Imported from the Live Set' })).toBeHidden();
 });

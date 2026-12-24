@@ -1,13 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { openProjectFile, readLiveFolder } from '../platform/openProjectFile';
-import { pickFolder } from '../platform/readFolder';
-import { chooseLiveSet } from './LiveSetChooser';
+import { openProjectFile } from '../platform/openProjectFile';
 import { saveProjectFile } from '../platform/saveProjectFile';
 import {
   AudioLines,
   Code2,
   Download,
-  FolderOpen,
   FastForward,
   Loader2,
   Play,
@@ -155,20 +152,6 @@ export const TransportBar: React.FC<TransportBarProps> = ({
       .catch(() => setFileError(tr('Could not open project file')));
   };
 
-  const handleOpenFolder = () => {
-    pickFolder()
-      // An empty pick is the dialog being cancelled
-      .then((files) => (files.length ? readLiveFolder(files, chooseLiveSet) : null))
-      .then((result) => {
-        if (!result) return;
-        if ('error' in result) return setFileError(trMessage(result.error));
-        setFileError(null);
-        if ('midi' in result) importMidi(result.midi);
-      })
-      // The error can carry the folder's absolute path
-      .catch(() => setFileError(tr('Could not read the project folder')));
-  };
-
   return (
     <header className="h-12 shrink-0 studio-chassis border-b border-transparent px-3 flex items-center justify-between gap-2 min-[1280px]:gap-3 select-none">
       {/* Left: Brand & Presets */}
@@ -246,15 +229,6 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             className="studio-btn p-1.5 rounded text-zinc-300 hover:text-white cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={handleOpenFolder}
-            title={tr('Open Live project folder…')}
-            aria-label={tr('Open Live project folder…')}
-            className="studio-btn p-1.5 rounded text-zinc-300 hover:text-white cursor-pointer"
-          >
-            <FolderOpen className="w-3.5 h-3.5" />
           </button>
           {fileError && (
             // Below the buttons, where a long message has room
