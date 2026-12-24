@@ -798,5 +798,16 @@
   "This replaces the current project. Download it first if you want to keep it. Continue?": "Das ersetzt das aktuelle Projekt. Lade es vorher herunter, wenn du es behalten willst. Fortfahren?",
   "Autosave failed: this browser cannot store the project. Download it to keep your changes.": "Automatisches Speichern fehlgeschlagen: Dieser Browser kann das Projekt nicht speichern. Lade es herunter, um deine Änderungen zu behalten.",
   "Could not store {0} in this browser. It plays until you close this tab.": "{0} konnte nicht in diesem Browser gespeichert werden. Der Klang spielt, bis du diesen Tab schließt.",
-  "Audio missing. Add the file again.": "Audio fehlt. Füge die Datei erneut hinzu."
+  "Audio missing. Add the file again.": "Audio fehlt. Füge die Datei erneut hinzu.",
+  "Variation": "Variation",
+  "Try a variation of this Grid; it only stays when you keep it": "Eine Variation dieses Grids ausprobieren; sie bleibt nur, wenn du sie übernimmst",
+  "Original": "Original",
+  "Busier": "Dichter",
+  "Sparser": "Sparsamer",
+  "Half-time": "Half-Time",
+  "Shifted": "Verschoben",
+  "Reversed": "Rückwärts",
+  "Keep": "Übernehmen",
+  "Cancel": "Abbrechen",
+  "Variations (busier, sparser, half-time…) need a Grid first.": "Variationen (dichter, sparsamer, Half-Time …) brauchen zuerst ein Grid."
 }

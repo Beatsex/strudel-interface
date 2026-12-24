@@ -19,6 +19,7 @@ import { liveParams } from './engine/liveParams';
 import { strudelEngine } from './engine/strudelEngine';
 import { useLiveStore } from './store/useLiveStore';
 import { useProjectStore } from './store/useProjectStore';
+import { useVariationStore, withVariation } from './store/useVariationStore';
 import { SmartBrowserDock } from './components/Browser/SmartBrowserDock';
 import { BROWSER_WIDTH, useViewStore } from './store/useViewStore';
 import { tr, useLanguage } from './i18n';
@@ -41,10 +42,13 @@ export const App: React.FC = () => {
   const liveEnabled = useLiveStore((s) => s.enabled);
   const liveSlots = useLiveStore((s) => s.slots);
 
-  const compiled = useMemo(() => compileProject(project), [project]);
+  // A variation being tried out is heard and shown in the code, but is not part of the project yet
+  const variation = useVariationStore((s) => s.preview);
+  const heard = useMemo(() => withVariation(project, variation), [project, variation]);
+  const compiled = useMemo(() => compileProject(heard), [heard]);
   const liveCode = useMemo(
-    () => (liveEnabled ? compileLiveRuntime(project, liveSlots) : null),
-    [liveEnabled, project, liveSlots],
+    () => (liveEnabled ? compileLiveRuntime(heard, liveSlots) : null),
+    [liveEnabled, heard, liveSlots],
   );
   const runtime = liveCode ?? { code: compiled.runtimeCode, clips: compiled.runtimeClips };
   const latestRuntimeRef = useRef(runtime);
@@ -87,7 +91,7 @@ export const App: React.FC = () => {
       void strudelEngine.hotSwap(latestRuntimeRef.current);
     }, 90);
     return () => clearTimeout(timer);
-  }, [structureVersion, isPlaying]);
+  }, [structureVersion, variation, isPlaying]);
 
   // Clip launches swap at once (no debounce): the queued bar is only ~0.3 s away
   useEffect(() => {
