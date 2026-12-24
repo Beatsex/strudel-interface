@@ -157,7 +157,8 @@ export const TransportBar: React.FC<TransportBarProps> = ({
 
   const handleOpenFolder = () => {
     pickFolder()
-      .then((files) => readLiveFolder(files, chooseLiveSet))
+      // An empty pick is the dialog being cancelled
+      .then((files) => (files.length ? readLiveFolder(files, chooseLiveSet) : null))
       .then((result) => {
         if (!result) return;
         if ('error' in result) return setFileError(trMessage(result.error));

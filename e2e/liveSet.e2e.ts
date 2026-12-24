@@ -77,3 +77,14 @@ test('a folder with two Live Sets asks which one, and Cancel imports nothing', a
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('status', { name: 'Imported from the Live Set' })).toBeHidden();
 });
+
+test('cancelling the folder dialog shows no error and imports nothing', async ({ page }) => {
+  await stubNetwork(page);
+  await page.goto('/');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Open Live project folder…' }).click();
+  // Playwright has no cancel for a directory chooser; an empty folder gives the same empty pick
+  await (await chooser).setFiles(fs.mkdtempSync(path.join(os.tmpdir(), 'live-empty-')));
+  await expect(page.getByRole('alert')).toBeHidden();
+  await expect(page.getByRole('status', { name: 'Imported from the Live Set' })).toBeHidden();
+});

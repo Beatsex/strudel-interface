@@ -108,7 +108,8 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
       label: tr('Open Live project folder…'),
       run: () =>
         void pickFolder()
-          .then((files) => readLiveFolder(files, chooseLiveSet))
+          // An empty pick is the dialog being cancelled
+          .then((files) => (files.length ? readLiveFolder(files, chooseLiveSet) : null))
           .then((result) => {
             if (!result) return;
             if ('error' in result) alert(trMessage(result.error));
