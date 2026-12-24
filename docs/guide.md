@@ -4,7 +4,7 @@ Every part of Strudel Interface in detail. New here? Start with the [README](../
 
 ## Arrange
 
-Tracks and clips on a bar grid with a draggable loop range. Each clip draws its notes or drum hits, so you can read the song at a glance. Double-click a lane to add a clip, drag its right edge to resize it. Click or drag on the bar ruler to move the playhead, even while playing. Ctrl/Cmd + mouse wheel zooms the timeline around the pointer (or use the − / + buttons and `Ctrl/Cmd + =`, `-`, `0`), and *Fit* shows all bars at once. A Live tab turns the same clips into a scene launcher with next-bar quantised launches.
+Tracks and clips on a bar grid with a draggable loop range. Each clip draws its notes or drum hits, so you can read the song at a glance. Double-click a lane to add a clip, drag its right edge to resize it. Click or drag on the bar ruler to move the playhead, even while playing. Ctrl/Cmd + mouse wheel zooms the timeline around the pointer (or use the − / + buttons and `Ctrl/Cmd + =`, `-`, `0`), and *Fit* shows all bars at once. A Live tab turns the same clips into a scene launcher with next-bar quantised launches. Its *Record* button writes what you launch and stop into the arrangement until you press it again, stop playback or jump to another bar. The recording goes to the bars where you heard it if they are free, and behind your existing clips otherwise; from there one click puts it in their place.
 
 ## Patch
 

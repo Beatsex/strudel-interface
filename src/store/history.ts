@@ -58,15 +58,21 @@ function restore(step: Step) {
   publish();
 }
 
-/** Puts another version of the open project in its place, as an undo step of its own. */
+/** Replaces the content of the open project, as an undo step of its own. */
+export function commitProject(project: ProjectDocument) {
+  const { openId, snapshots } = useProjectStore.getState();
+  lastPushAt = 0;
+  applyStep({ project, openId, snapshots });
+  lastPushAt = 0;
+}
+
+/** Puts another version of the open project in its place. */
 export function switchVersion(version: ProjectDocument) {
-  const { project, openId, snapshots } = useProjectStore.getState();
+  const { project } = useProjectStore.getState();
   const { id, name, loopEnabled, loopStart, loopEnd } = project;
   // The loop stays, which keeps the position, unless the version is too short for it
   const loop = loopEnd <= version.totalBars ? { loopEnabled, loopStart, loopEnd } : {};
-  lastPushAt = 0;
-  applyStep({ project: { ...version, id, name, ...loop }, openId, snapshots });
-  lastPushAt = 0;
+  commitProject({ ...version, id, name, ...loop });
 }
 
 export function undo() {

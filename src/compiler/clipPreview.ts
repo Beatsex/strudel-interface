@@ -33,14 +33,15 @@ export function noteMidi(value: unknown): number | null {
  */
 export function clipPreview(
   track: Pick<Track, 'nodes' | 'edges'>,
-  clip: Pick<TimelineClip, 'mode' | 'patternOverride' | 'rawCode' | 'grid' | 'lengthBars'>,
+  clip: Pick<TimelineClip, 'mode' | 'patternOverride' | 'rawCode' | 'grid' | 'lengthBars' | 'offsetBars'>,
 ): PreviewEvent[] {
   const source = clip.mode === 'grid' && clip.grid ? compileGridToMini(clip.grid) : extractClipSourcePattern(track, clip, detectTrackGridKind(track));
   if (!source.trim()) return [];
+  const offset = clip.offsetBars ?? 0;
   let haps: HapLike[];
   try {
     const pat = m(source) as { queryArc: (b: number, e: number) => HapLike[] };
-    haps = pat.queryArc(0, Math.min(clip.lengthBars, 32));
+    haps = pat.queryArc(offset, offset + Math.min(clip.lengthBars, 32));
   } catch {
     return [];
   }
@@ -48,11 +49,11 @@ export function clipPreview(
   const hits: { begin: number; end: number; key: string | number }[] = [];
   for (const hap of haps) {
     if (!hap.whole || hap.value === '~' || hap.value === undefined) continue;
-    const begin = hap.whole.begin.valueOf();
+    const begin = hap.whole.begin.valueOf() - offset;
     if (begin < 0 || begin >= clip.lengthBars) continue;
     const midi = noteMidi(hap.value);
     const key = midi ?? String(hap.value).split(':')[0];
-    hits.push({ begin, end: Math.min(hap.whole.end.valueOf(), clip.lengthBars), key });
+    hits.push({ begin, end: Math.min(hap.whole.end.valueOf() - offset, clip.lengthBars), key });
     if (hits.length >= 512) break;
   }
 

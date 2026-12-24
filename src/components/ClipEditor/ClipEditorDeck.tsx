@@ -130,7 +130,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
         frame.isPlaying &&
         playheadBar >= clip.startBar &&
         playheadBar < clip.startBar + clip.lengthBars;
-      const nextBar = inClip ? Math.floor(playheadBar - clip.startBar) % grid.bars : null;
+      const nextBar = inClip ? Math.floor(playheadBar - clip.startBar + (clip.offsetBars ?? 0)) % grid.bars : null;
       const nextStep =
         nextBar === safeActiveBar
           ? stepAt(gridResolution(grid), (playheadBar - clip.startBar) % 1)

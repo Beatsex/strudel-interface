@@ -319,6 +319,8 @@ export interface TimelineClip {
   name: string;
   startBar: number;
   lengthBars: number;
+  /** Bars of its pattern that come before the Clip's first bar; a recording can begin in the middle of a Clip. */
+  offsetBars?: number;
   mode: ClipMode;
   patternOverride: string;
   rawCode: string;

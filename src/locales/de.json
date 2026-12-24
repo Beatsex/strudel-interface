@@ -820,5 +820,17 @@
   "Switch to {0}": "Zu {0} wechseln",
   "Replace {0} with the current version": "{0} durch die aktuelle Version ersetzen",
   "A replaced version cannot be brought back.": "Eine ersetzte Version lässt sich nicht zurückholen.",
-  "Browser storage is full: versions A and B are gone when you close this tab. The current version is saved.": "Der Browser-Speicher ist voll: Die Versionen A und B sind weg, wenn du diesen Tab schließt. Die aktuelle Version ist gespeichert."
+  "Browser storage is full: versions A and B are gone when you close this tab. The current version is saved.": "Der Browser-Speicher ist voll: Die Versionen A und B sind weg, wenn du diesen Tab schließt. Die aktuelle Version ist gespeichert.",
+  "Write the Clips you launch and stop into the Arrangement": "Die Clips, die du startest und stoppst, ins Arrangement schreiben",
+  "Record": "Aufnehmen",
+  "Stop recording": "Aufnahme beenden",
+  "Waiting for Play": "Wartet auf Play",
+  "Recording": "Aufnahme läuft",
+  "Nothing was recorded: no Clip was playing.": "Nichts aufgenommen: Es lief kein Clip.",
+  "Recorded to bars {0}–{1}, behind your existing Clips.": "In Takt {0}–{1} aufgenommen, hinter deinen vorhandenen Clips.",
+  "Recorded to bars {0}–{1}.": "In Takt {0}–{1} aufgenommen.",
+  "Turn Live mode off to hear it in the Arrangement.": "Schalte den Live-Modus aus, um es im Arrangement zu hören.",
+  "Stop playback first": "Stoppe zuerst die Wiedergabe",
+  "Replace bars {0}–{1} with it": "Takt {0}–{1} damit ersetzen",
+  "Close": "Schließen"
 }

@@ -39,6 +39,9 @@ describe('ghostNotesFor', () => {
     expect(ghostNotesFor(tracks, 't1', active, 0).map((g) => [g.pitch, g.step, g.color])).toEqual([['c3', 0, 'blue']]);
     // active bar 1 = timeline bar 3 -> clip b bar 1 -> steps 16..31 -> local 4
     expect(ghostNotesFor(tracks, 't1', active, 1).map((g) => [g.pitch, g.step])).toEqual([['g3', 4]]);
+    // Clips that begin on their 2nd bar: timeline bar 2 is bar 1 of both
+    const late = tracks.map((t) => ({ ...t, clips: t.clips.map((c) => ({ ...c, offsetBars: 1 })) }));
+    expect(ghostNotesFor(late, 't1', { ...active, offsetBars: 1 }, 1).map((g) => g.pitch)).toEqual(['g3']);
   });
   it('collects over every timeline bar a looping 1-bar clip plays on, without repeats', () => {
     const loopy = clip('loopy', 1, 4, []); // 1-bar grid over bars 1..4

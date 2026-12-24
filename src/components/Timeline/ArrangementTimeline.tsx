@@ -36,7 +36,7 @@ const ClipPreview: React.FC<{ track: Track; clip: TimelineClip; barWidth: number
   const events = React.useMemo(
     () => clipPreview(track, clip),
     // Recompute only when what the clip plays changes, not when it moves
-    [track.nodes, clip.mode, clip.patternOverride, clip.rawCode, clip.grid, clip.lengthBars],
+    [track.nodes, clip.mode, clip.patternOverride, clip.rawCode, clip.grid, clip.lengthBars, clip.offsetBars],
   );
   if (events.length === 0) return <>{children}</>;
   const w = clip.lengthBars * barWidth;

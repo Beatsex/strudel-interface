@@ -25,7 +25,8 @@ export function ghostNotesFor(
   const loop = activeClip.grid?.bars ?? 1;
   const out: GhostNote[] = [];
   const seen = new Set<string>();
-  for (let k = activeBar; k < activeClip.lengthBars; k += loop) {
+  const firstShown = (((activeBar - (activeClip.offsetBars ?? 0)) % loop) + loop) % loop;
+  for (let k = firstShown; k < activeClip.lengthBars; k += loop) {
     const absBar = activeClip.startBar + k;
     for (const t of tracks) {
       if (t.id === activeTrackId) continue;
@@ -33,7 +34,7 @@ export function ghostNotesFor(
         const g = c.grid;
         if (c.mode !== 'grid' || !g || g.kind !== 'melodic') continue;
         if (absBar < c.startBar || absBar >= c.startBar + c.lengthBars) continue;
-        const first = g.bars === 1 ? 0 : ((absBar - c.startBar) % g.bars) * STEPS;
+        const first = g.bars === 1 ? 0 : ((absBar - c.startBar + (c.offsetBars ?? 0)) % g.bars) * STEPS;
         for (const n of g.notes) {
           if (n.step < first || n.step >= first + STEPS) continue;
           const step = n.step - first;
