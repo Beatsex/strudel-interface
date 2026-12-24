@@ -30,6 +30,11 @@ describe('time signature', () => {
   });
 });
 
+it('plays bars shorter than a quarter note at their real length', () => {
+  const project = { ...useProjectStore.getState().project, bpm: 120, beatsPerCycle: 0.75, beatUnit: 16 };
+  expect(compileProject(project).cleanCode).toMatch(/\(3\/16\)[^\n]*\nsetcpm\(160\)/);
+});
+
 describe('changing the time signature', () => {
   beforeEach(() => {
     vi.useFakeTimers();

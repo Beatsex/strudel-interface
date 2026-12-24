@@ -1,7 +1,7 @@
 import { detectTrackGridKind, type ProjectDocument, type TimelineClip, type Track } from '../types/project';
 import { compileTrackGraph, controlsInCode, escapeStr, type CompileMode, type OrbitPlan } from './compileGraph';
 import { compileGridLayers, compileGridToMini } from './compileGrid';
-import { signatureLabel } from './timeSignature';
+import { barQuarters, signatureLabel } from './timeSignature';
 
 export interface CompiledTrackResult {
   trackId: string;
@@ -273,7 +273,7 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: R
   const loopLength = windowEnd - windowStart;
 
   const hasAnySolo = project.tracks.some((t) => t.mixer.solo);
-  const cpm = project.bpm / Math.max(1, project.beatsPerCycle);
+  const cpm = project.bpm / barQuarters(project.beatsPerCycle);
 
   // Sidechain ducking only works on an orbit another track actually plays on
   const orbitsInUse = new Set(project.tracks.map((t) => t.orbit));

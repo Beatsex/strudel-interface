@@ -20,6 +20,7 @@ import {
   superdough,
   webaudioOutput,
 } from '@strudel/webaudio';
+import { barQuarters } from '../compiler/timeSignature';
 import { liveParams, mixerKey } from './liveParams';
 import { METER_FFT_SIZE, createStereoTap, stripAnalyzers, type StereoTap } from './stripAnalyzers';
 import { withoutMissingBank } from './bankFallback';
@@ -302,7 +303,7 @@ class StrudelEngine {
       const offlineCode = stripAnalyzers(code);
       const pattern = await engine.evaluate(offlineCode, false, true);
       if (!pattern) throw new Error(this.evalError ?? 'Code did not produce a pattern.');
-      const cps = Math.max(30, Math.min(240, bpm)) / (60 * Math.max(1, beatsPerCycle));
+      const cps = Math.max(30, Math.min(240, bpm)) / (60 * barQuarters(beatsPerCycle));
       const blob = await renderWav({
         pattern: pattern as Parameters<typeof renderWav>[0]['pattern'],
         cps,
@@ -325,7 +326,7 @@ class StrudelEngine {
 
   setBpm(bpm: number, beatsPerCycle = 4): void {
     const clampedBpm = Math.max(30, Math.min(240, bpm));
-    this.currentCps = clampedBpm / (60 * Math.max(1, beatsPerCycle));
+    this.currentCps = clampedBpm / (60 * barQuarters(beatsPerCycle));
     if (this.instance) {
       this.instance.setCps(this.currentCps);
     }

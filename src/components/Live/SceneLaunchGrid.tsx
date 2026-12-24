@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Play, Radio, Square } from 'lucide-react';
+import { barQuarters } from '../../compiler/timeSignature';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useProjectStore } from '../../store/useProjectStore';
 import { clipAtBar, useLiveStore, type LiveLaunch } from '../../store/useLiveStore';
@@ -24,7 +25,7 @@ export const SceneLaunchGrid: React.FC<{ isPlaying: boolean }> = ({ isPlaying })
     return strudelEngine.subscribeTelemetry(() => setBar(Math.floor(strudelEngine.nowCycle())));
   }, [isPlaying]);
 
-  const cps = project.bpm / (60 * Math.max(1, project.beatsPerCycle));
+  const cps = project.bpm / (60 * barQuarters(project.beatsPerCycle));
   const fire = (changes: LiveLaunch) => {
     if (!enabled) setEnabled(true);
     launch(changes, isPlaying ? nextLaunchBar(cps) : null);

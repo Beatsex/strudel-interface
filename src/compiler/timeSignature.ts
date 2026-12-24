@@ -6,9 +6,12 @@ export type TimeSignature = (typeof TIME_SIGNATURES)[number];
 
 type Bar = Pick<ProjectDocument, 'beatsPerCycle' | 'beatUnit'>;
 
+/** Bar length in quarter notes; a file may hold a length no bar can have. */
+export const barQuarters = (beatsPerCycle: number): number => (beatsPerCycle > 0 ? beatsPerCycle : 1);
+
 /** The saved unit when it fits the bar, else the coarsest that does; older Projects saved only the bar length. */
 export function timeSignature({ beatsPerCycle, beatUnit }: Bar): { beats: number; unit: number } {
-  const quarters = beatsPerCycle > 0 ? beatsPerCycle : 1;
+  const quarters = barQuarters(beatsPerCycle);
   const fits = (unit: number) => Number.isInteger((quarters * unit) / 4);
   const saved = [1, 2, 4, 8, 16, 32, 64].find((unit) => unit === beatUnit && fits(unit));
   const unit = saved ?? [4, 8, 16, 32, 64].find(fits) ?? 4;
