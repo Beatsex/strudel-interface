@@ -74,8 +74,9 @@ const PresetsTab: React.FC = () => {
   const chains = user.filter((p) => p.kind === 'chain' && match(p.name));
   const modules = user.filter((p) => p.kind === 'module' && match(p.name));
 
-  const startProject = (id: string, name: string) => {
-    if (window.confirm(tr('Replace the current project with “{0}”? Ctrl+Z brings it back.', name))) loadPreset(id);
+  const startProject = async (id: string, name: string) => {
+    // await: the desktop app's confirm() returns a promise
+    if (await window.confirm(tr('Replace the current project with “{0}”? Ctrl+Z brings it back.', name))) loadPreset(id);
   };
 
   return (

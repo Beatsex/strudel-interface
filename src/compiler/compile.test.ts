@@ -534,14 +534,13 @@ describe('safety, eject parity & store graph mutations', () => {
     const project = clonePreset('midnight-electro');
     project.customSamples = [
       { id: 'smp_1', kind: 'url', url: 'github:tidalcycles/dirt-samples' },
-      { id: 'smp_2', kind: 'file', name: 'my_kick', fileName: 'My Kick.wav', blobUrl: 'blob:http://localhost/abc' },
+      { id: 'smp_2', kind: 'file', name: 'my_kick', fileName: 'My Kick.wav' },
     ];
 
     const { cleanCode, runtimeCode } = compileProject(project);
     expect(cleanCode).toContain(`samples('github:tidalcycles/dirt-samples')`);
     expect(runtimeCode).toContain(`samples('github:tidalcycles/dirt-samples')`);
     expect(cleanCode).toContain('// Local sample "my_kick" (My Kick.wav)');
-    expect(cleanCode).not.toContain('blob:');
     expect(transpile(cleanCode).output).toContain(`await samples('github:tidalcycles/dirt-samples')`);
     expect(() => transpile(runtimeCode)).not.toThrow();
   });

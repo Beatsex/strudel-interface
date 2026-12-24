@@ -31,6 +31,28 @@ describe('undo/redo history', () => {
     expect(useHistoryStore.getState().canRedo).toBe(false);
   });
 
+  it('brings the samples back with the project when opening another one is undone', () => {
+    const file = { id: 'smp_a', kind: 'file', name: 'kick', fileName: 'kick.wav' } as const;
+    s().addCustomSample(file);
+    vi.advanceTimersByTime(1000);
+    s().loadPreset('midnight-electro');
+    expect(s().project.customSamples ?? []).toEqual([]);
+    undo();
+    expect(s().project.customSamples).toEqual([file]);
+    redo();
+    expect(s().project.customSamples ?? []).toEqual([]);
+  });
+
+  it('keeps samples out of undo within one project', () => {
+    s().setBpm(99);
+    vi.advanceTimersByTime(1000);
+    s().addCustomSample({ id: 'smp_a', kind: 'file', name: 'kick', fileName: 'kick.wav' });
+    vi.advanceTimersByTime(1000);
+    s().removeCustomSample('smp_a');
+    undo();
+    expect(s().project.customSamples).toEqual([]);
+  });
+
   it('merges a rapid drag into one step and bumps structureVersion on undo', () => {
     const track = s().project.tracks[0];
     const before = s().project.tracks;

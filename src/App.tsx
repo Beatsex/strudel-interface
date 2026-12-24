@@ -12,6 +12,7 @@ import { NodePatcher } from './components/NodeEditor/NodePatcher';
 import { ArrangementTimeline } from './components/Timeline/ArrangementTimeline';
 import { MiniMetersDock } from './components/Mixer/MiniMetersDock';
 import { MidiDrop } from './components/MidiDrop';
+import { AutosaveWarning } from './components/AutosaveWarning';
 import { HintBar } from './components/HintBar';
 import { TransportBar } from './components/TransportBar';
 import { liveParams } from './engine/liveParams';
@@ -319,6 +320,7 @@ export const App: React.FC = () => {
         )}
       </div>
 
+      <AutosaveWarning />
       <HintBar />
     </div>
   );

@@ -20,6 +20,10 @@ Domain terms are in [GLOSSARY.md](../GLOSSARY.md). Background research: [Strudel
 
 Built with React 19, TypeScript, Vite, Tailwind CSS 4, Zustand, React Flow and Strudel.
 
+## Tests
+
+`npm test` runs the logic tests. `npm run test:e2e` builds the app and walks through the main path in a real browser: play, stop, edit a Clip, reload. It needs no network; install its browser once with `npx playwright install chromium`. Both run on every pull request.
+
 ## Translations
 
 Interface texts are written in English in the code and wrapped in `tr('…')` from `src/i18n.ts`. The dictionaries in `src/locales/` use those English texts as keys; a missing entry shows the English text. To add a language, add a dictionary and one line each in `LANGUAGES` and `LOADERS`.

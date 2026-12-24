@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { LocalFilesNote } from './LocalFilesNote';
 import { useDismiss, useMenu } from './useMenu';
 import { FolderOpen, Link2, Save, Trash2, X } from 'lucide-react';
 import { PRESET_PROJECTS } from '../store/presets';
@@ -10,6 +11,7 @@ import {
   saveProject,
   type SavedProject,
 } from '../store/persistence';
+import { freeSamplesOf } from '../store/localSamples';
 import { tr } from '../i18n';
 
 /** Save the open project under `name` (default: its own name). Throws when browser storage is full. */
@@ -62,8 +64,6 @@ export const ProjectsPopover: React.FC = () => {
       setStatus({ text: tr('Could not copy the share link'), error: true });
     }
   };
-
-  const hasLocalFiles = (project.customSamples ?? []).some((s) => s.kind === 'file');
 
   return (
     <div ref={ref} className="relative">
@@ -124,11 +124,7 @@ export const ProjectsPopover: React.FC = () => {
             <Link2 className="w-3 h-3 text-amber-400" />
             {tr('Copy share link')}
           </button>
-          {hasLocalFiles && (
-            <div className="text-[10px] text-zinc-400">
-              {tr('Local audio files stay in this tab and are left out of saves and links.')}
-            </div>
-          )}
+          <LocalFilesNote className="text-[10px] text-zinc-400" />
 
           {status && (
             <div
@@ -165,8 +161,11 @@ export const ProjectsPopover: React.FC = () => {
                 <button
                   type="button"
                   aria-label={tr('Delete {0}', entry.name)}
-                  onClick={() => {
-                    if (confirm(tr('Delete "{0}" from this browser?', entry.name))) setSaved(deleteSavedProject(entry.name));
+                  onClick={async () => {
+                    // await: the desktop app's confirm() returns a promise
+                    if (!(await confirm(tr('Delete "{0}" from this browser?', entry.name)))) return;
+                    setSaved(deleteSavedProject(entry.name));
+                    freeSamplesOf(entry.doc);
                   }}
                   className="p-1 rounded text-zinc-500 hover:text-rose-400 cursor-pointer shrink-0"
                 >

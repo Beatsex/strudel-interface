@@ -11,7 +11,7 @@ export interface SavedProject {
   doc: ProjectDocument;
 }
 
-/** Local file samples hold blob: URLs that die with the tab, so they never leave it. */
+/** Local audio files exist only in this browser, so links leave them out. */
 function portable(doc: ProjectDocument): ProjectDocument {
   return { ...doc, customSamples: (doc.customSamples ?? []).filter((s) => s.kind === 'url') };
 }
@@ -35,7 +35,7 @@ export function listSavedProjects(): SavedProject[] {
 
 /** Saves under `name`, replacing an entry with the same name. Throws if storage is full. */
 export function saveProject(name: string, doc: ProjectDocument): SavedProject[] {
-  const entry: SavedProject = { name, savedAt: Date.now(), doc: portable({ ...doc, name }) };
+  const entry: SavedProject = { name, savedAt: Date.now(), doc: { ...doc, name } };
   const next = [entry, ...listSavedProjects().filter((e) => e.name !== name)];
   localStorage.setItem(LIBRARY_KEY, JSON.stringify(next));
   return next;
@@ -47,11 +47,13 @@ export function deleteSavedProject(name: string): SavedProject[] {
   return next;
 }
 
-export function writeAutosave(doc: ProjectDocument): void {
+/** Returns false when the browser could not store the project (storage full or blocked). */
+export function writeAutosave(doc: ProjectDocument): boolean {
   try {
-    localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(portable(doc)));
+    localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(doc));
+    return true;
   } catch {
-    // Quota or private mode: autosave is best-effort, named saves report their own errors.
+    return false;
   }
 }
 

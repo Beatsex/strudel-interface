@@ -540,7 +540,7 @@
   "Project name": "Nombre del proyecto",
   "Save": "Guardar",
   "Copy share link": "Copiar enlace para compartir",
-  "Local audio files stay in this tab and are left out of saves and links.": "Los archivos de audio locales se quedan en esta pestaña y no se incluyen en proyectos guardados ni enlaces.",
+  "Local audio files are kept in this browser with saved projects. Share links and exported JSON leave the audio out.": "Los archivos de audio locales se guardan en este navegador junto con los proyectos guardados. Los enlaces y el JSON exportado no incluyen el audio.",
   "No saved projects yet.": "Aún no hay proyectos guardados.",
   "Open \"{0}\"": "Abrir «{0}»",
   "Delete {0}": "Eliminar {0}",
@@ -807,5 +807,14 @@
   "sweep width as a multiple of the cutoff": "amplitud del barrido como múltiplo del corte",
   "punch, 0 is neutral": "pegada, 0 es neutro",
   "tail, 0 is neutral": "cola, 0 es neutro",
-  "below 0.5 low-pass, 0.5 off, above high-pass": "por debajo de 0,5 paso bajo, 0,5 sin efecto, por encima paso alto"
+  "below 0.5 low-pass, 0.5 off, above high-pass": "por debajo de 0,5 paso bajo, 0,5 sin efecto, por encima paso alto",
+  "The interface has crashed": "La interfaz ha fallado",
+  "Your project is still here. Download it, then reload. If this screen comes back, start with an empty project.": "Tu proyecto sigue aquí. Descárgalo y luego recarga la página. Si esta pantalla vuelve a aparecer, empieza con un proyecto vacío.",
+  "Download project (JSON)": "Descargar el proyecto (JSON)",
+  "Reload": "Recargar",
+  "Start with an empty project": "Empezar con un proyecto vacío",
+  "This replaces the current project. Download it first if you want to keep it. Continue?": "Esto reemplaza el proyecto actual. Descárgalo antes si quieres conservarlo. ¿Continuar?",
+  "Autosave failed: this browser cannot store the project. Download it to keep your changes.": "Error en el guardado automático: este navegador no puede guardar el proyecto. Descárgalo para conservar tus cambios.",
+  "Could not store {0} in this browser. It plays until you close this tab.": "No se pudo guardar {0} en este navegador. Suena hasta que cierres esta pestaña.",
+  "Audio missing. Add the file again.": "Falta el audio. Añade el archivo otra vez."
 }

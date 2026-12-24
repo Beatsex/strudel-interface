@@ -24,7 +24,7 @@ Faders read in dB with 0 dB at unity and +6 dB of headroom, plus pan, mute, solo
 
 ## Find sounds
 
-Browse and search the 1,350 sounds in the default sample packs, preview them, and copy their names. Add your own audio files or any Strudel sample pack (`github:user/repo` or a `strudel.json` URL).
+Browse and search the 1,350 sounds in the default sample packs, preview them, and copy their names. Add your own audio files or any Strudel sample pack (`github:user/repo` or a `strudel.json` URL). Your files are kept in this browser with the projects that use them; share links and exported JSON leave the audio out, so a project opened elsewhere shows them as missing until you add them again.
 
 ![Sample browser searching for 909 sounds](screenshots/samples.png)
 

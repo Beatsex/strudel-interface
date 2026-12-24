@@ -8,6 +8,7 @@ import {
   TRACK_COLORS,
   type ClipGrid,
   type CustomSampleSource,
+  sanitizeSampleName,
   type NodeParamValues,
   type PatchNode,
   type PatchNodeType,
@@ -25,7 +26,7 @@ import { readFlag, saveFlag } from './useViewStore';
 import { instantiateChain, type ChainPreset } from './userPresets';
 
 let uidCounter = 1;
-function makeId(prefix: string): string {
+export function makeId(prefix: string): string {
   uidCounter += 1;
   return `${prefix}_${Date.now().toString(36)}_${uidCounter}`;
 }
@@ -39,6 +40,8 @@ interface ProjectStoreState {
   bottomTab: 'patch' | 'clip' | 'live';
   /** Incremented ONLY on structural changes (edges, node add/remove, text/clip/grid edits) that require Strudel re-eval. */
   structureVersion: number;
+  /** Changes when another project is opened, not while one is edited. */
+  openId: number;
 
   // Project / transport
   loadPreset: (presetId: string) => void;
@@ -48,7 +51,7 @@ interface ProjectStoreState {
   setBpm: (bpm: number) => void;
   setLoopRange: (start: number, end: number) => void;
   toggleLoop: () => void;
-  addCustomSample: (sample: Omit<Extract<CustomSampleSource, { kind: 'url' }>, 'id'> | Omit<Extract<CustomSampleSource, { kind: 'file' }>, 'id'>) => void;
+  addCustomSample: (sample: Omit<Extract<CustomSampleSource, { kind: 'url' }>, 'id'> | Extract<CustomSampleSource, { kind: 'file' }>) => void;
   removeCustomSample: (sampleId: string) => void;
 
   // UI selection & panels
@@ -112,6 +115,7 @@ function openProject(state: ProjectStoreState, next: ProjectDocument) {
     selectedTrackId: next.tracks[0]?.id ?? '',
     selectedClipId: null,
     structureVersion: state.structureVersion + 1,
+    openId: state.openId + 1,
   };
 }
 
@@ -127,6 +131,7 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
   showMixer: readFlag(MIXER_KEY, true),
   bottomTab: 'patch',
   structureVersion: 1,
+  openId: 0,
 
   loadPreset: (presetId) => set((state) => openProject(state, clonePreset(presetId))),
   newEmptyProject: () => set((state) => openProject(state, emptyProject())),
@@ -134,23 +139,18 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
   importMidi: (song) =>
     set((state) => {
       const next = addMidiToProject(state.project, song, makeId);
-      return { ...openProject(state, next), selectedTrackId: next.tracks[state.project.tracks.length]?.id ?? state.selectedTrackId };
+      return { ...openProject(state, next), openId: state.openId, selectedTrackId: next.tracks[state.project.tracks.length]?.id ?? state.selectedTrackId };
     }),
 
   importProject: (doc) =>
     set((state) => {
-      // Strip stale local blob: entries from imported JSON; remote/manifest URLs remain valid
-      const safeSamples = (doc.customSamples ?? []).filter(
-        (s) => s && typeof s === 'object' && s.kind === 'url' && typeof s.url === 'string',
-      );
-      const nextDoc: ProjectDocument = { ...doc, customSamples: safeSamples };
-      liveParams.syncFromProject(nextDoc);
-      return {
-        project: nextDoc,
-        selectedTrackId: nextDoc.tracks[0]?.id ?? '',
-        selectedClipId: null,
-        structureVersion: state.structureVersion + 1,
-      };
+      const safeSamples = (doc.customSamples ?? []).flatMap((s): CustomSampleSource[] => {
+        if (s?.kind === 'url' && typeof s.url === 'string') return [s];
+        // The name becomes a sound name, so only what sanitizeSampleName lets through
+        if (s?.kind !== 'file' || ![s.id, s.name, s.fileName].every((v) => typeof v === 'string') || sanitizeSampleName(s.name) !== s.name) return [];
+        return [{ id: s.id, kind: 'file', name: s.name, fileName: s.fileName }];
+      });
+      return openProject(state, { ...doc, customSamples: safeSamples });
     }),
 
   addCustomSample: (sample) =>
@@ -159,7 +159,7 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
       if (sample.kind === 'url' && existing.some((s) => s.kind === 'url' && s.url === sample.url)) {
         return state;
       }
-      const nextEntry = { ...sample, id: makeId('smp') } as CustomSampleSource;
+      const nextEntry: CustomSampleSource = sample.kind === 'url' ? { ...sample, id: makeId('smp') } : sample;
       return {
         project: {
           ...state.project,
@@ -172,10 +172,6 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
   removeCustomSample: (sampleId) =>
     set((state) => {
       const existing = state.project.customSamples ?? [];
-      const removed = existing.find((s) => s.id === sampleId);
-      if (removed?.kind === 'file') {
-        URL.revokeObjectURL(removed.blobUrl);
-      }
       return {
         project: {
           ...state.project,
