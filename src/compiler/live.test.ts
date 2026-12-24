@@ -45,7 +45,7 @@ describe('live performance mode', () => {
     const project = oneTrackProject();
     const id = project.tracks[0].id;
     const slots: Record<string, LiveSlot> = { [id]: { clipId: 'a', from: 0, queued: { clipId: 'b', at: 3 } } };
-    const code = compileLiveRuntime(project, slots);
+    const code = compileLiveRuntime(project, slots).code;
     expect(await soundsInCycle(code, 2)).toEqual(['bd']);
     expect(await soundsInCycle(code, 3)).toEqual(['sd', 'sd']);
   });
@@ -53,7 +53,7 @@ describe('live performance mode', () => {
   it('a queued stop silences the track from its bar', async () => {
     const project = oneTrackProject();
     const id = project.tracks[0].id;
-    const code = compileLiveRuntime(project, { [id]: { clipId: 'a', from: 0, queued: { clipId: null, at: 2 } } });
+    const code = compileLiveRuntime(project, { [id]: { clipId: 'a', from: 0, queued: { clipId: null, at: 2 } } }).code;
     expect(await soundsInCycle(code, 1)).toEqual(['bd']);
     expect(await soundsInCycle(code, 2)).toEqual([]);
   });
@@ -61,14 +61,14 @@ describe('live performance mode', () => {
   it('a launched multi-bar clip starts from its first bar', async () => {
     const project = oneTrackProject();
     const track = { ...project.tracks[0], clips: [codeClip('a', 's("<bd hh>")')] };
-    const code = compileLiveRuntime({ ...project, tracks: [track] }, { [track.id]: { clipId: 'a', from: 5 } });
+    const code = compileLiveRuntime({ ...project, tracks: [track] }, { [track.id]: { clipId: 'a', from: 5 } }).code;
     expect(await soundsInCycle(code, 5)).toEqual(['bd']);
     expect(await soundsInCycle(code, 6)).toEqual(['hh']);
   });
 
   it('tracks with no launched clip stay silent', () => {
     const project = oneTrackProject();
-    expect(compileLiveRuntime(project, {})).toMatch(/\nsilence\n$/);
+    expect(compileLiveRuntime(project, {}).code).toMatch(/\nsilence\n$/);
   });
 
   it('store lands earlier launches, queues new ones and settles on stop', () => {

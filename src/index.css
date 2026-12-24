@@ -276,6 +276,12 @@ html[data-theme='panel'] ::-webkit-scrollbar-thumb {
   background: #8f948c;
 }
 
+/* Notes sounding in the code panel; the same green on every theme, dark enough text to read on it */
+::highlight(playing-notes) {
+  background-color: #34d399;
+  color: #06231a;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

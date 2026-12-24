@@ -46,8 +46,9 @@ export const App: React.FC = () => {
     () => (liveEnabled ? compileLiveRuntime(project, liveSlots) : null),
     [liveEnabled, project, liveSlots],
   );
-  const latestRuntimeCodeRef = useRef(compiled.runtimeCode);
-  latestRuntimeCodeRef.current = liveCode ?? compiled.runtimeCode;
+  const runtime = liveCode ?? { code: compiled.runtimeCode, clips: compiled.runtimeClips };
+  const latestRuntimeRef = useRef(runtime);
+  latestRuntimeRef.current = runtime;
 
   // Keep engine tracked IDs synced for analyser polling
   useEffect(() => {
@@ -83,7 +84,7 @@ export const App: React.FC = () => {
     if (!isPlaying) return;
     const timer = setTimeout(() => {
       liveParams.syncFromProject(useProjectStore.getState().project);
-      void strudelEngine.hotSwap(latestRuntimeCodeRef.current);
+      void strudelEngine.hotSwap(latestRuntimeRef.current);
     }, 90);
     return () => clearTimeout(timer);
   }, [structureVersion, isPlaying]);
@@ -92,7 +93,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!isPlaying) return;
     liveParams.syncFromProject(useProjectStore.getState().project);
-    void strudelEngine.hotSwap(latestRuntimeCodeRef.current);
+    void strudelEngine.hotSwap(latestRuntimeRef.current);
   }, [liveEnabled, liveSlots, isPlaying]);
 
   // Playback restarts at cycle 0, so land pending launches and realign the clips there
@@ -103,7 +104,7 @@ export const App: React.FC = () => {
   const handlePlay = useCallback(async () => {
     liveParams.syncFromProject(useProjectStore.getState().project);
     await strudelEngine.play(
-      latestRuntimeCodeRef.current,
+      latestRuntimeRef.current,
       project.bpm,
       project.beatsPerCycle,
     );
@@ -320,6 +321,7 @@ export const App: React.FC = () => {
               <CodeInspectorDrawer
                 projectName={project.name}
                 cleanCode={compiled.cleanCode}
+                clipRanges={compiled.clipRanges}
                 selectedClip={compiled.clipRanges.find((r) => r.trackId === selectedTrackId && r.clipId === selectedClipId)}
                 runtimeCode={compiled.runtimeCode}
                 warnings={compiled.warnings}

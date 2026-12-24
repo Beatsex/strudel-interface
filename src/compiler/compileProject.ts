@@ -43,6 +43,7 @@ export interface CompiledProjectResult {
   /** The Clips in `cleanCode`; Clips outside the loop or hidden by another have no code. */
   clipRanges: ClipRange[];
   runtimeCode: string;
+  runtimeClips: ClipRange[];
   tracks: CompiledTrackResult[];
   /** Per-track expressions as exported (no UI gain/pan hooks or analyzers). */
   cleanTracks: CompiledTrackResult[];
@@ -431,6 +432,7 @@ export function compileProject(project: ProjectDocument): CompiledProjectResult 
     cleanCode: clean.piece.code,
     clipRanges: clean.piece.clips,
     runtimeCode: runtime.piece.code,
+    runtimeClips: runtime.piece.clips,
     tracks: runtime.tracks,
     cleanTracks: clean.tracks,
     warnings: runtime.warnings,
@@ -439,8 +441,8 @@ export function compileProject(project: ProjectDocument): CompiledProjectResult 
 }
 
 /** Runtime code for live performance mode: each track loops its launched clip instead of the arrangement. */
-export function compileLiveRuntime(project: ProjectDocument, slots: Record<string, LiveSlot>): string {
-  return compileSingleMode(project, 'runtime', slots).piece.code;
+export function compileLiveRuntime(project: ProjectDocument, slots: Record<string, LiveSlot>): CodePiece {
+  return compileSingleMode(project, 'runtime', slots).piece;
 }
 
 /**

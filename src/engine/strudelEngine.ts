@@ -20,6 +20,7 @@ import {
   superdough,
   webaudioOutput,
 } from '@strudel/webaudio';
+import type { CodePiece } from '../compiler/compileProject';
 import { barQuarters } from '../compiler/timeSignature';
 import { liveParams, mixerKey } from './liveParams';
 import { METER_FFT_SIZE, createStereoTap, stripAnalyzers, type StereoTap } from './stripAnalyzers';
@@ -38,6 +39,16 @@ export interface EngineTelemetry {
 }
 
 type TelemetryListener = (telemetry: EngineTelemetry) => void;
+/** A sound the scheduler has just queued; `begin` and `end` are on the audio clock. */
+export interface PlayedNote {
+  locations: Array<{ start: number; end: number }>;
+  begin: number;
+  end: number;
+  /** The code the locations point into. */
+  source: CodePiece;
+}
+type NoteListener = (note: PlayedNote) => void;
+
 type StatusListener = (status: {
   isPlaying: boolean;
   samplesLoaded: boolean;
@@ -72,6 +83,9 @@ class StrudelEngine {
 
   private telemetryListeners = new Set<TelemetryListener>();
   private statusListeners = new Set<StatusListener>();
+  private noteListeners = new Set<NoteListener>();
+  /** What the scheduler plays; `currentCode` is already the next one while an edit is being evaluated. */
+  private playing: CodePiece = { code: '', clips: [] };
   private trackedIds: string[] = [];
   private trackLastTrigger = new Map<string, number>();
   /** Which track last played on each orbit; a track's parallel branches can use several. */
@@ -142,6 +156,10 @@ class StrudelEngine {
         if (typeof analyzerId === 'string') {
           this.trackLastTrigger.set(analyzerId, performance.now());
           this.orbitOwner.set(Number(hap.value.orbit ?? 1), analyzerId);
+        }
+        if (this.noteListeners.size > 0 && hap.context?.locations?.length) {
+          const note = { locations: hap.context.locations, begin: time, end: time + Number(hap.duration) / cps, source: this.playing };
+          for (const listener of this.noteListeners) listener(note);
         }
         if (hap?.value?.bank) hap.value = withoutMissingBank(hap.value);
         try {
@@ -374,14 +392,16 @@ class StrudelEngine {
     this.seek(delta > 0 ? bar + 1 : Math.max(0, pos - bar > 0.25 ? bar : bar - 1));
   }
 
-  async play(code: string, bpm: number, beatsPerCycle = 4): Promise<void> {
+  async play(source: CodePiece, bpm: number, beatsPerCycle = 4): Promise<void> {
     // While exporting, the current AudioContext is the one the file is rendered in
     if (this.exporting) return;
     await this.unlockAudio();
     await this.waitForSamplePacks();
     if (this.exporting) return;
     const engine = this.ensureRepl();
+    const { code } = source;
     this.currentCode = code;
+    this.playing = source;
     this.setBpm(bpm, beatsPerCycle);
     this.playOriginCycle = engine.scheduler.now() || 0;
     // The first tick queries from lastEnd, so a stopped transport starts at the cue point
@@ -397,14 +417,16 @@ class StrudelEngine {
     this.emitStatus();
   }
 
-  async hotSwap(code: string): Promise<void> {
+  async hotSwap(source: CodePiece): Promise<void> {
+    const { code } = source;
     if (!this.isPlaying || !this.instance) {
       this.currentCode = code;
       return;
     }
     if (code === this.currentCode) return;
     this.currentCode = code;
-    await this.instance.evaluate(code, true, true);
+    // With an error in the code the old pattern plays on
+    if (await this.instance.evaluate(code, true, true)) this.playing = source;
     this.instance.setCps(this.currentCps);
   }
 
@@ -544,6 +566,19 @@ class StrudelEngine {
         this.rafId = null;
       }
     };
+  }
+
+  /** Called for every sound as it is queued, a moment before it is heard. */
+  subscribeNotes(listener: NoteListener): () => void {
+    this.noteListeners.add(listener);
+    return () => {
+      this.noteListeners.delete(listener);
+    };
+  }
+
+  /** The clock `PlayedNote` times are on, in seconds. */
+  audioTime(): number {
+    return getAudioContext().currentTime;
   }
 
   subscribeStatus(listener: StatusListener): () => void {

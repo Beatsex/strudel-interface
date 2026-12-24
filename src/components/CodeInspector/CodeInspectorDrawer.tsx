@@ -9,6 +9,7 @@ import { tr } from '../../i18n';
 interface CodeInspectorDrawerProps {
   projectName: string;
   cleanCode: string;
+  clipRanges: ClipRange[];
   /** The selected Clip's part of the clean code, if it has one. */
   selectedClip?: ClipRange;
   runtimeCode: string;
@@ -20,6 +21,7 @@ interface CodeInspectorDrawerProps {
 export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.memo(({
   projectName,
   cleanCode,
+  clipRanges,
   selectedClip,
   runtimeCode,
   warnings,
@@ -158,7 +160,13 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
           <OutputPanel isPlaying={isPlaying} />
         </div>
       ) : (
-        <CodeView key={viewMode} code={displayedCode} mark={viewMode === 'clean' ? selectedClip : undefined} />
+        <CodeView
+          key={viewMode}
+          code={displayedCode}
+          clips={viewMode === 'clean' ? clipRanges : undefined}
+          mark={viewMode === 'clean' ? selectedClip : undefined}
+          isPlaying={isPlaying}
+        />
       )}
 
       {/* Attribution Footer (AGPL-3.0 & Strudel FAQ compliance) */}
