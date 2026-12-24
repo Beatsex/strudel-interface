@@ -601,6 +601,7 @@
   "Close clip bar": "Fermer la barre du clip",
   "Could not save project file": "Impossible d'enregistrer le fichier du projet",
   "Could not open project file": "Impossible d'ouvrir le fichier du projet",
+  "Could not read the project folder": "Impossible de lire le dossier du projet",
   "Load Preset Project": "Charger un projet preset",
   "Preset:": "Preset :",
   "Save project JSON": "Enregistrer le projet en JSON",
@@ -1054,7 +1055,7 @@
   "Which Live Set should be imported?": "Quel Live Set importer ?",
   "Sound files not found in the project folder. Collect All and Save in Live, then import again: {0} and {1} more": "Fichiers son introuvables dans le dossier du projet. Utilise « Collect All and Save » dans Live, puis réimporte : {0} et {1} de plus",
   "Sound files not found in the project folder. Collect All and Save in Live, then import again: {0}": "Fichiers son introuvables dans le dossier du projet. Utilise « Collect All and Save » dans Live, puis réimporte : {0}",
-  "This Live Set plays sound files. Open its whole project folder to bring them along": "Ce Live Set joue des fichiers son. Ouvre son dossier de projet complet pour les inclure",
+  "This Live Set plays sound files. Open its whole project folder to see which are missing": "Ce Live Set joue des fichiers son. Ouvre son dossier de projet complet pour voir lesquels manquent",
   "Audio clips are not imported yet: {0}": "Les clips audio ne sont pas encore importés : {0}",
   "This folder holds no Live Set (.als)": "Ce dossier ne contient aucun Live Set (.als)"
 }

@@ -601,6 +601,7 @@
   "Close clip bar": "Clip-Leiste schließen",
   "Could not save project file": "Die Projektdatei konnte nicht gespeichert werden",
   "Could not open project file": "Die Projektdatei konnte nicht geöffnet werden",
+  "Could not read the project folder": "Der Projektordner konnte nicht gelesen werden",
   "Load Preset Project": "Preset-Projekt laden",
   "Save project JSON": "Projekt als JSON speichern",
   "Open project JSON, or add tracks from a MIDI file or Ableton Live Set": "Projekt-JSON öffnen oder Spuren aus MIDI-Datei oder Ableton Live Set hinzufügen",
@@ -1052,7 +1053,7 @@
   "Which Live Set should be imported?": "Welches Live Set soll importiert werden?",
   "Sound files not found in the project folder. Collect All and Save in Live, then import again: {0} and {1} more": "Klangdateien im Projektordner nicht gefunden. In Live „Collect All and Save“ ausführen und dann erneut importieren: {0} und {1} weitere",
   "Sound files not found in the project folder. Collect All and Save in Live, then import again: {0}": "Klangdateien im Projektordner nicht gefunden. In Live „Collect All and Save“ ausführen und dann erneut importieren: {0}",
-  "This Live Set plays sound files. Open its whole project folder to bring them along": "Dieses Live Set spielt Klangdateien. Den ganzen Projektordner öffnen, um sie mitzubringen",
+  "This Live Set plays sound files. Open its whole project folder to see which are missing": "Dieses Live Set spielt Klangdateien. Den ganzen Projektordner öffnen, um zu sehen, welche fehlen",
   "Audio clips are not imported yet: {0}": "Audioclips werden noch nicht importiert: {0}",
   "This folder holds no Live Set (.als)": "Dieser Ordner enthält kein Live Set (.als)"
 }

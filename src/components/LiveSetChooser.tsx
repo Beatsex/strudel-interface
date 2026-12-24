@@ -19,11 +19,32 @@ export const LiveSetChooser: React.FC = () => {
   const pending = useChooserStore((s) => s.pending);
   const first = useRef<HTMLButtonElement>(null);
 
+  const dialog = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     if (!pending) return;
     const before = document.activeElement as HTMLElement | null;
     first.current?.focus();
-    return () => before?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        pending.resolve(null);
+        useChooserStore.setState({ pending: null });
+      } else if (e.key === 'Tab') {
+        const buttons = [...(dialog.current?.querySelectorAll('button') ?? [])];
+        const edge = buttons[e.shiftKey ? 0 : buttons.length - 1];
+        // Keep Tab inside the dialog: wrap at the ends, and pull focus back in when it is outside
+        if (document.activeElement === edge || !dialog.current?.contains(document.activeElement)) {
+          e.preventDefault();
+          buttons[e.shiftKey ? buttons.length - 1 : 0]?.focus();
+        }
+      }
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => {
+      document.removeEventListener('keydown', onKey, true);
+      before?.focus();
+    };
   }, [pending]);
 
   if (!pending) return null;
@@ -35,10 +56,10 @@ export const LiveSetChooser: React.FC = () => {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
       <div
+        ref={dialog}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), close(null))}
         className="w-96 max-w-[90vw] studio-module rounded-lg border border-white/15 p-3 flex flex-col gap-2 text-xs text-zinc-200 shadow-xl"
       >
         <h2 className="font-semibold text-zinc-100">{title}</h2>

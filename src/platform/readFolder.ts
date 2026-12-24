@@ -57,14 +57,18 @@ async function tauriPickFolder(): Promise<PickedFile[]> {
   const base = root.replace(/[\\/]+$/, '');
   const top = base.split(/[\\/]/).pop() ?? '';
   const all = async (abs: string, rel: string): Promise<PickedFile[]> => {
-    const out = await Promise.all((await readDir(abs)).map(async (e): Promise<PickedFile[]> => {
-      const childAbs = abs + sep + e.name;
-      const childRel = `${rel}/${e.name.normalize('NFC')}`;
-      if (e.isDirectory) return all(childAbs, childRel);
-      if (!e.isFile) return [];
-      return [{ path: childRel, size: (await stat(childAbs)).size, read: async () => new Blob([await readFile(childAbs) as BlobPart]) }];
-    }));
-    return out.flat();
+    const entries = await readDir(abs);
+    const out: PickedFile[] = [];
+    // Folders one after the other, files 64 at a time: a big folder must not open thousands of reads at once
+    const files = entries.filter((e) => e.isFile);
+    for (let i = 0; i < files.length; i += 64) {
+      out.push(...await Promise.all(files.slice(i, i + 64).map(async (e): Promise<PickedFile> => {
+        const childAbs = abs + sep + e.name;
+        return { path: `${rel}/${e.name.normalize('NFC')}`, size: (await stat(childAbs)).size, read: async () => new Blob([await readFile(childAbs) as BlobPart]) };
+      })));
+    }
+    for (const e of entries) if (e.isDirectory) out.push(...await all(abs + sep + e.name, `${rel}/${e.name.normalize('NFC')}`));
+    return out;
   };
   return (await all(base, top.normalize('NFC'))).sort(bySortedPath);
 }

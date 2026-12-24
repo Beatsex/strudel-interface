@@ -115,7 +115,7 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
             if ('error' in result) alert(trMessage(result.error));
             else if ('midi' in result) s().importMidi(result.midi);
           })
-          .catch((err) => console.error('[openLiveFolder] could not open folder', err)),
+          .catch(() => console.error('[openLiveFolder] could not read the folder')),
     },
     { id: 'focus.patch', group: tr('Focus'), label: tr('Focus patcher'), shortcut: 'Alt+1', run: () => s().setBottomTab('patch') },
     { id: 'focus.clip', group: tr('Focus'), label: tr('Focus clip editor'), shortcut: 'Alt+2', run: () => s().setBottomTab('clip') },

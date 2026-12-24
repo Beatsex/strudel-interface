@@ -165,7 +165,8 @@ export const TransportBar: React.FC<TransportBarProps> = ({
         setFileError(null);
         if ('midi' in result) importMidi(result.midi);
       })
-      .catch((err) => setFileError(trMessage(err instanceof Error ? err.message : String(err))));
+      // The error can carry the folder's absolute path
+      .catch(() => setFileError(tr('Could not read the project folder')));
   };
 
   return (

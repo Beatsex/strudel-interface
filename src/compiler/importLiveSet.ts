@@ -1,4 +1,4 @@
-import { matchSample, namesList, type LiveFolder, type SampleRef } from './liveFiles';
+import { sampleMatcher, namesList, type LiveFolder, type SampleRef } from './liveFiles';
 import type { MidiPart, MidiSong } from './importMidi';
 
 interface Tag {
@@ -266,8 +266,9 @@ export async function parseLiveSet(bytes: Uint8Array<ArrayBuffer>, folder?: Live
   const files: string[] = [];
   if (folder) {
     const missing: string[] = [];
+    const match = sampleMatcher(folder);
     for (const ref of refs) {
-      const found = matchSample(ref, folder)?.path;
+      const found = match(ref)?.path;
       if (found) {
         if (!files.includes(found)) files.push(found);
       } else if (!missing.includes(ref.name)) missing.push(ref.name);
@@ -275,7 +276,7 @@ export async function parseLiveSet(bytes: Uint8Array<ArrayBuffer>, folder?: Live
     const { names, more } = namesList(missing);
     if (missing.length > 0) lost.push(`Sound files not found in the project folder. Collect All and Save in Live, then import again: ${names}${more > 0 ? ` and ${more} more` : ''}`);
   } else if (refs.length > 0) {
-    lost.push('This Live Set plays sound files. Open its whole project folder to bring them along');
+    lost.push('This Live Set plays sound files. Open its whole project folder to see which are missing');
   }
   if (replaced.length > 0) lost.push(`Live's instruments stay in Live. Similar sounds play instead on: ${replaced.join(', ')}`);
   if (reshaped.length > 0) lost.push(`MIDI effects such as an arpeggiator change the notes in Live; here they play as written on: ${reshaped.join(', ')}`);

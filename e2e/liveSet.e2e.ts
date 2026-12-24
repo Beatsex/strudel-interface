@@ -78,6 +78,20 @@ test('a folder with two Live Sets asks which one, and Cancel imports nothing', a
   await expect(page.getByRole('status', { name: 'Imported from the Live Set' })).toBeHidden();
 });
 
+test('Escape closes the Set chooser even when focus is on the page', async ({ page }) => {
+  const dir = tmpFolder({ 'A.als': set, 'B.als': set });
+  await stubNetwork(page);
+  await page.goto('/');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Open Live project folder…' }).click();
+  await (await chooser).setFiles(dir);
+  const dialog = page.getByRole('dialog', { name: 'Which Live Set should be imported?' });
+  await expect(dialog).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
 test('cancelling the folder dialog shows no error and imports nothing', async ({ page }) => {
   await stubNetwork(page);
   await page.goto('/');

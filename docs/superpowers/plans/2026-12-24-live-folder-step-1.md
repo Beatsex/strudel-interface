@@ -162,7 +162,7 @@ it('shortens a long list of missing files', async () => {
 it('says the project folder would bring the sounds when only the .als was opened', async () => {
   // the Simpler track above, parsed without a folder
   // expect(song.files).toBeUndefined()
-  // expect(song.lost).toContain('This Live Set plays sound files. Open its whole project folder to bring them along')
+  // expect(song.lost).toContain('This Live Set plays sound files. Open its whole project folder to see which are missing')
 });
 
 it('keeps today’s result for a Set without sound files', async () => {
@@ -179,7 +179,7 @@ it('keeps today’s result for a Set without sound files', async () => {
   - Collect the references as described above.
   - With a folder: match each reference and fill `files`.
     - If some are not found, push `Sound files not found in the project folder. Collect All and Save in Live, then import again: {names}`. When `namesList` reports `more > 0`, use `…: {names} and {more} more` instead.
-  - Without a folder, if there is at least one reference: push `This Live Set plays sound files. Open its whole project folder to bring them along`.
+  - Without a folder, if there is at least one reference: push `This Live Set plays sound files. Open its whole project folder to see which are missing`.
   - With a folder, change the existing audio line to `Audio clips are not imported yet: {0}`. Its reason ("only points to the sound files") no longer holds. Step 3 of the issue removes the line.
   - Add `files?: string[]` with a one-line doc comment to `MidiSong` in `importMidi.ts`.
 
@@ -317,7 +317,7 @@ it('passes the folder to the reader, without asking for a single Set', async () 
 - **Translations:** every new text and every new `lost` line from Task 1 goes into `de`, `es` and `fr`:
   - `Sound files not found in the project folder. Collect All and Save in Live, then import again: {0}`
   - `Sound files not found in the project folder. Collect All and Save in Live, then import again: {0} and {1} more`
-  - `This Live Set plays sound files. Open its whole project folder to bring them along`
+  - `This Live Set plays sound files. Open its whole project folder to see which are missing`
   - `Audio clips are not imported yet: {0}`
   - `This folder holds no Live Set (.als)`
   - plus the UI texts above.

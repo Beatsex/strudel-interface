@@ -124,7 +124,7 @@ describe('Live Set import', () => {
   it('says the project folder would bring the sounds when only the .als was opened', async () => {
     const song = await parseLiveSet(liveSet(lead(simplerOf(fileRef('Samples/Imported/lead.wav', 10)))));
     expect(song.files).toBeUndefined();
-    expect(song.lost).toContain('This Live Set plays sound files. Open its whole project folder to bring them along');
+    expect(song.lost).toContain('This Live Set plays sound files. Open its whole project folder to see which are missing');
   });
 
   it('keeps today’s result for a Set without sound files', async () => {

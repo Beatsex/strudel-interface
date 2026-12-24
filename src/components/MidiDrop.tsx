@@ -41,13 +41,18 @@ export const MidiDrop: React.FC = () => {
           const picked = await folder;
           name = picked[0]?.path.split('/')[0] ?? '';
           const result = await readLiveFolder(picked, chooseLiveSet);
-          if (!result) continue;
+          if (!result) {
+            useHintStore.getState().clearHint();
+            continue;
+          }
           if ('midi' in result) {
             useProjectStore.getState().importMidi(result.midi);
             hint({ label: tr('Added {0}', result.setPath?.split('/').pop() ?? name), value: tr('{0} tracks', result.midi.parts.length), shortcut: tr('Ctrl+Z removes them'), tone: 'active' });
           } else if ('error' in result) hint({ label: `${name}: ${trMessage(result.error)}`, tone: 'warn' });
-        } catch (err) {
-          hint({ label: `${name}: ${trMessage(err instanceof Error ? err.message : String(err))}`, tone: 'warn' });
+          else useHintStore.getState().clearHint();
+        } catch {
+          // The error can carry the folder's absolute path
+          hint({ label: name ? `${name}: ${tr('Could not read the project folder')}` : tr('Could not read the project folder'), tone: 'warn' });
         }
       }
       for (const file of files) {

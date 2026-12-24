@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { liveSetsIn, matchSample, namesList } from './liveFiles';
+import { liveSetsIn, matchSample, namesList, sampleMatcher } from './liveFiles';
 
 describe('liveSetsIn', () => {
   it('finds Sets at any depth and ignores Live’s Backup folder', () => {
@@ -43,5 +43,15 @@ describe('namesList', () => {
   it('shows ten names and counts the rest', () => {
     const names = Array.from({ length: 12 }, (_, i) => `s${i}.wav`);
     expect(namesList(names)).toEqual({ names: names.slice(0, 10).join(', '), more: 2 });
+  });
+});
+
+describe('sampleMatcher', () => {
+  it('matches 2,000 references against 20,000 files in well under a second', () => {
+    const files = Array.from({ length: 20000 }, (_, i) => ({ path: `P/Samples/d${i % 50}/s${i}.wav`, size: i }));
+    const match = sampleMatcher({ setPath: 'P/Song.als', files });
+    const start = performance.now();
+    for (let i = 0; i < 2000; i++) expect(match({ relativePath: `Samples/gone/s${i}.wav`, name: `S${i}.WAV`, size: i })?.size).toBe(i);
+    expect(performance.now() - start).toBeLessThan(1000);
   });
 });
