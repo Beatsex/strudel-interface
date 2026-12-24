@@ -32,11 +32,10 @@ useProjectStore.subscribe((state, prev) => {
   publish();
 });
 
-function show({ project: target, openId, snapshots }: Step) {
+function applyStep({ project: target, openId, snapshots }: Step) {
   const { project: current, openId: currentOpenId, snapshots: currentSnapshots, selectedTrackId, selectedClipId, structureVersion } =
     useProjectStore.getState();
-  // Snapshots are not undone either.
-  // Custom samples stay out of history: a removed file is already deleted. Going back to another project brings its own.
+  // Custom samples stay out of history: a removed file is already deleted. So do snapshots. Going back to another project brings its own.
   const project = openId === currentOpenId ? { ...target, customSamples: current.customSamples } : target;
   const track = project.tracks.find((t) => t.id === selectedTrackId) ?? project.tracks[0];
   const clipExists = track?.clips.some((c) => c.id === selectedClipId);
@@ -53,7 +52,7 @@ function show({ project: target, openId, snapshots }: Step) {
 
 function restore(step: Step) {
   restoring = true;
-  show(step);
+  applyStep(step);
   restoring = false;
   lastPushAt = 0;
   publish();
@@ -63,7 +62,7 @@ function restore(step: Step) {
 export function switchVersion(version: ProjectDocument) {
   const { project, openId, snapshots } = useProjectStore.getState();
   lastPushAt = 0;
-  show({ project: { ...version, id: project.id, name: project.name }, openId, snapshots });
+  applyStep({ project: { ...version, id: project.id, name: project.name }, openId, snapshots });
   lastPushAt = 0;
 }
 

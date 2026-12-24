@@ -45,7 +45,7 @@ The pitch-oriented editor view for a **Grid**, arranged as chromatic note rows w
 _Avoid_: Note editor, melody grid
 
 **Variation**:
-A changed copy of a **Clip**'s **Grid** (busier, sparser, half-time, shifted or reversed) that can be heard before it is kept.
+A changed copy of a **Clip**'s **Grid** (busier, sparser, half-time, shifted or reversed) that can be heard before it is kept. Not the **Module** of the same name, which changes a pattern inside a **Patch**.
 _Avoid_: Fill, randomize
 
 **Snapshot**:
