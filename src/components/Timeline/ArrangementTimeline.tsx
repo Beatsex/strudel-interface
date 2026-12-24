@@ -494,7 +494,9 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
       className="flex-1 flex flex-col min-h-0 bg-[var(--surface-0)]"
     >
       {contextMenu.menu}
-      <div className="flex-1 flex min-h-0 overflow-y-auto">
+      <div className="flex-1 min-h-0 overflow-y-auto">
+        {/* As tall as its content, so headers and lanes keep the same row height and scroll together */}
+        <div className="flex min-h-full">
         {/* Track headers sit right of the lanes, Ableton-style */}
         <div className="order-last w-[300px] shrink-0 studio-chassis border-l border-transparent flex flex-col select-none">
           {/* Ruler corner */}
@@ -608,6 +610,8 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                       updateTrackMixer(track.id, { muted: !track.mixer.muted });
                     }}
                     title={tr('Mute track')}
+                    aria-label={`${tr('Mute track')}: ${track.name}`}
+                    aria-pressed={track.mixer.muted}
                     className={`w-6 h-6 rounded text-[10px] font-bold transition-colors cursor-pointer ${
                       track.mixer.muted
                         ? 'bg-amber-500 text-zinc-950 border border-amber-300/60'
@@ -623,6 +627,8 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                       updateTrackMixer(track.id, { solo: !track.mixer.solo });
                     }}
                     title={tr('Solo track')}
+                    aria-label={`${tr('Solo track')}: ${track.name}`}
+                    aria-pressed={track.mixer.solo}
                     className={`w-6 h-6 rounded text-[10px] font-bold transition-colors cursor-pointer ${
                       track.mixer.solo
                         ? 'bg-sky-400 text-zinc-950 border border-sky-200/60'
@@ -640,6 +646,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                         deleteTrack(track.id);
                       }}
                       title={tr('Delete track')}
+                      aria-label={`${tr('Delete track')}: ${track.name}`}
                       className="w-6 h-6 rounded flex items-center justify-center text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-3 h-3" />
@@ -683,7 +690,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
         </div>
 
         {/* Right Scrollable Arrangement Grid */}
-        <div ref={scrollRef} className="screen flex-1 overflow-x-auto relative bg-[var(--surface-well)]">
+        <div ref={scrollRef} className="screen flex-1 min-w-0 overflow-x-auto relative bg-[var(--surface-well)]">
           <div style={{ width: totalWidth }} className="relative min-h-full flex flex-col">
             {/* Bar Ruler + Draggable Loop Bracket; click or drag on it to move the playhead */}
             <div
@@ -843,7 +850,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
               >
                 {project.tracks.length === 0 && (
                   <div className="sticky left-0 w-fit p-6 text-xs text-zinc-400 select-none pointer-events-none">
-                    {tr('No tracks yet. Double-click here to add a drums track, or use Synth, Drums or Code on the left.')}
+                    {tr('No tracks yet. Double-click here to add a drums track, or use Synth, Drums or Code on the right.')}
                   </div>
                 )}
               </div>
@@ -861,6 +868,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
               />
             </div>
           </div>
+        </div>
         </div>
       </div>
 

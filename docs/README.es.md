@@ -42,7 +42,7 @@ Sin instalación y sin cuenta.
 | **Sonidos** | 1.350 sonidos para explorar, además de tus archivos de audio y paquetes de samples de Strudel |
 | **Visuales** | Gráficos de Hydra que reaccionan a la música |
 | **Importar y exportar** | Entran archivos MIDI; salen WAV, enlaces para compartir y código Strudel |
-| **Idiomas** | Inglés, alemán, español y francés, en el menú junto a los temas |
+| **Idiomas** | Inglés, alemán, español y francés, en el menú *Vista* |
 
 **Conecta módulos para crear un sonido**
 
@@ -58,7 +58,7 @@ Sin instalación y sin cuenta.
 
 ## Temas
 
-Graphite (imagen de arriba) y cuatro más, en el menú de temas sobre el patcher.
+Graphite (imagen de arriba) y cuatro más, en el menú *Vista* sobre el patcher.
 
 | Studio Grey | Night Steel |
 | --- | --- |

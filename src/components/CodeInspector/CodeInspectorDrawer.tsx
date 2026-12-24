@@ -54,7 +54,7 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
       className="flex-1 min-w-0 bg-[var(--surface-well)] flex flex-col min-h-0"
     >
       {/* Header */}
-      <div className="h-9 px-3 studio-chassis border-b border-transparent flex items-center justify-between gap-2 select-none">
+      <div className="@container h-9 px-3 studio-chassis border-b border-transparent flex items-center justify-between gap-2 select-none">
         <div className="flex items-center studio-well border border-transparent rounded p-0.5">
           <button
             type="button"
@@ -91,7 +91,7 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
           </button>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 shrink-0">
           <button
             id="copy-strudel-btn"
             type="button"
@@ -120,7 +120,7 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
             className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 transition-colors"
           >
             <ExternalLink className="w-3 h-3" />
-            <span>{tr('strudel.cc')}</span>
+            <span className="sr-only @[300px]:not-sr-only">{tr('strudel.cc')}</span>
           </a>
         </div>
       </div>

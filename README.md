@@ -40,7 +40,7 @@ No install, no account.
 | **Sounds** | 1,350 sounds to browse, plus your own audio files and Strudel sample packs |
 | **Visuals** | Hydra sketches that react to the music |
 | **Import and export** | MIDI files in; WAV, share links and Strudel code out |
-| **Languages** | English, German, Spanish and French, in the menu next to the themes |
+| **Languages** | English, German, Spanish and French, in the *View* menu |
 
 **Patch modules into a sound**
 
@@ -56,7 +56,7 @@ No install, no account.
 
 ## Themes
 
-Graphite (shown above) and four more, in the theme menu above the patcher.
+Graphite (shown above) and four more, in the *View* menu above the patcher.
 
 | Studio Grey | Night Steel |
 | --- | --- |

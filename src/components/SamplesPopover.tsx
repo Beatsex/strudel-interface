@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { openFiles } from '../platform/openFile';
-import { useMenu } from './useMenu';
+import { useDismiss, useMenu } from './useMenu';
 import { Copy, FileAudio, Link2, Plus, Search, Trash2, Upload, Volume2, X } from 'lucide-react';
 import { filterSounds, type SampleSound } from '../engine/sampleCatalog';
 import { strudelEngine } from '../engine/strudelEngine';
@@ -154,6 +154,7 @@ export const SamplesPopover: React.FC = () => {
   const removeCustomSample = useProjectStore((s) => s.removeCustomSample);
 
   const [open, setOpen] = useMenu();
+  const ref = useDismiss<HTMLDivElement>(open, setOpen);
   const [urlInput, setUrlInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -214,10 +215,11 @@ export const SamplesPopover: React.FC = () => {
   };
 
   return (
-    <div className="relative">
+    <div ref={ref} className="relative">
       <button
         id="samples-toggle-btn"
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         title={tr('Load custom Strudel sample packs or local audio files')}
         className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
@@ -227,7 +229,7 @@ export const SamplesPopover: React.FC = () => {
         }`}
       >
         <FileAudio className="w-3.5 h-3.5" />
-        <span className="hidden xl:inline">{tr('Samples')}</span>
+        <span className="hidden min-[1400px]:inline">{tr('Samples')}</span>
         {customSamples.length > 0 && (
           <span className="px-1 rounded bg-amber-500/20 text-[10px] font-mono text-amber-200 tabular-nums">
             {customSamples.length}

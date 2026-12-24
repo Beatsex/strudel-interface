@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useMenu } from './useMenu';
+import { useDismiss, useMenu } from './useMenu';
 import { FolderOpen, Link2, Save, Trash2, X } from 'lucide-react';
 import { PRESET_PROJECTS } from '../store/presets';
 import { useProjectStore } from '../store/useProjectStore';
@@ -27,6 +27,7 @@ export const ProjectsPopover: React.FC = () => {
   const importProject = useProjectStore((s) => s.importProject);
 
   const [open, setOpen] = useMenu();
+  const ref = useDismiss<HTMLDivElement>(open, setOpen);
   const [saved, setSaved] = useState<SavedProject[]>(() => listSavedProjects());
   const [nameInput, setNameInput] = useState(project.name);
   const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null);
@@ -65,10 +66,11 @@ export const ProjectsPopover: React.FC = () => {
   const hasLocalFiles = (project.customSamples ?? []).some((s) => s.kind === 'file');
 
   return (
-    <div className="relative">
+    <div ref={ref} className="relative">
       <button
         id="projects-toggle-btn"
         type="button"
+        aria-expanded={open}
         onClick={toggle}
         title={tr('Save projects in this browser and copy a share link')}
         className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
@@ -76,7 +78,7 @@ export const ProjectsPopover: React.FC = () => {
         }`}
       >
         <FolderOpen className="w-3.5 h-3.5" />
-        <span className="hidden xl:inline">{tr('Projects')}</span>
+        <span className="hidden min-[1400px]:inline">{tr('Projects')}</span>
       </button>
 
       {open && (

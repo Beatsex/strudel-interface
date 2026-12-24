@@ -311,7 +311,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-hidden select-none">
+    <div className="flex-1 flex flex-col min-h-[240px] overflow-hidden select-none">
       {/* Toolbar */}
       <div className="shrink-0 px-3 py-1.5 bg-[var(--surface-1)] border-b border-transparent flex flex-wrap items-center justify-between gap-2 text-xs">
         <StepPicker value={value} feel={feel} onPick={setResolution} />

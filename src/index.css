@@ -306,7 +306,7 @@ html[data-theme='panel'] ::-webkit-scrollbar-thumb {
 
     --text-primary: hsl(220, 15%, 92%);
     --text-secondary: hsl(220, 10%, 66%);
-    --text-muted: hsl(220, 8%, 46%);
+    --text-muted: var(--color-zinc-500);
 
     /* Studio hardware signal accents (no purple/violet on dark) */
     --accent-amber: hsl(34, 92%, 56%);
@@ -449,7 +449,7 @@ input[type='range'].studio-slider {
 input[type='range'].studio-slider::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 9999px;
-  background: var(--surface-3);
+  background: var(--slider-track, var(--surface-3));
 }
 
 input[type='range'].studio-slider::-webkit-slider-thumb {
@@ -483,7 +483,7 @@ input[type='range'].studio-fader {
 input[type='range'].studio-fader::-webkit-slider-runnable-track {
   width: 4px;
   border-radius: 9999px;
-  background: var(--surface-3);
+  background: var(--slider-track, var(--surface-3));
 }
 
 input[type='range'].studio-fader::-webkit-slider-thumb {

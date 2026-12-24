@@ -114,12 +114,33 @@ function openProject(state: ProjectStoreState, next: ProjectDocument) {
   };
 }
 
+const PANEL_KEYS = { code: 'patchcycle.codePanel', mixer: 'patchcycle.mixerPanel' };
+
+function readPanel(panel: keyof typeof PANEL_KEYS, fallback: boolean): boolean {
+  try {
+    const stored = localStorage.getItem(PANEL_KEYS[panel]);
+    return stored ? stored === 'on' : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function rememberPanel(panel: keyof typeof PANEL_KEYS, on: boolean): boolean {
+  try {
+    localStorage.setItem(PANEL_KEYS[panel], on ? 'on' : 'off');
+  } catch {
+    // storage blocked: lasts until reload
+  }
+  return on;
+}
+
 export const useProjectStore = create<ProjectStoreState>((set) => ({
   project: initialProject,
   selectedTrackId: initialProject.tracks[0]?.id ?? '',
   selectedClipId: null,
-  showCodeInspector: true,
-  showMixer: true,
+  // Small windows start without the code panel, which would leave the timeline two bars wide
+  showCodeInspector: readPanel('code', typeof window === 'undefined' || window.innerWidth >= 1360),
+  showMixer: readPanel('mixer', true),
   bottomTab: 'patch',
   structureVersion: 1,
 
@@ -229,9 +250,9 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
     }),
 
   toggleCodeInspector: () =>
-    set((state) => ({ showCodeInspector: !state.showCodeInspector })),
+    set((state) => ({ showCodeInspector: rememberPanel('code', !state.showCodeInspector) })),
 
-  toggleMixer: () => set((state) => ({ showMixer: !state.showMixer })),
+  toggleMixer: () => set((state) => ({ showMixer: rememberPanel('mixer', !state.showMixer) })),
 
   setBottomTab: (tab) => set({ bottomTab: tab }),
 

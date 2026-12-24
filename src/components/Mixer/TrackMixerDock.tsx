@@ -71,7 +71,7 @@ export const TrackMixerDock: React.FC = () => {
         </span>
       </div>
 
-      <div className="flex-1 overflow-x-auto overflow-y-hidden p-2 flex items-stretch gap-2">
+      <div className="[--slider-track:var(--surface-well)] flex-1 overflow-x-auto overflow-y-hidden p-2 flex items-stretch gap-2">
         {project.tracks.map((track) => {
           const isSelected = track.id === selectedTrackId;
           const isDimmed = hasSolo ? !track.mixer.solo : track.mixer.muted;
@@ -170,6 +170,9 @@ export const TrackMixerDock: React.FC = () => {
                       e.stopPropagation();
                       updateTrackMixer(track.id, { muted: !track.mixer.muted });
                     }}
+                    title={tr('Mute track')}
+                    aria-label={`${tr('Mute track')}: ${track.name}`}
+                    aria-pressed={track.mixer.muted}
                     className={`py-0.5 rounded text-[10px] font-bold transition-colors cursor-pointer ${
                       track.mixer.muted
                         ? 'bg-amber-500 text-zinc-950 border border-amber-300/60'
@@ -184,6 +187,9 @@ export const TrackMixerDock: React.FC = () => {
                       e.stopPropagation();
                       updateTrackMixer(track.id, { solo: !track.mixer.solo });
                     }}
+                    title={tr('Solo track')}
+                    aria-label={`${tr('Solo track')}: ${track.name}`}
+                    aria-pressed={track.mixer.solo}
                     className={`py-0.5 rounded text-[10px] font-bold transition-colors cursor-pointer ${
                       track.mixer.solo
                         ? 'bg-sky-400 text-zinc-950 border border-sky-200/60'
