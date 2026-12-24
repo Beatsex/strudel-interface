@@ -8,7 +8,7 @@ import { strudelEngine } from '../../engine/strudelEngine';
 import { useProjectStore } from '../../store/useProjectStore';
 import { useViewStore } from '../../store/useViewStore';
 import { hintProps } from '../../tooltips';
-import { createDefaultGrid, detectTrackGridKind, type ClipGrid, type GridKind } from '../../types/project';
+import { CLIP_MODE_LABELS, createDefaultGrid, detectTrackGridKind, type ClipGrid, type GridKind } from '../../types/project';
 import { LanePianoRoll } from './LanePianoRoll';
 import { PianoRoll } from './PianoRoll';
 import { ghostNotesFor } from './rollMath';
@@ -226,7 +226,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
     });
   };
 
-  const modeLabel = tr(clip.mode === 'code' ? 'Raw Strudel Code' : clip.mode === 'pattern' ? 'Pattern Override' : 'Track Patch');
+  const modeLabel = tr(CLIP_MODE_LABELS[clip.mode]);
 
   return (
     <div

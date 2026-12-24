@@ -235,6 +235,12 @@ export interface PatchEdge {
 }
 
 export type ClipMode = 'track' | 'pattern' | 'grid' | 'code';
+export const CLIP_MODE_LABELS: Record<ClipMode, string> = {
+  track: 'Track Patch',
+  pattern: 'Pattern Override',
+  grid: 'Grid',
+  code: 'Raw Strudel Code',
+};
 
 export type GridKind = 'drums' | 'melodic';
 

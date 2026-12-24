@@ -21,6 +21,7 @@ import { gridFromClip } from '../compiler/seedGrid';
 import { addMidiToProject, type MidiSong } from '../compiler/importMidi';
 import { clonePreset, emptyProject } from './presets';
 import { createTrack } from './newTrack';
+import { readFlag, saveFlag } from './useViewStore';
 import { instantiateChain, type ChainPreset } from './userPresets';
 
 let uidCounter = 1;
@@ -114,33 +115,16 @@ function openProject(state: ProjectStoreState, next: ProjectDocument) {
   };
 }
 
-const PANEL_KEYS = { code: 'patchcycle.codePanel', mixer: 'patchcycle.mixerPanel' };
-
-function readPanel(panel: keyof typeof PANEL_KEYS, fallback: boolean): boolean {
-  try {
-    const stored = localStorage.getItem(PANEL_KEYS[panel]);
-    return stored ? stored === 'on' : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function rememberPanel(panel: keyof typeof PANEL_KEYS, on: boolean): boolean {
-  try {
-    localStorage.setItem(PANEL_KEYS[panel], on ? 'on' : 'off');
-  } catch {
-    // storage blocked: lasts until reload
-  }
-  return on;
-}
+const CODE_KEY = 'patchcycle.codePanel';
+const MIXER_KEY = 'patchcycle.mixerPanel';
 
 export const useProjectStore = create<ProjectStoreState>((set) => ({
   project: initialProject,
   selectedTrackId: initialProject.tracks[0]?.id ?? '',
   selectedClipId: null,
   // Small windows start without the code panel, which would leave the timeline two bars wide
-  showCodeInspector: readPanel('code', typeof window === 'undefined' || window.innerWidth >= 1360),
-  showMixer: readPanel('mixer', true),
+  showCodeInspector: readFlag(CODE_KEY, typeof window === 'undefined' || window.innerWidth >= 1360),
+  showMixer: readFlag(MIXER_KEY, true),
   bottomTab: 'patch',
   structureVersion: 1,
 
@@ -250,9 +234,9 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
     }),
 
   toggleCodeInspector: () =>
-    set((state) => ({ showCodeInspector: rememberPanel('code', !state.showCodeInspector) })),
+    set((state) => ({ showCodeInspector: saveFlag(CODE_KEY, !state.showCodeInspector) })),
 
-  toggleMixer: () => set((state) => ({ showMixer: rememberPanel('mixer', !state.showMixer) })),
+  toggleMixer: () => set((state) => ({ showMixer: saveFlag(MIXER_KEY, !state.showMixer) })),
 
   setBottomTab: (tab) => set({ bottomTab: tab }),
 

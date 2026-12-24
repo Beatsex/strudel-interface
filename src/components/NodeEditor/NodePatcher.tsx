@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useMenu } from '../useMenu';
+import { roomBelow, useDismiss, useMenu } from '../useMenu';
 import {
   Background,
   BackgroundVariant,
@@ -91,7 +91,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const reconnectedRef = useRef(true);
   const reconnectEdge = useProjectStore((s) => s.reconnectEdge);
-  const menuRef = useRef<HTMLDivElement | null>(null);
+  const menuRef = useDismiss<HTMLDivElement>(menuOpen, setMenuOpen);
 
   const { getNodes, getNodesBounds, setViewport, screenToFlowPosition } = useReactFlow();
   const toggleNodeBypass = useProjectStore((s) => s.toggleNodeBypass);
@@ -115,26 +115,6 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
   };
 
   // Close Add Module menu on outside click
-  useEffect(() => {
-    if (!menuOpen) return;
-    const handlePointerDown = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as globalThis.Node)) {
-        setMenuOpen(false);
-      }
-    };
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      setMenuOpen(false);
-      document.getElementById('add-module-btn')?.focus();
-    };
-    window.addEventListener('mousedown', handlePointerDown);
-    window.addEventListener('keydown', handleKey);
-    return () => {
-      window.removeEventListener('mousedown', handlePointerDown);
-      window.removeEventListener('keydown', handleKey);
-    };
-  }, [menuOpen]);
-
   // Auto-fit when switching tracks, loading a preset, or adding/removing nodes
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -338,7 +318,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
             </button>
 
             {menuOpen && (
-              <div className="absolute right-0 top-8 z-50 w-[360px] max-h-[min(420px,45vh)] overflow-y-auto rounded-lg studio-module border border-white/10 p-2.5 grid grid-cols-2 gap-2.5 text-xs">
+              <div style={{ maxHeight: roomBelow(menuRef.current) }} className="absolute right-0 top-8 z-50 w-[360px] overflow-y-auto rounded-lg studio-module border border-white/10 p-2.5 grid grid-cols-2 gap-2.5 text-xs">
                 {PALETTE_GROUPS.map((group) => (
                   <div key={group.title} className="flex flex-col gap-1">
                     <div className="flex items-center gap-1.5 px-1 text-[10px] font-semibold text-zinc-400">

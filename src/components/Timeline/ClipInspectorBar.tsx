@@ -3,7 +3,7 @@ import { Copy, Trash2, X } from 'lucide-react';
 import { describeResolution, gridResolution } from '../../compiler/resolution';
 import { extractClipSourcePattern, gridFromClip } from '../../compiler/seedGrid';
 import { useProjectStore } from '../../store/useProjectStore';
-import { detectTrackGridKind, type ClipMode, type TimelineClip, type Track } from '../../types/project';
+import { CLIP_MODE_LABELS, detectTrackGridKind, type ClipMode, type TimelineClip, type Track } from '../../types/project';
 import { tr, trNodes } from '../../i18n';
 
 interface ClipInspectorBarProps {
@@ -42,12 +42,12 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
       <div className="flex items-center studio-well border border-transparent rounded p-0.5 gap-0.5">
         {(
           [
-            ['track', 'Track Patch', 'Plays the patterns written in the Patch. Editing them changes every clip in this mode.'],
-            ['pattern', 'Pattern Override', 'Plays its own mini-notation through the Patch\'s sound and effects.'],
-            ['grid', 'Grid', 'Plays its own steps or notes through the Patch\'s sound and effects. Starts as a copy of what the clip plays now.'],
-            ['code', 'Raw Strudel Code', 'Plays its own Strudel code and skips the Patch.'],
-          ] as Array<[ClipMode, string, string]>
-        ).map(([modeKey, label, about]) => (
+            ['track', 'Plays the patterns written in the Patch. Editing them changes every clip in this mode.'],
+            ['pattern', 'Plays its own mini-notation through the Patch\'s sound and effects.'],
+            ['grid', 'Plays its own steps or notes through the Patch\'s sound and effects. Starts as a copy of what the clip plays now.'],
+            ['code', 'Plays its own Strudel code and skips the Patch.'],
+          ] as Array<[ClipMode, string]>
+        ).map(([modeKey, about]) => (
           <button
             key={modeKey}
             type="button"
@@ -60,7 +60,7 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
                 : 'text-zinc-400 hover:text-zinc-100 border border-transparent'
             }`}
           >
-            {tr(label)}
+            {tr(CLIP_MODE_LABELS[modeKey])}
           </button>
         ))}
       </div>
@@ -68,9 +68,11 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
       {/* Mode-specific inline editor */}
       {clip.mode === 'grid' && (
         <div className="flex items-center gap-2 flex-1">
-          <span className="text-[11px] text-emerald-300 whitespace-nowrap">
-            {tr('Visual Grid')}{clip.grid?.kind === 'drums' && tr(', {0} steps', describeResolution(gridResolution(clip.grid)).label)}
-          </span>
+          {clip.grid?.kind === 'drums' && (
+            <span className="text-[11px] text-emerald-300 whitespace-nowrap">
+              {tr('{0} steps', describeResolution(gridResolution(clip.grid)).label)}
+            </span>
+          )}
           {bottomTab !== 'clip' && (
             <button
               type="button"

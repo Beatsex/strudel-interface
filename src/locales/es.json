@@ -604,8 +604,6 @@
   "Drop samples on drum lanes": "Suelta samples en las líneas de batería",
   "Double-click to add a track": "Doble clic para añadir una pista",
   "No tracks yet. Double-click here to add a drums track, or use Synth, Drums or Code on the right.": "Aún no hay pistas. Haz doble clic aquí para añadir una de batería, o usa Synth, Drums o Code a la derecha.",
-  "Visual Grid": "Grid visual",
-  ", {0} steps": ", pasos: {0}",
   "Open Clip Editor": "Abrir editor de clips",
   "Replace this clip's steps with the patterns in the Patch (undo brings them back)": "Sustituir los pasos de este clip por los patterns del patch (deshacer los recupera)",
   "Copy from Patch": "Copiar del patch",

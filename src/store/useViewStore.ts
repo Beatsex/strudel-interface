@@ -2,34 +2,29 @@ import { create } from 'zustand';
 
 const KEY = 'patchcycle.miniMeters';
 
-function readStored(): boolean {
-  try {
-    return localStorage.getItem(KEY) === 'on';
-  } catch {
-    return false;
-  }
-}
-
 const GHOST_KEY = 'patchcycle.ghostNotes';
-
-function readGhost(): boolean {
-  try {
-    return localStorage.getItem(GHOST_KEY) !== 'off';
-  } catch {
-    return true;
-  }
-}
-
 const BROWSER_KEY = 'patchcycle.browser';
 const BROWSER_WIDTH_KEY = 'patchcycle.browserWidth';
 export const BROWSER_WIDTH = { min: 200, max: 480, default: 260 } as const;
 
-function readBrowser(): boolean {
+/** An on/off setting remembered in this browser. */
+export function readFlag(key: string, fallback: boolean): boolean {
   try {
-    return localStorage.getItem(BROWSER_KEY) !== 'off';
+    const stored = localStorage.getItem(key);
+    return stored ? stored === 'on' : fallback;
   } catch {
-    return true;
+    return fallback;
   }
+}
+
+/** Remembers an on/off setting and returns it. */
+export function saveFlag(key: string, on: boolean): boolean {
+  try {
+    localStorage.setItem(key, on ? 'on' : 'off');
+  } catch {
+    // storage blocked: lasts until reload
+  }
+  return on;
 }
 
 function readBrowserWidth(): number {
@@ -56,17 +51,9 @@ interface ViewState {
 
 /** View switches that belong to this browser, not to the project. */
 export const useViewStore = create<ViewState>((set, get) => ({
-  showMiniMeters: readStored(),
-  showBrowser: readBrowser(),
-  toggleBrowser: () => {
-    const next = !get().showBrowser;
-    try {
-      localStorage.setItem(BROWSER_KEY, next ? 'on' : 'off');
-    } catch {
-      // storage blocked: lasts until reload
-    }
-    set({ showBrowser: next });
-  },
+  showMiniMeters: readFlag(KEY, false),
+  showBrowser: readFlag(BROWSER_KEY, true),
+  toggleBrowser: () => set({ showBrowser: saveFlag(BROWSER_KEY, !get().showBrowser) }),
   browserWidth: readBrowserWidth(),
   setBrowserWidth: (w) => {
     try {
@@ -76,23 +63,7 @@ export const useViewStore = create<ViewState>((set, get) => ({
     }
     set({ browserWidth: Math.round(w) });
   },
-  showGhostNotes: readGhost(),
-  toggleGhostNotes: () => {
-    const next = !get().showGhostNotes;
-    try {
-      localStorage.setItem(GHOST_KEY, next ? 'on' : 'off');
-    } catch {
-      // storage blocked: lasts until reload
-    }
-    set({ showGhostNotes: next });
-  },
-  toggleMiniMeters: () => {
-    const next = !get().showMiniMeters;
-    try {
-      localStorage.setItem(KEY, next ? 'on' : 'off');
-    } catch {
-      // storage blocked: lasts until reload
-    }
-    set({ showMiniMeters: next });
-  },
+  showGhostNotes: readFlag(GHOST_KEY, true),
+  toggleGhostNotes: () => set({ showGhostNotes: saveFlag(GHOST_KEY, !get().showGhostNotes) }),
+  toggleMiniMeters: () => set({ showMiniMeters: saveFlag(KEY, !get().showMiniMeters) }),
 }));

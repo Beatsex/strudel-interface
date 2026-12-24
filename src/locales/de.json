@@ -589,7 +589,6 @@
   "Drop samples on drum lanes": "Samples auf Drum-Lanes ziehen",
   "Double-click to add a track": "Doppelklick fügt eine Spur hinzu",
   "No tracks yet. Double-click here to add a drums track, or use Synth, Drums or Code on the right.": "Noch keine Spuren. Doppelklick hier fügt eine Drum-Spur hinzu, oder nimm rechts Synth, Drums oder Code.",
-  ", {0} steps": ", Schritte: {0}",
   "Open Clip Editor": "Clip-Editor öffnen",
   "Replace this clip's steps with the patterns in the Patch (undo brings them back)": "Die Schritte dieses Clips durch die Patterns im Patch ersetzen (Rückgängig holt sie zurück)",
   "Copy from Patch": "Aus Patch kopieren",

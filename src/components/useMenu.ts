@@ -27,6 +27,9 @@ export function useMenu(): [boolean, (next: boolean | ((open: boolean) => boolea
   return [open, setOpen];
 }
 
+/** Room for a popover between its button and the hint bar, so a long one scrolls instead of leaving the screen. */
+export const roomBelow = (anchor: HTMLElement | null) => window.innerHeight - (anchor?.getBoundingClientRect().bottom ?? 0) - 36;
+
 /** Closes an open popover on Escape or a press outside. Put the ref on the element around its button and panel. */
 export function useDismiss<T extends HTMLElement>(open: boolean, setOpen: (open: boolean) => void) {
   const ref = useRef<T>(null);

@@ -119,7 +119,7 @@ export const App: React.FC = () => {
   const setBrowserWidth = useViewStore((s) => s.setBrowserWidth);
   const viewport = useViewport();
   // Limits keep every panel usable: the deck below the arrangement and the editing area left of the docks never collapse.
-  const arrangementLimits = { min: 140, max: Math.max(140, viewport.h - 48 - 400) };
+  const arrangementLimits = { min: 140, max: viewport.h - 48 - 400 };
   const browserLimits = { min: BROWSER_WIDTH.min, max: Math.min(BROWSER_WIDTH.max, viewport.w - 560 - 200) };
   const browserWidth = showBrowser ? clamp(storedBrowserWidth, browserLimits.min, browserLimits.max) : 0;
   const codeLimits = { min: 260, max: Math.min(720, viewport.w - 560 - browserWidth - (showMixer ? 200 : 0)) };

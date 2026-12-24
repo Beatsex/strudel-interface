@@ -494,11 +494,10 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
       className="flex-1 flex flex-col min-h-0 bg-[var(--surface-0)]"
     >
       {contextMenu.menu}
-      <div className="flex-1 min-h-0 overflow-y-auto">
-        {/* As tall as its content, so headers and lanes keep the same row height and scroll together */}
-        <div className="flex min-h-full">
+      {/* A grid row grows with its content, so headers and lanes keep the same row height and scroll together */}
+      <div className="flex-1 grid grid-cols-[minmax(0,1fr)_auto] min-h-0 overflow-y-auto">
         {/* Track headers sit right of the lanes, Ableton-style */}
-        <div className="order-last w-[300px] shrink-0 studio-chassis border-l border-transparent flex flex-col select-none">
+        <div className="order-last w-[300px] studio-chassis border-l border-transparent flex flex-col select-none">
           {/* Ruler corner */}
           <div className="h-7 px-2.5 border-b border-transparent flex items-center justify-between text-[10px] font-semibold text-zinc-400">
             <span>{tr('Arrangement')}</span>
@@ -690,7 +689,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
         </div>
 
         {/* Right Scrollable Arrangement Grid */}
-        <div ref={scrollRef} className="screen flex-1 min-w-0 overflow-x-auto relative bg-[var(--surface-well)]">
+        <div ref={scrollRef} className="screen overflow-x-auto relative bg-[var(--surface-well)]">
           <div style={{ width: totalWidth }} className="relative min-h-full flex flex-col">
             {/* Bar Ruler + Draggable Loop Bracket; click or drag on it to move the playhead */}
             <div
@@ -868,7 +867,6 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
               />
             </div>
           </div>
-        </div>
         </div>
       </div>
 
