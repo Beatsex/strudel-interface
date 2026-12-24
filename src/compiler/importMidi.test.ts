@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { emptyProject } from '../store/presets';
 import { compileProject } from './compileProject';
 import { addMidiToProject, parseMidi, programSound } from './importMidi';
+import { signatureLabel } from './timeSignature';
 
 const u32 = (n: number) => [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
 const chunk = (id: string, body: number[]) => [...[...id].map((c) => c.charCodeAt(0)), ...u32(body.length), ...body];
@@ -39,6 +40,15 @@ describe('MIDI import', () => {
     ]);
     expect(drums.clips[0].grid).toMatchObject({ stepsPerBar: 12, drumLanes: [{ sound: 'bd', steps: [0] }, { sound: 'hh', steps: [0, 1, 2] }] });
     expect(compileProject(doc).warnings).toEqual([]);
+  });
+
+  it('keeps the written time signature, also one the transport does not offer', () => {
+    const signed = (numerator: number, power: number) =>
+      addMidiToProject(emptyProject(), parseMidi(file([0, 0xff, 0x58, 4, numerator, power, 24, 8, ...END], [0, 0x90, 60, 100, 96, 0x80, 60, 0, ...END])), makeId);
+    expect(signatureLabel(signed(6, 3))).toBe('6/8');
+    expect(signatureLabel(signed(3, 2))).toBe('3/4');
+    expect(signatureLabel(signed(11, 3))).toBe('11/8');
+    expect(signatureLabel(signed(0, 3))).toBe('4/4');
   });
 
   it('adds to a project that has tracks without touching its tempo or loop', () => {

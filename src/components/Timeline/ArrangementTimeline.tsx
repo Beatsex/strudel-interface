@@ -11,6 +11,7 @@ import type { TimelineClip, Track } from '../../types/project';
 import { ClipInspectorBar } from './ClipInspectorBar';
 import { useContextMenu } from '../ContextMenu';
 import { clipPreview } from '../../compiler/clipPreview';
+import { timeSignature } from '../../compiler/timeSignature';
 import {
   BASE_BAR_WIDTH,
   DEFAULT_ZOOM,
@@ -314,7 +315,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
   // Ruler position → beat-snapped bar, kept inside the window that is compiled for playback
   const scrubTo = (e: React.PointerEvent<HTMLDivElement>) => {
     const x = e.clientX - e.currentTarget.getBoundingClientRect().left;
-    const beats = Math.max(1, project.beatsPerCycle);
+    const { beats } = timeSignature(project);
     const bar = Math.floor((x / barWidth) * beats) / beats;
     const windowEnd = project.loopEnabled ? project.loopEnd : project.totalBars;
     const clamped = Math.min(Math.max(bar, effectiveStart), windowEnd - 1 / beats);

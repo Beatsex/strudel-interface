@@ -1,6 +1,7 @@
 import { detectTrackGridKind, type ProjectDocument, type TimelineClip, type Track } from '../types/project';
 import { compileTrackGraph, controlsInCode, escapeStr, type CompileMode, type OrbitPlan } from './compileGraph';
 import { compileGridLayers, compileGridToMini } from './compileGrid';
+import { signatureLabel } from './timeSignature';
 
 export interface CompiledTrackResult {
   trackId: string;
@@ -357,7 +358,7 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: R
 
   // Use ASCII punctuation so strudel.cc's atob() hash decoder never produces mojibake
   const headerLines = [
-    `// ${sanitizeComment(project.name)} - ${project.bpm} BPM (${project.beatsPerCycle}/4) | Bars ${windowStart + 1}-${windowEnd}`,
+    `// ${sanitizeComment(project.name)} - ${project.bpm} BPM (${signatureLabel(project)}) | Bars ${windowStart + 1}-${windowEnd}`,
     `setcpm(${fmtNum(cpm)})`,
     ...customSampleLines,
   ];

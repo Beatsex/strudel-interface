@@ -627,6 +627,7 @@
   "Play (Space)": "Play (Espacio)",
   "Forward one bar (→)": "Un compás adelante (→)",
   "Toggle Loop Range": "Activar o desactivar el loop",
+  "Time signature": "Tipo de compás",
   "Loop start bar": "Primer compás del loop",
   "Loop end bar": "Último compás del loop",
   "AudioWorklets & Drum Samples Loaded": "AudioWorklets y samples de batería cargados",

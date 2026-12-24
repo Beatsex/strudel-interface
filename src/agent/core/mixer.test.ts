@@ -59,7 +59,7 @@ describe('agent operations: mixer strip', () => {
 describe('agent operations: project settings', () => {
   it('sets tempo, length and loop together', () => {
     const { project, result } = projectSet(two(), { name: 'Night', bpm: 128, bars: 32, loop: '5-12' });
-    expect(result.summary).toBe('Project "Night": 128 BPM, 4 beats per bar, 32 bars, loop bars 5-12');
+    expect(result.summary).toBe('Project "Night": 128 BPM, 4/4 time, 32 bars, loop bars 5-12');
     expect(project).toMatchObject({ loopStart: 4, loopEnd: 12, loopEnabled: true, totalBars: 32 });
     expect(result.code).toContain('setcpm(32)');
   });

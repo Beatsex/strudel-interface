@@ -612,6 +612,7 @@
   "Play (Space)": "Play (Leertaste)",
   "Forward one bar (→)": "Einen Takt vor (→)",
   "Toggle Loop Range": "Loop-Bereich an/aus",
+  "Time signature": "Taktart",
   "Loop start bar": "Erster Takt des Loops",
   "Loop end bar": "Letzter Takt des Loops",
   "AudioWorklets & Drum Samples Loaded": "AudioWorklets und Drum-Samples sind geladen",

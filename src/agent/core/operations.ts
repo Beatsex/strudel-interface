@@ -6,6 +6,7 @@ import { formatDb } from '../../engine/units';
 import { noteMidi } from '../../compiler/clipPreview';
 import { DEFAULT_LENGTH, DEFAULT_PITCH, isPolyLane, setStep, updateLane } from '../../compiler/lane';
 import { describeResolution } from '../../compiler/resolution';
+import { signatureLabel } from '../../compiler/timeSignature';
 import {
   createDefaultGrid,
   isTrackAudible,
@@ -148,7 +149,7 @@ export function projectSet(project: ProjectDocument, opts: { name?: string; bpm?
 
 function describeProject(project: ProjectDocument): string {
   const loop = project.loopEnabled ? `loop bars ${project.loopStart + 1}-${project.loopEnd}` : 'loop off';
-  return `Project "${project.name}": ${project.bpm} BPM, ${project.beatsPerCycle} beats per bar, ${project.totalBars} bars, ${loop}`;
+  return `Project "${project.name}": ${project.bpm} BPM, ${signatureLabel(project)} time, ${project.totalBars} bars, ${loop}`;
 }
 
 /** An overview: tempo, loop and every Track with its Clips. Adapters add the full JSON. */

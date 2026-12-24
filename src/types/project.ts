@@ -382,7 +382,10 @@ export interface ProjectDocument {
   id: string;
   name: string;
   bpm: number;
+  /** Quarter notes per bar; `bpm` counts quarter notes too. */
   beatsPerCycle: number;
+  /** The lower number of the time signature, which tells 6/8 from 3/4; absent in older Projects. */
+  beatUnit?: number;
   totalBars: number;
   loopStart: number;
   loopEnd: number;

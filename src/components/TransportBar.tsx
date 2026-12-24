@@ -16,6 +16,7 @@ import {
 import { strudelEngine } from '../engine/strudelEngine';
 import { UndoRedoButtons } from './UndoRedoButtons';
 import { PRESET_PROJECTS } from '../store/presets';
+import { signatureLabel, formatPosition, TIME_SIGNATURES, type TimeSignature } from '../compiler/timeSignature';
 import { useProjectStore } from '../store/useProjectStore';
 import { ProjectsPopover } from './ProjectsPopover';
 import { MidiLearnButton } from './MidiLearnButton';
@@ -45,6 +46,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
   const showCodeInspector = useProjectStore((s) => s.showCodeInspector);
   const showMixer = useProjectStore((s) => s.showMixer);
   const setBpm = useProjectStore((s) => s.setBpm);
+  const setTimeSignature = useProjectStore((s) => s.setTimeSignature);
   const toggleLoop = useProjectStore((s) => s.toggleLoop);
   const setLoopRange = useProjectStore((s) => s.setLoopRange);
   const loadPreset = useProjectStore((s) => s.loadPreset);
@@ -60,13 +62,10 @@ export const TransportBar: React.FC<TransportBarProps> = ({
   const effectiveStart = project.loopEnabled ? project.loopStart : 0;
   const formatClock = (cycle: number) => {
     const wrappedCycle = loopLength > 0 ? cycle % loopLength : 0;
-    const currentBarFloat = effectiveStart + wrappedCycle;
-    const barNumber = Math.floor(currentBarFloat) + 1;
-    const beatNumber = Math.floor((currentBarFloat % 1) * project.beatsPerCycle) + 1;
-    const subBeat = Math.floor((((currentBarFloat % 1) * project.beatsPerCycle) % 1) * 4) + 1;
-    return `${String(barNumber).padStart(2, '0')}:${beatNumber}:${subBeat}`;
+    return formatPosition(effectiveStart + wrappedCycle, project);
   };
 
+  const signature = signatureLabel(project);
   const hasLocalFiles = (project.customSamples ?? []).some((s) => s.kind === 'file');
 
   const [clockText, setClockText] = useState(() => formatClock(0));
@@ -120,7 +119,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
         setClockText(nextText);
       }
     });
-  }, [effectiveStart, loopLength, project.beatsPerCycle]);
+  }, [effectiveStart, loopLength, signature]);
 
   const handleExportJson = () => {
     saveProjectFile(project).catch(() => setImportError(tr('Could not save project file')));
@@ -169,7 +168,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             if (e.target.value === 'new-empty') newEmptyProject();
             else loadPreset(e.target.value);
           }}
-          className="studio-well border border-white/12 text-xs text-zinc-200 rounded px-2 py-1 focus:outline-none focus:border-amber-400/70 cursor-pointer min-w-[120px] max-w-[190px] truncate"
+          className="studio-well border border-white/12 text-xs text-zinc-200 rounded px-2 py-1 focus:outline-none focus:border-amber-400/70 cursor-pointer min-w-[84px] max-w-[190px] truncate"
         >
           <option value="new-empty" className="bg-[var(--surface-2)] text-zinc-100">
             {tr('New empty project')}
@@ -266,7 +265,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           </button>
         </div>
 
-        {/* BPM */}
+        {/* BPM & time signature */}
         <div className="flex items-center gap-1.5 studio-well border border-transparent rounded-md px-2 py-1">
           <label htmlFor="bpm-input" className="text-[10px] font-semibold text-zinc-400">
             {tr('BPM')}
@@ -280,6 +279,20 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             onChange={(e) => setBpm(Number(e.target.value) || 120)}
             className="w-11 bg-transparent text-xs font-mono font-semibold text-amber-300 text-right focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 rounded-sm tabular-nums"
           />
+          <select
+            id="time-signature-select"
+            aria-label={tr('Time signature')}
+            title={tr('Time signature')}
+            value={signature}
+            onChange={(e) => setTimeSignature(e.target.value as TimeSignature)}
+            className="bg-transparent text-xs font-mono font-semibold text-amber-300 focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 rounded-sm cursor-pointer"
+          >
+            {[...new Set<string>([...TIME_SIGNATURES, signature])].map((s) => (
+              <option key={s} value={s} className="bg-[var(--surface-2)] text-zinc-100">
+                {s}
+              </option>
+            ))}
+          </select>
         </div>
 
         {/* Bar:Beat:Sub LCD */}

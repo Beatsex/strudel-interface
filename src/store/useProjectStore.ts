@@ -19,6 +19,7 @@ import {
   type TrackMixer,
 } from '../types/project';
 import { gridFromClip } from '../compiler/seedGrid';
+import type { TimeSignature } from '../compiler/timeSignature';
 import { addMidiToProject, type MidiSong } from '../compiler/importMidi';
 import { clonePreset, emptyProject } from './presets';
 import { createTrack } from './newTrack';
@@ -49,6 +50,7 @@ interface ProjectStoreState {
   importProject: (doc: ProjectDocument) => void;
   importMidi: (song: MidiSong) => void;
   setBpm: (bpm: number) => void;
+  setTimeSignature: (signature: TimeSignature) => void;
   setLoopRange: (start: number, end: number) => void;
   toggleLoop: () => void;
   addCustomSample: (sample: Omit<Extract<CustomSampleSource, { kind: 'url' }>, 'id'> | Extract<CustomSampleSource, { kind: 'file' }>) => void;
@@ -185,6 +187,12 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
     set((state) => ({
       project: { ...state.project, bpm: Math.max(30, Math.min(240, Math.round(bpm))) },
     })),
+
+  setTimeSignature: (signature) =>
+    set((state) => {
+      const [beats, beatUnit] = signature.split('/').map(Number);
+      return { project: { ...state.project, beatsPerCycle: (beats * 4) / beatUnit, beatUnit } };
+    }),
 
   setLoopRange: (start, end) =>
     set((state) => {

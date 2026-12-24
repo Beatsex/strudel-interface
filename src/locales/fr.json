@@ -613,6 +613,7 @@
   "Play (Space)": "Play (Espace)",
   "Forward one bar (→)": "Une mesure en avant (→)",
   "Toggle Loop Range": "Activer ou couper la boucle",
+  "Time signature": "Signature rythmique",
   "Loop start bar": "Première mesure de la boucle",
   "Loop end bar": "Dernière mesure de la boucle",
   "AudioWorklets & Drum Samples Loaded": "AudioWorklets et samples de batterie chargés",

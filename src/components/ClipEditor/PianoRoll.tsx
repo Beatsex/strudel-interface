@@ -2,6 +2,8 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { strudelEngine } from '../../engine/strudelEngine';
 import { noteMidi } from '../../compiler/clipPreview';
 import { NOTE_VALUES, describeResolution, resolutionOf, roundStep, stepStart, type NoteValue, type StepFeel } from '../../compiler/resolution';
+import { beatAt, timeSignature } from '../../compiler/timeSignature';
+import { useProjectStore } from '../../store/useProjectStore';
 import { useHintStore } from '../../store/useHintStore';
 import { hintProps } from '../../tooltips';
 import type { MelodicNote, Track } from '../../types/project';
@@ -178,7 +180,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   auditionSound,
   allowChords = true,
 }) => {
-  const beatSteps = Math.max(1, Math.round(STEPS / 4));
+  const beats = useProjectStore((s) => timeSignature(s.project).beats);
   const barOffset = activeBar * STEPS;
 
   const [snapValue, setSnapValue] = useState(() => loadZoom(SNAP_VALUE_KEY, 16, NOTE_VALUES) as NoteValue);
@@ -189,6 +191,9 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     const starts = Array.from({ length: res.stepsPerBar }, (_, i) => roundStep(stepStart(res, i) * STEPS));
     return starts.map((start, i) => ({ start, length: roundStep((starts[i + 1] ?? STEPS) - start) }));
   }, [snappable, snapValue, snapFeel, STEPS]);
+  const beatOf = (cell: Cell) => beatAt(cell.start / STEPS, beats);
+  /** A column opens a beat when it starts in a later beat than the column before it; the next bar's first one does too. */
+  const opensBeat = (i: number) => i === 0 || i === cells.length || beatOf(cells[i]) !== beatOf(cells[i - 1]);
   const unit = cells[0].length;
   const columns = cells.map((c) => `minmax(0, ${c.length}fr)`).join(' ');
   const pickSnap = (value: NoteValue, feel: StepFeel) => {
@@ -984,7 +989,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
             >
               {cells.map((cell, stepIdx) => {
                 const isPlayhead = isPlaying(cell);
-                const isBeatStart = cell.start % beatSteps === 0;
+                const isBeatStart = opensBeat(stepIdx);
                 return (
                   <div
                     key={stepIdx}
@@ -1065,7 +1070,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                     >
                       {cells.map((cell, stepIdx) => {
                         const isPlayhead = isPlaying(cell);
-                        const beatAlt = Math.floor(cell.start / beatSteps + EPS) % 2 === 1;
+                        const beatAlt = beatOf(cell) % 2 === 1;
                         const bgClass = isPlayhead
                           ? 'bg-amber-500/14'
                           : !inScale
@@ -1088,7 +1093,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                             // keyboard activation only (detail 0); pointer presses draw via onPointerDown
                             onClick={(e) => e.detail === 0 && handleCellClick(row.pitch, cell)}
                             className={`h-full border-r cursor-pointer touch-none transition-colors hover:bg-amber-400/12 ${
-                              roundStep(cell.start + cell.length) % beatSteps === 0
+                              opensBeat(stepIdx + 1)
                                 ? 'border-transparent'
                                 : 'border-white/[0.045]'
                             } ${bgClass}`}
