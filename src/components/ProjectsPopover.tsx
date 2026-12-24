@@ -16,10 +16,10 @@ import { tr } from '../i18n';
 
 /** Save the open project under `name` (default: its own name). Throws when browser storage is full. */
 export function saveCurrentProject(name = useProjectStore.getState().project.name): SavedProject[] {
-  const { project } = useProjectStore.getState();
+  const { project, snapshots } = useProjectStore.getState();
   // A saved copy of a preset becomes its own project, so the preset picker stops showing the preset.
   const id = PRESET_PROJECTS.some((p) => p.id === project.id) ? `prj_${Date.now().toString(36)}` : project.id;
-  const list = saveProject(name, { ...project, id });
+  const list = saveProject(name, { ...project, id, snapshots });
   useProjectStore.setState((st) => ({ project: { ...st.project, id, name } }));
   return list;
 }
@@ -73,12 +73,12 @@ export const ProjectsPopover: React.FC = () => {
         aria-expanded={open}
         onClick={toggle}
         title={tr('Save projects in this browser and copy a share link')}
-        className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
+        className={`flex items-center gap-1.5 px-1.5 min-[1500px]:px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
           open ? 'bg-white/10 text-amber-300 border-white/20' : 'studio-btn text-zinc-300 hover:text-white'
         }`}
       >
         <FolderOpen className="w-3.5 h-3.5" />
-        <span className="hidden min-[1400px]:inline">{tr('Projects')}</span>
+        <span className="hidden min-[1500px]:inline">{tr('Projects')}</span>
       </button>
 
       {open && (

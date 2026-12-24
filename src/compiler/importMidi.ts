@@ -22,6 +22,8 @@ export interface MidiSong {
   bpm: number;
   /** Quarter notes per bar. */
   beatsPerBar: number;
+  /** The lower number of the time signature. */
+  beatUnit: number;
   parts: MidiPart[];
 }
 
@@ -36,7 +38,7 @@ export function parseMidi(bytes: Uint8Array): MidiSong {
   if (division === 0 || division & 0x8000) throw new Error('MIDI files timed in SMPTE frames are not supported');
 
   let bpm: number | undefined;
-  let beatsPerBar: number | undefined;
+  let signature: { beatsPerBar: number; beatUnit: number } | undefined;
   const parts: MidiPart[] = [];
   let at = 8 + view.getUint32(4);
 
@@ -82,7 +84,10 @@ export function parseMidi(bytes: Uint8Array): MidiSong {
         if (kind === 0x2f) break;
         if (kind === 0x03 && !name) name = new TextDecoder().decode(bytes.subarray(body, p)).trim();
         if (kind === 0x51 && length === 3) bpm ??= 60e6 / Math.max(1, view.getUint32(body - 1) & 0xffffff);
-        if (kind === 0x58 && length >= 2) beatsPerBar ??= (bytes[body] * 4) / 2 ** bytes[body + 1];
+        if (kind === 0x58 && length >= 2 && bytes[body] > 0) {
+          const beatUnit = 2 ** bytes[body + 1];
+          signature ??= { beatsPerBar: (bytes[body] * 4) / beatUnit, beatUnit };
+        }
         continue;
       }
       if (status === 0xf0 || status === 0xf7) {
@@ -105,7 +110,7 @@ export function parseMidi(bytes: Uint8Array): MidiSong {
     const playing = [...byChannel.values()].filter((t) => t.notes.length > 0);
     for (const t of playing) parts.push({ ...t, name });
   }
-  return { bpm: bpm ?? 120, beatsPerBar: beatsPerBar || 4, parts };
+  return { bpm: bpm ?? 120, ...(signature ?? { beatsPerBar: 4, beatUnit: 4 }), parts };
 }
 
 /** General MIDI percussion keys as the default drum kit names them. */
@@ -188,7 +193,7 @@ export function addMidiToProject(project: ProjectDocument, song: MidiSong, makeI
   const empty = project.tracks.length === 0;
   const beatsPerCycle = empty ? song.beatsPerBar : project.beatsPerCycle;
   let next: ProjectDocument = empty
-    ? { ...project, bpm: Math.max(30, Math.min(240, Math.round(song.bpm))), beatsPerCycle }
+    ? { ...project, bpm: Math.max(30, Math.min(240, Math.round(song.bpm))), beatsPerCycle, beatUnit: song.beatUnit }
     : project;
   let end = 0;
 

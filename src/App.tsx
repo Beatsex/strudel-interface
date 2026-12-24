@@ -3,6 +3,7 @@ import { Command, Grid3X3, Radio, Workflow } from 'lucide-react';
 import { compileLiveRuntime, compileProject } from './compiler/compileProject';
 import { ClipEditorDeck } from './components/ClipEditor/ClipEditorDeck';
 import { CommandPalette, OPEN_PALETTE_EVENT } from './components/CommandPalette';
+import { SnapshotSwitch } from './components/SnapshotSwitch';
 import { ViewMenu } from './components/ViewMenu';
 import { PANEL_DEFAULTS, Splitter, clamp, usePanelSizes, useViewport } from './components/Splitter';
 import { SceneLaunchGrid } from './components/Live/SceneLaunchGrid';
@@ -19,6 +20,7 @@ import { liveParams } from './engine/liveParams';
 import { strudelEngine } from './engine/strudelEngine';
 import { useLiveStore } from './store/useLiveStore';
 import { useProjectStore } from './store/useProjectStore';
+import { useVariationStore, withVariation } from './store/useVariationStore';
 import { SmartBrowserDock } from './components/Browser/SmartBrowserDock';
 import { BROWSER_WIDTH, useViewStore } from './store/useViewStore';
 import { tr, useLanguage } from './i18n';
@@ -26,6 +28,7 @@ import { tr, useLanguage } from './i18n';
 export const App: React.FC = () => {
   const project = useProjectStore((s) => s.project);
   const selectedTrackId = useProjectStore((s) => s.selectedTrackId);
+  const selectedClipId = useProjectStore((s) => s.selectedClipId);
   const showCodeInspector = useProjectStore((s) => s.showCodeInspector);
   const showMixer = useProjectStore((s) => s.showMixer);
   const bottomTab = useProjectStore((s) => s.bottomTab);
@@ -35,17 +38,22 @@ export const App: React.FC = () => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [samplesLoaded, setSamplesLoaded] = useState(false);
   const [evalError, setEvalError] = useState<string | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
 
   const liveEnabled = useLiveStore((s) => s.enabled);
   const liveSlots = useLiveStore((s) => s.slots);
 
-  const compiled = useMemo(() => compileProject(project), [project]);
+  // A variation being tried out is heard and shown in the code, but is not part of the project yet
+  const variation = useVariationStore((s) => s.preview);
+  const heard = useMemo(() => withVariation(project, variation), [project, variation]);
+  const compiled = useMemo(() => compileProject(heard), [heard]);
   const liveCode = useMemo(
-    () => (liveEnabled ? compileLiveRuntime(project, liveSlots) : null),
-    [liveEnabled, project, liveSlots],
+    () => (liveEnabled ? compileLiveRuntime(heard, liveSlots) : null),
+    [liveEnabled, heard, liveSlots],
   );
-  const latestRuntimeCodeRef = useRef(compiled.runtimeCode);
-  latestRuntimeCodeRef.current = liveCode ?? compiled.runtimeCode;
+  const runtime = liveCode ?? { code: compiled.runtimeCode, clips: compiled.runtimeClips };
+  const latestRuntimeRef = useRef(runtime);
+  latestRuntimeRef.current = runtime;
 
   // Keep engine tracked IDs synced for analyser polling
   useEffect(() => {
@@ -72,6 +80,7 @@ export const App: React.FC = () => {
       setIsPlaying(st.isPlaying);
       setSamplesLoaded(st.samplesLoaded);
       setEvalError(st.evalError);
+      setIsExporting(st.isExporting);
     });
   }, []);
 
@@ -80,16 +89,16 @@ export const App: React.FC = () => {
     if (!isPlaying) return;
     const timer = setTimeout(() => {
       liveParams.syncFromProject(useProjectStore.getState().project);
-      void strudelEngine.hotSwap(latestRuntimeCodeRef.current);
+      void strudelEngine.hotSwap(latestRuntimeRef.current);
     }, 90);
     return () => clearTimeout(timer);
-  }, [structureVersion, isPlaying]);
+  }, [structureVersion, variation, isPlaying]);
 
   // Clip launches swap at once (no debounce): the queued bar is only ~0.3 s away
   useEffect(() => {
     if (!isPlaying) return;
     liveParams.syncFromProject(useProjectStore.getState().project);
-    void strudelEngine.hotSwap(latestRuntimeCodeRef.current);
+    void strudelEngine.hotSwap(latestRuntimeRef.current);
   }, [liveEnabled, liveSlots, isPlaying]);
 
   // Playback restarts at cycle 0, so land pending launches and realign the clips there
@@ -100,7 +109,7 @@ export const App: React.FC = () => {
   const handlePlay = useCallback(async () => {
     liveParams.syncFromProject(useProjectStore.getState().project);
     await strudelEngine.play(
-      latestRuntimeCodeRef.current,
+      latestRuntimeRef.current,
       project.bpm,
       project.beatsPerCycle,
     );
@@ -109,6 +118,12 @@ export const App: React.FC = () => {
   const handleStop = useCallback(() => {
     strudelEngine.stop();
   }, []);
+
+  const handleExportWav = () => {
+    liveParams.syncFromProject(project);
+    const slug = project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'strudel-interface';
+    return strudelEngine.exportWav(compiled.runtimeCode, project.bpm, project.beatsPerCycle, compiled.loopLength, slug);
+  };
 
   const selectedTrackCompiled = compiled.tracks.find((t) => t.trackId === selectedTrackId);
 
@@ -140,6 +155,8 @@ export const App: React.FC = () => {
         loopLength={compiled.loopLength}
         onPlay={() => void handlePlay()}
         onStop={handleStop}
+        isExporting={isExporting}
+        onExportWav={handleExportWav}
       />
 
       {showMiniMeters && <MiniMetersDock />}
@@ -241,6 +258,7 @@ export const App: React.FC = () => {
                   )}
                 </button>
                 </div>
+                <SnapshotSwitch heard={heard} />
                 <ViewMenu />
                 <button
                   id="command-palette-btn"
@@ -309,11 +327,12 @@ export const App: React.FC = () => {
               <CodeInspectorDrawer
                 projectName={project.name}
                 cleanCode={compiled.cleanCode}
+                clipRanges={compiled.clipRanges}
+                selectedClip={compiled.clipRanges.find((r) => r.trackId === selectedTrackId && r.clipId === selectedClipId)}
                 runtimeCode={compiled.runtimeCode}
                 warnings={compiled.warnings}
                 evalError={evalError}
                 isPlaying={isPlaying}
-                loopLength={compiled.loopLength}
               />
             </div>
           </>

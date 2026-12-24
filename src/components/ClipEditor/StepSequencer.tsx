@@ -11,6 +11,7 @@ import {
   type Resolution,
   type StepFeel,
 } from '../../compiler/resolution';
+import { beatAt, timeSignature } from '../../compiler/timeSignature';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useProjectStore } from '../../store/useProjectStore';
 import { LANE_SYNTHS, type ClipGrid, type TimelineClip, type Track } from '../../types/project';
@@ -101,6 +102,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
   onOpenLane,
 }) => {
   const contextMenu = useContextMenu();
+  const beats = useProjectStore((s) => timeSignature(s.project).beats);
   const updateClipGrid = useProjectStore((s) => s.updateClipGrid);
   const paintModeRef = useRef<'add' | 'remove' | null>(null);
   // A sample from the browser dock is over a lane (its id) or over the empty area ('new')
@@ -291,8 +293,8 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
     }));
   };
 
-  // Four beats to the bar: a step opens a group when it starts in a later beat than the step before it
-  const beatOf = (step: number) => Math.floor(stepStart(res, step) * 4 + 1e-6);
+  // A step opens a group when it starts in a later beat than the step before it
+  const beatOf = (step: number) => beatAt(stepStart(res, step), beats);
   const opensBeat = (step: number) => step === 0 || beatOf(step) !== beatOf(step - 1);
   const columns = Array.from({ length: stepsPerBar }, (_, i) => `minmax(0, ${stepWeight(res, i)}fr)`).join(' ');
   const gap = stepsPerBar > 32 ? 'gap-0.5' : 'gap-1';

@@ -1,6 +1,4 @@
-import React, { useState } from 'react';
-import { FileAudio, Loader2 } from 'lucide-react';
-import { liveParams } from '../../engine/liveParams';
+import React from 'react';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useProjectStore } from '../../store/useProjectStore';
 import type { TrackOutputTarget } from '../../types/project';
@@ -10,8 +8,6 @@ import { tr, trNodes } from '../../i18n';
 
 interface OutputPanelProps {
   isPlaying: boolean;
-  runtimeCode: string;
-  loopLength: number;
 }
 
 const inputClass =
@@ -32,27 +28,11 @@ const Toggle: React.FC<{ label: string; hint: string; checked: boolean; onChange
   </label>
 );
 
-/** Visual feedback, WAV render, and where each track's events go (audio, WebMIDI, OSC, Hydra). */
-export const OutputPanel: React.FC<OutputPanelProps> = ({ isPlaying, runtimeCode, loopLength }) => {
+/** Visual feedback and where each track's events go (audio, WebMIDI, OSC, Hydra). */
+export const OutputPanel: React.FC<OutputPanelProps> = ({ isPlaying }) => {
   const project = useProjectStore((s) => s.project);
   const updateProjectOptions = useProjectStore((s) => s.updateProjectOptions);
   const updateTrackOutput = useProjectStore((s) => s.updateTrackOutput);
-  const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState<string | null>(null);
-
-  const handleExportWav = async () => {
-    setExporting(true);
-    setExportError(null);
-    try {
-      liveParams.syncFromProject(project);
-      const slug = project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'strudel-interface';
-      await strudelEngine.exportWav(runtimeCode, project.bpm, project.beatsPerCycle, loopLength, slug);
-    } catch (err) {
-      setExportError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setExporting(false);
-    }
-  };
 
   const handleMultiChannel = (enabled: boolean) => {
     strudelEngine.setMultiChannelOrbits(enabled);
@@ -77,23 +57,6 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({ isPlaying, runtimeCode
           checked={Boolean(project.exportVisuals)}
           onChange={(v) => updateProjectOptions({ exportVisuals: v })}
         />
-      </section>
-
-      <section className="flex flex-col gap-1.5">
-        <h3 className="text-[11px] font-semibold text-zinc-200">{tr('Render')}</h3>
-        <button
-          type="button"
-          onClick={() => void handleExportWav()}
-          disabled={exporting}
-          className="studio-btn self-start flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-medium text-zinc-100 cursor-pointer disabled:opacity-50"
-        >
-          {exporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileAudio className="w-3.5 h-3.5" />}
-          <span>{exporting ? tr('Rendering…') : tr('Export WAV ({0} bars)', loopLength)}</span>
-        </button>
-        <span className="text-[10px] text-zinc-500 leading-snug">
-          {tr('Renders the loop range offline. Playback stops while it renders. MIDI and OSC tracks are not in the file.')}
-        </span>
-        {exportError && <span className="text-[10px] text-rose-300">{exportError}</span>}
       </section>
 
       <section className="flex flex-col gap-1.5">

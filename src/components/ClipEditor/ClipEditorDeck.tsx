@@ -4,8 +4,10 @@ import { compileGridToMini } from '../../compiler/compileGrid';
 import { duplicateLaneBar, isTunedLane } from '../../compiler/lane';
 import { gridResolution, stepAt } from '../../compiler/resolution';
 import { gridFromClip } from '../../compiler/seedGrid';
+import { VARIATIONS, varyGrid, type Variation } from '../../compiler/variations';
 import { strudelEngine } from '../../engine/strudelEngine';
-import { useProjectStore } from '../../store/useProjectStore';
+import { makeId, useProjectStore } from '../../store/useProjectStore';
+import { useVariationStore } from '../../store/useVariationStore';
 import { useViewStore } from '../../store/useViewStore';
 import { hintProps } from '../../tooltips';
 import { CLIP_MODE_LABELS, createDefaultGrid, detectTrackGridKind, type ClipGrid, type GridKind } from '../../types/project';
@@ -19,6 +21,14 @@ interface ClipEditorDeckProps {
   isPlaying: boolean;
   loopLength: number;
 }
+
+const VARIATION_LABELS: Record<Variation, string> = {
+  busier: 'Busier',
+  sparser: 'Sparser',
+  'half-time': 'Half-time',
+  shifted: 'Shifted',
+  reversed: 'Reversed',
+};
 
 function barHasContent(grid: ClipGrid, barIndex: number): boolean {
   const stepsPerBar = grid.kind === 'melodic' ? 16 : grid.stepsPerBar;
@@ -55,10 +65,19 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
   const clip = track
     ? track.clips.find((c) => c.id === selectedClipId) ?? track.clips[0] ?? null
     : null;
-  const grid = clip?.grid;
+  const ownGrid = clip?.grid;
+  const preview = useVariationStore((s) => s.preview);
+  const variation = preview && preview.clipId === clip?.id && preview.base === ownGrid ? preview : null;
+  // While a variation is tried out, the editor shows it, read-only
+  const grid = variation?.grid ?? ownGrid;
   const barCount = grid?.bars ?? 1;
   const safeActiveBar = Math.min(activeBar, barCount - 1);
   const effectiveStart = project.loopEnabled ? project.loopStart : 0;
+
+  const variationRef = useRef<HTMLSelectElement>(null);
+  const dropVariation = () => useVariationStore.setState({ preview: null });
+  // Leaving the Clip or changing its Grid (also by undo) ends the try-out
+  useEffect(() => dropVariation, [clip?.id, ownGrid]);
 
   // Reset or clamp activeBar when switching clips or reducing grid bar count
   useEffect(() => {
@@ -165,6 +184,21 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
 
   const handleSetGridBars = (nextBars: 1 | 2 | 4) => {
     updateClipGrid(track.id, clip.id, (prev) => ({ ...prev, bars: nextBars }));
+  };
+
+  const handlePickVariation = (kind: string) => {
+    const picked = VARIATIONS.find((v) => v === kind);
+    if (!picked || !ownGrid) return dropVariation();
+    useVariationStore.setState({
+      preview: { trackId: track.id, clipId: clip.id, kind: picked, base: ownGrid, grid: varyGrid(ownGrid, picked, makeId) },
+    });
+  };
+
+  /** Ends the try-out; the button pressed goes away, so keyboard focus moves to the picker. */
+  const handleDecideVariation = (keep: boolean) => {
+    if (keep && variation) updateClipGrid(track.id, clip.id, () => variation.grid);
+    dropVariation();
+    variationRef.current?.focus();
   };
 
   const handleDuplicateBar = () => {
@@ -281,7 +315,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
           {clip.mode === 'grid' && grid && (
             <>
               <div className="h-4 w-px bg-white/10" />
-              <div className="flex items-center gap-1">
+              <div inert={Boolean(variation)} className="flex items-center gap-1 inert:opacity-40">
                 <span className="text-[10px] font-semibold text-zinc-500">
                   {tr('Bars')}
                 </span>
@@ -337,22 +371,53 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
                 </div>
               )}
 
-              <button
-                type="button"
-                disabled={safeActiveBar >= 3}
-                onClick={handleDuplicateBar}
-                title={tr('Copy current bar into next bar (expands Grid up to 4 bars)')}
-                className="studio-btn flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium text-zinc-200 disabled:opacity-40 cursor-pointer"
+              <select
+                id="variation-select"
+                ref={variationRef}
+                aria-label={tr('Variation')}
+                title={tr('Try a variation of this Grid; it only stays when you keep it')}
+                value={variation?.kind ?? ''}
+                onChange={(e) => handlePickVariation(e.target.value)}
+                className={`studio-well border rounded px-1.5 py-0.5 text-[10px] font-medium cursor-pointer focus:outline-none focus:border-amber-400/70 ${
+                  variation ? 'border-amber-400/70 text-amber-300' : 'border-white/12 text-zinc-200'
+                }`}
               >
-                <CopyPlus className="w-3 h-3 text-amber-400" />
-                <span>{tr('Duplicate Bar')}</span>
-              </button>
+                <option value="" className="bg-[var(--surface-2)] text-zinc-200">{variation ? tr('Original') : tr('Variation')}</option>
+                {VARIATIONS.map((v) => (
+                  <option key={v} value={v} className="bg-[var(--surface-2)] text-zinc-200">{tr(VARIATION_LABELS[v])}</option>
+                ))}
+              </select>
+              {variation ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleDecideVariation(true)}
+                    className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 cursor-pointer"
+                  >
+                    {tr('Keep')}
+                  </button>
+                  <button type="button" onClick={() => handleDecideVariation(false)} className="studio-btn px-2 py-0.5 rounded text-[10px] font-medium text-zinc-200 cursor-pointer">
+                    {tr('Cancel')}
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  disabled={safeActiveBar >= 3}
+                  onClick={handleDuplicateBar}
+                  title={tr('Copy current bar into next bar (expands Grid up to 4 bars)')}
+                  className="studio-btn flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium text-zinc-200 disabled:opacity-40 cursor-pointer"
+                >
+                  <CopyPlus className="w-3 h-3 text-amber-400" />
+                  <span>{tr('Duplicate Bar')}</span>
+                </button>
+              )}
             </>
           )}
         </div>
 
         {clip.mode === 'grid' && grid ? (
-          <div className="flex items-center gap-2">
+          <div inert={Boolean(variation)} className="flex items-center gap-2 inert:opacity-40">
             {(grid.kind === 'melodic' || openLane) && (
               <button
                 type="button"
@@ -444,8 +509,11 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
               {tr('Start Empty Grid')}
             </button>
           </div>
+          <div className="text-[11px] text-zinc-400">{tr('Variations (busier, sparser, half-time…) need a Grid first.')}</div>
         </div>
-      ) : grid.kind === 'melodic' ? (
+      ) : (
+      <div inert={Boolean(variation)} className="contents">
+      {grid.kind === 'melodic' ? (
         <PianoRoll
           key={clip.id}
           track={track}
@@ -478,6 +546,8 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
           activeStep={activeStep}
           onOpenLane={setOpenLaneId}
         />
+      )}
+      </div>
       )}
     </div>
   );

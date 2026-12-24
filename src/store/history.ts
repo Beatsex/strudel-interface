@@ -1,12 +1,13 @@
 import { create } from 'zustand';
 import { liveParams } from '../engine/liveParams';
+import type { ProjectDocument } from '../types/project';
 import { useProjectStore } from './useProjectStore';
 
 const LIMIT = 100;
 /** Edits closer together than this merge into one undo step, so a fader or node drag undoes in one go. */
 const COALESCE_MS = 400;
 
-type Step = Pick<ReturnType<typeof useProjectStore.getState>, 'project' | 'openId'>;
+type Step = Pick<ReturnType<typeof useProjectStore.getState>, 'project' | 'openId' | 'snapshots'>;
 
 let past: Step[] = [];
 let future: Step[] = [];
@@ -31,25 +32,39 @@ useProjectStore.subscribe((state, prev) => {
   publish();
 });
 
-function restore({ project: target, openId }: Step) {
-  const { project: current, openId: currentOpenId, selectedTrackId, selectedClipId, structureVersion } =
+function show({ project: target, openId, snapshots }: Step) {
+  const { project: current, openId: currentOpenId, snapshots: currentSnapshots, selectedTrackId, selectedClipId, structureVersion } =
     useProjectStore.getState();
+  // Snapshots are not undone either.
   // Custom samples stay out of history: a removed file is already deleted. Going back to another project brings its own.
   const project = openId === currentOpenId ? { ...target, customSamples: current.customSamples } : target;
   const track = project.tracks.find((t) => t.id === selectedTrackId) ?? project.tracks[0];
   const clipExists = track?.clips.some((c) => c.id === selectedClipId);
-  restoring = true;
   liveParams.syncFromProject(project);
   useProjectStore.setState({
     project,
     openId,
+    snapshots: openId === currentOpenId ? currentSnapshots : snapshots,
     selectedTrackId: track?.id ?? '',
     selectedClipId: clipExists ? selectedClipId : null,
     structureVersion: structureVersion + 1,
   });
+}
+
+function restore(step: Step) {
+  restoring = true;
+  show(step);
   restoring = false;
   lastPushAt = 0;
   publish();
+}
+
+/** Puts another version of the open project in its place, as an undo step of its own. */
+export function switchVersion(version: ProjectDocument) {
+  const { project, openId, snapshots } = useProjectStore.getState();
+  lastPushAt = 0;
+  show({ project: { ...version, id: project.id, name: project.name }, openId, snapshots });
+  lastPushAt = 0;
 }
 
 export function undo() {

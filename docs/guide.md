@@ -30,7 +30,7 @@ Browse and search the 1,350 sounds in the default sample packs, preview them, an
 
 ## Read and keep the code
 
-The Strudel panel shows the code for the whole project as you work. Copy it, open it on strudel.cc, export WAV audio, save projects in the browser (`Ctrl/Cmd+S`), or share a song as a link.
+The Strudel panel shows the code for the whole project as you work. Copy it, open it on strudel.cc, save projects in the browser (`Ctrl/Cmd+S`), or share a song as a link. The waveform button next to Save in the top bar exports the loop range as a WAV file.
 
 ## Hydra visuals
 

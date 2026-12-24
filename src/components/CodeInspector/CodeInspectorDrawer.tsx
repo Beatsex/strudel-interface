@@ -1,28 +1,32 @@
 import React, { useMemo, useState } from 'react';
 import { saveFile } from '../../platform/saveFile';
 import { AlertCircle, AlertTriangle, Check, Copy, Download, ExternalLink } from 'lucide-react';
-import { buildStrudelUrl } from '../../compiler/compileProject';
+import { buildStrudelUrl, type ClipRange } from '../../compiler/compileProject';
+import { CodeView } from './CodeView';
 import { OutputPanel } from './OutputPanel';
 import { tr } from '../../i18n';
 
 interface CodeInspectorDrawerProps {
   projectName: string;
   cleanCode: string;
+  clipRanges: ClipRange[];
+  /** The selected Clip's part of the clean code, if it has one. */
+  selectedClip?: ClipRange;
   runtimeCode: string;
   warnings: string[];
   evalError: string | null;
   isPlaying: boolean;
-  loopLength: number;
 }
 
 export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.memo(({
   projectName,
   cleanCode,
+  clipRanges,
+  selectedClip,
   runtimeCode,
   warnings,
   evalError,
   isPlaying,
-  loopLength,
 }) => {
   const [viewMode, setViewMode] = useState<'clean' | 'runtime' | 'output'>('clean');
   const [copied, setCopied] = useState(false);
@@ -150,17 +154,19 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
         </div>
       )}
 
-      {/* Code Viewer or Output panel (visuals, WAV render, MIDI/OSC/Hydra routing) */}
+      {/* Code Viewer or Output panel (visuals, MIDI/OSC/Hydra routing) */}
       {viewMode === 'output' ? (
         <div className="flex-1 overflow-auto">
-          <OutputPanel isPlaying={isPlaying} runtimeCode={runtimeCode} loopLength={loopLength} />
+          <OutputPanel isPlaying={isPlaying} />
         </div>
       ) : (
-        <div className="flex-1 overflow-auto p-3 studio-well">
-          <pre className="m-0 font-mono text-[11px] leading-relaxed text-zinc-200 whitespace-pre-wrap break-words">
-            {displayedCode}
-          </pre>
-        </div>
+        <CodeView
+          key={viewMode}
+          code={displayedCode}
+          clips={viewMode === 'clean' ? clipRanges : undefined}
+          mark={viewMode === 'clean' ? selectedClip : undefined}
+          isPlaying={isPlaying}
+        />
       )}
 
       {/* Attribution Footer (AGPL-3.0 & Strudel FAQ compliance) */}

@@ -36,12 +36,14 @@ if (shareCode) {
 
 let autosaveTimer: ReturnType<typeof setTimeout> | undefined;
 useProjectStore.subscribe((state, prev) => {
-  if (state.project === prev.project) return;
+  if (state.project === prev.project && state.snapshots === prev.snapshots) return;
   clearTimeout(autosaveTimer);
-  autosaveTimer = setTimeout(
-    () => useViewStore.setState({ autosaveFailed: !writeAutosave(useProjectStore.getState().project) }),
-    500,
-  );
+  autosaveTimer = setTimeout(() => {
+    const { project, snapshots } = useProjectStore.getState();
+    // In one entry, so the snapshots can never end up with another project. Without room for all, the project comes first.
+    const autosaveFailed = writeAutosave({ ...project, snapshots }) ? null : writeAutosave(project) ? 'snapshots' : 'project';
+    useViewStore.setState({ autosaveFailed });
+  }, 500);
 });
 
 installWebMidiBridge();
