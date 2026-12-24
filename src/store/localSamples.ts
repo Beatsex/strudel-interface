@@ -87,13 +87,13 @@ export async function addLocalSample(name: string, file: File, lostId?: string):
 }
 
 /**
- * Deletes the files among `ids` that neither the open project, a saved one nor one of `keep` uses. While another
+ * Deletes the files among `ids` that neither the open project, a saved one, one in the undo history nor `restored` uses. While another
  * tab is open nothing is deleted, because its unsaved project may use them; the next start does it then.
  */
-async function free(ids: string[], keep: ProjectDocument[] = []): Promise<void> {
+async function free(ids: string[], restored: ProjectDocument[] = []): Promise<void> {
   const tabs = (await navigator.locks?.query())?.held?.filter((lock) => lock.name === LOCK).length;
   if (tabs !== 1) return;
-  const docs = [useProjectStore.getState().project, ...listSavedProjects().map((entry) => entry.doc), ...keep];
+  const docs = [useProjectStore.getState().project, ...listSavedProjects().map((entry) => entry.doc), ...historyProjects(), ...restored];
   const used = new Set(docs.flatMap(fileSamples).map((s) => s.id));
   for (const id of ids.filter((i) => !used.has(i))) {
     const url = urls.get(id);
@@ -112,7 +112,7 @@ export function removeSample(id: string): void {
 
 /** Call after deleting a saved project. What undo can still bring back stays until the next start. */
 export function freeSamplesOf(doc: ProjectDocument): void {
-  void free(fileSamples(doc).map((s) => s.id), historyProjects()).catch(warn);
+  void free(fileSamples(doc).map((s) => s.id)).catch(warn);
 }
 
 /** Loads the open project's files now and whenever its samples change; call once, after restoring the autosave. */

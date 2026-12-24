@@ -66,8 +66,11 @@ export function redo() {
   restore(target);
 }
 
-/** Every project that undo or redo can bring back. */
-export const historyProjects = () => [...past, ...future].map((step) => step.project);
+/** Every project that undo or redo can bring back with its own samples, which steps within the open one do not. */
+export const historyProjects = () => {
+  const { openId } = useProjectStore.getState();
+  return [...past, ...future].filter((step) => step.openId !== openId).map((step) => step.project);
+};
 
 /** Test helper. */
 export function clearHistory() {

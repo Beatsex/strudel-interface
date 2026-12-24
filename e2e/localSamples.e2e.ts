@@ -207,17 +207,20 @@ test('a file that cannot be stored is reported and still plays, then shows as mi
   await expectSound(page);
 });
 
-test('a file named like a kit sound replaces it, and the kit sound returns when the file is removed', async ({ page }) => {
+test('a file named like a pack sound replaces it, and the pack sound returns when the file is removed', async ({ page }) => {
   await openToneProject(page, 'sd');
-  await expectSilence(page); // the stubbed kit is silent
+  await expectSilence(page); // the stubbed packs are silent
   await page.locator('#samples-toggle-btn').click();
+  await page.locator('#sample-pack-url-input').fill('https://packs.test/strudel.json');
+  await page.getByRole('button', { name: 'Load', exact: true }).click();
+  await expect(page.getByTitle('https://packs.test/strudel.json')).toBeVisible();
   await choose(page, 'button:has-text("Add Audio")', { ...tone, name: 'sd.wav' });
   await expect(page.getByText('sd.wav', { exact: true })).toBeVisible();
   await savedToAutosave(page);
   await page.reload();
   await expectSound(page);
   await page.locator('#samples-toggle-btn').click();
-  await page.getByRole('button', { name: 'Remove custom sample' }).click();
+  await page.getByRole('button', { name: 'Remove custom sample' }).last().click();
   await expectSilence(page);
 });
 
@@ -256,4 +259,32 @@ test('files added again go to the samples they came from', async ({ page }) => {
   await choose(page, 'button:has-text("Add Audio")', { ...tone, name: 'кик.wav' });
   await expect(missing).toHaveCount(0);
   await expectSound(page);
+});
+
+test('removing a sample keeps its audio for a copy of the Project that undo brings back', async ({ page }) => {
+  await addTone(page);
+  await page.locator('#projects-toggle-btn').click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByTitle('Open "Tone"').click();
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.locator('#projects-toggle-btn').click();
+  await page.getByRole('button', { name: 'Delete Tone' }).click();
+  await savedToAutosave(page); // edits closer than 400 ms share an undo step
+  await page.locator('#samples-toggle-btn').click();
+  await page.getByRole('button', { name: 'Remove custom sample' }).click();
+  await savedToAutosave(page);
+  const undo = page.locator('#undo-btn');
+  await undo.click(); // the removal itself stays
+  await undo.click();
+  await expectSound(page);
+});
+
+test('sample packs can still be loaded when only local sounds are there', async ({ page }) => {
+  await addTone(page);
+  await savedToAutosave(page);
+  await page.route('**/*.json', (route) => route.abort());
+  await page.reload();
+  await page.locator('#samples-toggle-btn').click();
+  await page.getByRole('button', { name: 'Load packs' }).last().click();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
 });

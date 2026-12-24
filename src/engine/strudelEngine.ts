@@ -102,6 +102,11 @@ class StrudelEngine {
       strudelDraw,
       ...optionalModules,
       {
+        // Projects load their added packs from the code; local sounds win over those too
+        samples: async (...args: Parameters<typeof samples>) => {
+          await samples(...args);
+          await this.registerLocalSounds();
+        },
         // Live zero-reeval parameter bridge for nodes and track mixers
         uiParam: (key: string, fallback = 0) => ref(() => liveParams.get(key, fallback)),
         uiGain: (trackId: string, fallback = 0.8) =>
@@ -491,6 +496,7 @@ class StrudelEngine {
     if (!trimmed) throw new Error('Sample URL cannot be empty.');
     await this.unlockAudio();
     await samples(trimmed);
+    await this.registerLocalSounds();
   }
 
   /** The open project's own audio files, as sound name to URL. They win over pack sounds of the same name. */

@@ -63,26 +63,26 @@ export const SampleBrowser: React.FC<{ dock?: boolean }> = ({ dock = false }) =>
     }
   };
 
-  if (sounds.length === 0) {
-    return (
-      <div className="flex items-center justify-between gap-2">
-        <span role="status" className={`text-[11px] ${loadError ? 'text-rose-300' : 'text-zinc-400'}`}>
-          {loading ? tr('Loading the GitHub sample packs…') : loadError || tr('The GitHub sample packs load when audio starts.')}
-        </span>
-        <button
-          type="button"
-          disabled={loading}
-          onClick={() => void loadPacks()}
-          className="studio-btn px-2.5 py-1.5 rounded text-[11px] font-medium text-zinc-100 disabled:opacity-45 cursor-pointer shrink-0"
-        >
-          {loadError ? tr('Try again') : tr('Load packs')}
-        </button>
-      </div>
-    );
-  }
+  const loader = (
+    <div className="flex items-center justify-between gap-2">
+      <span role="status" className={`text-[11px] ${loadError ? 'text-rose-300' : 'text-zinc-400'}`}>
+        {loading ? tr('Loading the GitHub sample packs…') : loadError || tr('The GitHub sample packs load when audio starts.')}
+      </span>
+      <button
+        type="button"
+        disabled={loading}
+        onClick={() => void loadPacks()}
+        className="studio-btn px-2.5 py-1.5 rounded text-[11px] font-medium text-zinc-100 disabled:opacity-45 cursor-pointer shrink-0"
+      >
+        {loadError ? tr('Try again') : tr('Load packs')}
+      </button>
+    </div>
+  );
+  if (sounds.length === 0) return loader;
 
   return (
     <div className={`flex flex-col gap-1.5 ${dock ? 'flex-1 min-h-0' : ''}`}>
+      {sounds.every((s) => s.pack === 'local') && loader}
       <label htmlFor="sample-search-input" className="text-[10px] font-semibold text-zinc-400">
         {tr('Browse')} {sounds.length.toLocaleString()} {tr('sounds')}
       </label>
