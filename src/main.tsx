@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import { ErrorScreen } from './components/ErrorScreen';
 import { useProjectStore } from './store/useProjectStore';
+import { useViewStore } from './store/useViewStore';
 import { decodeShareCode, readAutosave, readShareCodeFromUrl, writeAutosave } from './store/persistence';
 import { installWebMidiBridge } from './platform/webMidiBridge';
 import { restoreTheme } from './theme';
@@ -34,7 +35,10 @@ let autosaveTimer: ReturnType<typeof setTimeout> | undefined;
 useProjectStore.subscribe((state, prev) => {
   if (state.project === prev.project) return;
   clearTimeout(autosaveTimer);
-  autosaveTimer = setTimeout(() => writeAutosave(useProjectStore.getState().project), 500);
+  autosaveTimer = setTimeout(
+    () => useViewStore.setState({ autosaveFailed: !writeAutosave(useProjectStore.getState().project) }),
+    500,
+  );
 });
 
 installWebMidiBridge();

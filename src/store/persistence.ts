@@ -47,11 +47,13 @@ export function deleteSavedProject(name: string): SavedProject[] {
   return next;
 }
 
-export function writeAutosave(doc: ProjectDocument): void {
+/** Returns false when the browser could not store the project (storage full or blocked). */
+export function writeAutosave(doc: ProjectDocument): boolean {
   try {
     localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(portable(doc)));
+    return true;
   } catch {
-    // Quota or private mode: autosave is best-effort, named saves report their own errors.
+    return false;
   }
 }
 

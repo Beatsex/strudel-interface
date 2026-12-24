@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { clonePreset } from './presets';
 import {
   decodeShareCode,
@@ -57,5 +57,16 @@ describe('persistence', () => {
     expect(readAutosave()?.id).toBe(doc.id);
     store.set('patchcycle.autosave', '{broken');
     expect(readAutosave()).toBeNull();
+  });
+
+  it('autosave reports whether the browser stored the project', () => {
+    const doc = clonePreset('midnight-electro');
+    expect(writeAutosave(doc)).toBe(true);
+    const full = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    expect(writeAutosave(doc)).toBe(false);
+    full.mockRestore();
+    expect(writeAutosave(doc)).toBe(true);
   });
 });

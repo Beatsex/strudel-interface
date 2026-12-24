@@ -813,5 +813,6 @@
   "Download project (JSON)": "Descargar el proyecto (JSON)",
   "Reload": "Recargar",
   "Start with an empty project": "Empezar con un proyecto vacío",
-  "This replaces the current project. Download it first if you want to keep it. Continue?": "Esto reemplaza el proyecto actual. Descárgalo antes si quieres conservarlo. ¿Continuar?"
+  "This replaces the current project. Download it first if you want to keep it. Continue?": "Esto reemplaza el proyecto actual. Descárgalo antes si quieres conservarlo. ¿Continuar?",
+  "Autosave failed: this browser cannot store the project. Download it to keep your changes.": "Error en el guardado automático: este navegador no puede guardar el proyecto. Descárgalo para conservar tus cambios."
 }
