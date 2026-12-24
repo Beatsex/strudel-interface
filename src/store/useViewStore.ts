@@ -1,6 +1,27 @@
 import { create } from 'zustand';
 
 const KEY = 'patchcycle.miniMeters';
+const METER_PRESET_KEY = 'patchcycle.meterPreset';
+
+/** What the master meter bar shows. Peak level and clip light are always there. */
+export const METER_PRESETS = [
+  { id: 'all', label: 'All meters', shows: ['wave', 'spectrum', 'stereo'], tall: false },
+  { id: 'wave', label: 'Waveform', shows: ['wave'], tall: false },
+  { id: 'spectrum', label: 'Large spectrum', shows: ['spectrum'], tall: true },
+  { id: 'stereo', label: 'Large stereo field', shows: ['wave', 'stereo'], tall: true },
+] as const;
+export type MeterPreset = (typeof METER_PRESETS)[number]['id'];
+
+/** Anything that isn't a known preset id falls back to all meters. */
+export const parseMeterPreset = (raw: unknown): MeterPreset => METER_PRESETS.find((p) => p.id === raw)?.id ?? 'all';
+
+function readMeterPreset(): MeterPreset {
+  try {
+    return parseMeterPreset(localStorage.getItem(METER_PRESET_KEY));
+  } catch {
+    return 'all';
+  }
+}
 
 const GHOST_KEY = 'patchcycle.ghostNotes';
 const BROWSER_KEY = 'patchcycle.browser';
@@ -44,6 +65,9 @@ interface ViewState {
   setBrowserWidth: (w: number) => void;
   showMiniMeters: boolean;
   toggleMiniMeters: () => void;
+  meterPreset: MeterPreset;
+  /** Picks a preset and shows the meters if they are hidden. */
+  setMeterPreset: (preset: MeterPreset) => void;
   /** Piano roll: faint notes of the other tracks behind the active clip. On by default. */
   showGhostNotes: boolean;
   toggleGhostNotes: () => void;
@@ -66,4 +90,13 @@ export const useViewStore = create<ViewState>((set, get) => ({
   showGhostNotes: readFlag(GHOST_KEY, true),
   toggleGhostNotes: () => set({ showGhostNotes: saveFlag(GHOST_KEY, !get().showGhostNotes) }),
   toggleMiniMeters: () => set({ showMiniMeters: saveFlag(KEY, !get().showMiniMeters) }),
+  meterPreset: readMeterPreset(),
+  setMeterPreset: (meterPreset) => {
+    try {
+      localStorage.setItem(METER_PRESET_KEY, meterPreset);
+    } catch {
+      // storage blocked: lasts until reload
+    }
+    set({ meterPreset, showMiniMeters: saveFlag(KEY, true) });
+  },
 }));

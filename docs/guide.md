@@ -20,7 +20,7 @@ A drum step sequencer with steps from 1/64 to a whole bar, straight, dotted or t
 
 ## Mix
 
-Faders read in dB with 0 dB at unity and +6 dB of headroom, plus pan, mute, solo and stereo peak meters in dBFS. The meters show each track's real output, after its reverb, delay and sidechain; the number on top holds the highest peak since Play (click to reset). Envelope times show in ms or s. Faders and knobs respond to MIDI learn, and changes apply while the music plays.
+Faders read in dB with 0 dB at unity and +6 dB of headroom, plus pan, mute, solo and stereo peak meters in dBFS. The meters show each track's real output, after its reverb, delay and sidechain; the number on top holds the highest peak since Play (click to reset). The *View* menu shows master meters (Alt+M) with a choice of presets: all meters, waveform, large spectrum or large stereo field. Envelope times show in ms or s. Faders and knobs respond to MIDI learn, and changes apply while the music plays.
 
 ## Find sounds
 
