@@ -73,12 +73,12 @@ export const ProjectsPopover: React.FC = () => {
         aria-expanded={open}
         onClick={toggle}
         title={tr('Save projects in this browser and copy a share link')}
-        className={`flex items-center gap-1.5 px-1.5 min-[1480px]:px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
+        className={`flex items-center gap-1.5 px-1.5 min-[1500px]:px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
           open ? 'bg-white/10 text-amber-300 border-white/20' : 'studio-btn text-zinc-300 hover:text-white'
         }`}
       >
         <FolderOpen className="w-3.5 h-3.5" />
-        <span className="hidden min-[1480px]:inline">{tr('Projects')}</span>
+        <span className="hidden min-[1500px]:inline">{tr('Projects')}</span>
       </button>
 
       {open && (

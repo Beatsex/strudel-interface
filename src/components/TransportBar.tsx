@@ -161,7 +161,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             <img src={LOGO} alt="" className="w-7 h-7" />
           </div>
           {/* Brand text stays for screen readers but frees header width below xl. */}
-          <div className="leading-tight sr-only min-[1480px]:not-sr-only">
+          <div className="leading-tight sr-only min-[1500px]:not-sr-only">
             <h1 className="text-xs font-semibold text-zinc-100">
               {tr('Strudel Interface')}
             </h1>
@@ -376,8 +376,8 @@ export const TransportBar: React.FC<TransportBarProps> = ({
       {/* Right: Master Scope, Status & Panel Toggles */}
       <div className="flex items-center gap-1.5 shrink-0">
         {/* The scope needs room, but an error must show at every width. */}
-        <div className={`${evalError ? 'flex' : 'hidden 2xl:flex'} items-center gap-2 studio-well rounded px-1.5 py-0.5`}>
-          <canvas ref={canvasRef} width={88} height={22} className="hidden 2xl:block" />
+        <div className={`${evalError ? 'flex' : 'hidden min-[1680px]:flex'} items-center gap-2 studio-well rounded px-1.5 py-0.5`}>
+          <canvas ref={canvasRef} width={88} height={22} className="hidden min-[1680px]:block" />
           <span
             className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
               evalError
@@ -403,14 +403,14 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           title={tr('Mixer')}
           aria-pressed={showMixer}
           onClick={toggleMixer}
-          className={`flex items-center gap-1.5 px-1.5 min-[1480px]:px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
+          className={`flex items-center gap-1.5 px-1.5 min-[1500px]:px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
             showMixer
               ? 'bg-white/10 text-amber-300 border-white/20'
               : 'studio-btn text-zinc-400 hover:text-zinc-100'
           }`}
         >
           <Sliders className="w-3.5 h-3.5" />
-          <span className="hidden min-[1480px]:inline">{tr('Mixer')}</span>
+          <span className="hidden min-[1500px]:inline">{tr('Mixer')}</span>
         </button>
 
         <button
@@ -419,14 +419,14 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           title={tr('Strudel code')}
           aria-pressed={showCodeInspector}
           onClick={toggleCodeInspector}
-          className={`flex items-center gap-1.5 px-1.5 min-[1480px]:px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
+          className={`flex items-center gap-1.5 px-1.5 min-[1500px]:px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
             showCodeInspector
               ? 'bg-white/10 text-amber-300 border-white/20'
               : 'studio-btn text-zinc-400 hover:text-zinc-100'
           }`}
         >
           <Code2 className="w-3.5 h-3.5" />
-          <span className="hidden min-[1480px]:inline">{tr('Strudel')}</span>
+          <span className="hidden min-[1500px]:inline">{tr('Strudel')}</span>
         </button>
       </div>
     </header>

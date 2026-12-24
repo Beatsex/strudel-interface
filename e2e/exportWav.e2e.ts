@@ -17,6 +17,8 @@ test('export a WAV from the top bar, one at a time', async ({ page }) => {
 
   const button = page.locator('#export-wav-btn');
   await expect(button).toHaveAccessibleName('Export WAV (8 bars)');
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   const download = page.waitForEvent('download');
   await button.click();
   await expect(button).toBeDisabled();
@@ -58,35 +60,43 @@ for (const language of ['en', 'de', 'es', 'fr']) {
     await page.addInitScript((id) => localStorage.setItem('patchcycle.language', id), language);
     await page.goto('/');
     const header = page.locator('header');
-    // An error adds a badge at every width, so check the fullest state: break the raw-code clip and play it
+    const fits = async () => {
+      for (const width of [1024, 1152, 1279, 1280, 1366, 1499, 1500, 1535, 1536, 1679, 1680, 1920]) {
+        await page.setViewportSize({ width, height: 800 });
+        const problems = await header.evaluate((bar) => {
+          const controls = [...bar.querySelectorAll<HTMLElement>('button, select, input, canvas')]
+            .map((el) => ({ el, box: el.getBoundingClientRect() }))
+            .filter(({ box }) => box.width > 0)
+            .sort((a, b) => a.box.left - b.box.left);
+          const name = (el: HTMLElement) => el.id || el.getAttribute('aria-label') || el.title || el.tagName;
+          return controls.flatMap(({ el, box }, i) => {
+            const before = controls[i - 1];
+            return [
+              ...(box.left < 0 || box.right > innerWidth ? [`${name(el)} is cut off`] : []),
+              ...(before && before.box.right > box.left + 0.5 ? [`${name(before.el)} overlaps ${name(el)}`] : []),
+              ...(el.tagName === 'BUTTON' && el.scrollWidth > el.clientWidth + 1 ? [`${name(el)} cuts its text`] : []),
+            ];
+          });
+        });
+        expect(problems, `${width} px`).toEqual([]);
+      }
+    };
+    await page.locator('#play-btn').click();
+    // Playing with samples loaded shows the longest status text
+    await expect(header.locator('span.text-emerald-300')).toBeAttached();
+    await fits();
+    // An error adds a badge at every width, so check the fullest state: break the raw-code clip, add a sample pack and play
     await page.locator('#bpm-input').fill('97');
     await page.waitForFunction(() => localStorage.getItem('patchcycle.autosave')?.includes('"bpm":97'));
     await page.evaluate(() => {
       const doc = JSON.parse(localStorage.getItem('patchcycle.autosave')!);
       for (const track of doc.tracks) for (const clip of track.clips) if (clip.mode === 'code') clip.rawCode = 'nope()';
+      doc.customSamples = [{ id: 'smp', kind: 'url', url: 'https://samples.test/strudel.json' }];
       localStorage.setItem('patchcycle.autosave', JSON.stringify(doc));
     });
     await page.reload();
     await page.locator('#play-btn').click();
     await expect(header.getByTitle(/nope/)).toBeVisible();
-    for (const width of [1024, 1152, 1279, 1280, 1366, 1479, 1480, 1535, 1536, 1920]) {
-      await page.setViewportSize({ width, height: 800 });
-      const problems = await header.evaluate((bar) => {
-        const controls = [...bar.querySelectorAll<HTMLElement>('button, select, input, canvas')]
-          .map((el) => ({ el, box: el.getBoundingClientRect() }))
-          .filter(({ box }) => box.width > 0)
-          .sort((a, b) => a.box.left - b.box.left);
-        const name = (el: HTMLElement) => el.id || el.getAttribute('aria-label') || el.title || el.tagName;
-        return controls.flatMap(({ el, box }, i) => {
-          const before = controls[i - 1];
-          return [
-            ...(box.left < 0 || box.right > innerWidth ? [`${name(el)} is cut off`] : []),
-            ...(before && before.box.right > box.left + 0.5 ? [`${name(before.el)} overlaps ${name(el)}`] : []),
-            ...(el.tagName === 'BUTTON' && el.scrollWidth > el.clientWidth + 1 ? [`${name(el)} cuts its text`] : []),
-          ];
-        });
-      });
-      expect(problems, `${width} px`).toEqual([]);
-    }
+    await fits();
   });
 }

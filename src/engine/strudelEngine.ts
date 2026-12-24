@@ -47,6 +47,8 @@ type StatusListener = (status: {
 
 /** Longest the first Play waits for the default sample manifests. */
 const SAMPLE_WAIT_MS = 3000;
+/** An export waits longer, since its file would lack the sounds, but not forever on a server that never answers. */
+const EXPORT_SAMPLE_WAIT_MS = 30_000;
 
 class StrudelEngine {
   private instance: StrudelReplInstance | null = null;
@@ -133,6 +135,8 @@ class StrudelEngine {
 
     this.instance = repl({
       onSchedule: (hap: StrudelHap, time: number, cps: number) => {
+        // It would sound into the exported file
+        if (this.exporting) return;
         // Track per-track trigger activity for live node/clip LEDs
         const analyzerId = hap?.value?.analyze;
         if (typeof analyzerId === 'string') {
@@ -296,11 +300,10 @@ class StrudelEngine {
   async exportWav(code: string, bpm: number, beatsPerCycle: number, cycles: number, name: string): Promise<void> {
     if (this.exporting) return;
     this.exporting = true;
-    this.emitStatus();
+    this.stop();
     try {
       await this.unlockAudio();
-      if (this.samplesLoadingPromise) await this.samplesLoadingPromise;
-      this.stop();
+      await this.waitForSamplePacks(EXPORT_SAMPLE_WAIT_MS);
       const engine = this.ensureRepl();
       const offlineCode = stripAnalyzers(code);
       const pattern = await engine.evaluate(offlineCode, false, true);
@@ -317,7 +320,8 @@ class StrudelEngine {
       // superdough closed the live AudioContext; the next play() builds and unlocks a fresh one
       this.audioReady = false;
       this.exporting = false;
-      this.emitStatus();
+      // A Play that was still loading when the export began may have started the clock since
+      this.stop();
     }
   }
 
@@ -466,6 +470,7 @@ class StrudelEngine {
     } catch {
       // Unknown sound: the audible play below reports it
     }
+    if (this.exporting) return;
     await superdough(value, getAudioContext().currentTime + 0.01, duration);
   }
 
@@ -473,9 +478,9 @@ class StrudelEngine {
    * Sounds from the default packs only resolve once their manifests are in; playing earlier drops
    * them ("sound ... not found"). Capped so playback still starts offline.
    */
-  private async waitForSamplePacks(): Promise<void> {
+  private async waitForSamplePacks(maxMs = SAMPLE_WAIT_MS): Promise<void> {
     if (!this.samplesLoadingPromise) return;
-    await Promise.race([this.samplesLoadingPromise, new Promise((r) => setTimeout(r, SAMPLE_WAIT_MS))]);
+    await Promise.race([this.samplesLoadingPromise, new Promise((r) => setTimeout(r, maxMs))]);
   }
 
   /** Start audio (needs a user gesture) and wait for the default packs. Resolves true if at least one pack loaded. */
