@@ -38,6 +38,7 @@ No install, no account.
 | **Sounds** | 1,350 sounds to browse, plus your own audio files and Strudel sample packs |
 | **Visuals** | Hydra sketches that react to the music |
 | **Import and export** | MIDI files in; WAV, share links and Strudel code out |
+| **Languages** | English, German, Spanish and French, in the menu next to the themes |
 
 **Patch modules into a sound**
 

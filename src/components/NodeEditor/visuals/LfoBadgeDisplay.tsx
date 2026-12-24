@@ -1,5 +1,6 @@
 import React from 'react';
 import type { ParamMod } from '../../../types/project';
+import { tr } from '../../../i18n';
 
 interface Props {
   mod: ParamMod;
@@ -12,26 +13,26 @@ export const LfoBadgeDisplay: React.FC<Props> = ({ mod, onChange }) => {
   return (
     <div className="flex items-center gap-1.5 text-[9px] font-mono">
       <span
-        title="Strudel reads the LFO once at the start of each note and holds that value for the note"
+        title={tr('Strudel reads the LFO once at the start of each note and holds that value for the note')}
         className="px-1 py-0.5 rounded bg-amber-500/15 text-amber-200 border border-amber-400/30"
       >
-        Per-Event (S&amp;H)
+        {tr('Per-Event (S&H)')}
       </span>
       <button
         type="button"
         aria-pressed={stepped}
-        title="Step the LFO into a fixed number of values per cycle (.segment)"
+        title={tr('Step the LFO into a fixed number of values per cycle (.segment)')}
         onClick={() => onChange({ ...mod, seg: stepped ? undefined : 4 })}
         className={`nodrag px-1 py-0.5 rounded border cursor-pointer ${
           stepped ? 'bg-amber-500/20 text-amber-200 border-amber-400/40' : 'text-zinc-500 border-transparent hover:text-zinc-200'
         }`}
       >
-        seg
+        {tr('seg')}
       </button>
       {stepped && (
         <input
-          aria-label="Steps per cycle"
-          title="Steps per cycle"
+          aria-label={tr('Steps per cycle')}
+          title={tr('Steps per cycle')}
           type="number"
           min={1}
           max={64}

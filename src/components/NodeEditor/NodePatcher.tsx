@@ -26,6 +26,7 @@ import { AudioModuleNode, type AudioNodeData } from './AudioModuleNode';
 import { PresetBrowser } from './PresetBrowser';
 import { duplicateFx, duplicateFxNotice } from './instruments';
 import { useContextMenu } from '../ContextMenu';
+import { tr, trMessage } from '../../i18n';
 
 interface NodePatcherProps {
   isPlaying: boolean;
@@ -52,8 +53,8 @@ const PatchCable: React.FC<EdgeProps> = ({ id, sourceX, sourceY, targetX, target
         <EdgeLabelRenderer>
           <button
             type="button"
-            aria-label="Delete connection"
-            title="Delete connection (Del)"
+            aria-label={tr('Delete connection')}
+            title={tr('Delete connection (Del)')}
             onClick={() => (data as { onDelete: () => void }).onDelete()}
             style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
             className="nodrag nopan absolute pointer-events-auto w-6 h-6 rounded-full flex items-center justify-center bg-[var(--surface-3)] text-zinc-100 hover:bg-rose-500 shadow cursor-pointer focus-visible:outline focus-visible:outline-amber-400"
@@ -269,10 +270,10 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
             style={{ backgroundColor: track.color }}
           />
           <span className="text-xs font-semibold text-zinc-100 truncate min-w-12">
-            {track.name} Patch
+            {track.name} {tr('Patch')}
           </span>
           <span className="text-[10px] font-mono text-zinc-500 tabular-nums shrink-0">
-            {track.nodes.length} modules
+            {track.nodes.length} {tr('modules')}
           </span>
 
           {!hasClipInLoop && (
@@ -282,18 +283,18 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
               className="studio-btn flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium text-amber-300 hover:text-amber-200 cursor-pointer shrink-0"
             >
               <Plus className="w-3 h-3" />
-              Add Clip in Loop
+              {tr('Add Clip in Loop')}
             </button>
           )}
 
           {trackWarnings.length > 0 && (
             <span
-              title={trackWarnings.join('\n')}
+              title={trackWarnings.map(trMessage).join('\n')}
               className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] bg-rose-500/15 text-rose-300 border border-rose-500/30 shrink-0 cursor-help"
             >
               <AlertTriangle className="w-3 h-3 shrink-0" />
-              <span>{trackWarnings.length === 1 ? '1 warning' : `${trackWarnings.length} warnings`}</span>
-              <span className="sr-only">: {trackWarnings.join(' ')}</span>
+              <span>{trackWarnings.length === 1 ? tr('1 warning') : tr('{0} warnings', trackWarnings.length)}</span>
+              <span className="sr-only">: {trackWarnings.map(trMessage).join(' ')}</span>
             </span>
           )}
         </div>
@@ -306,10 +307,10 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
                 key={t}
                 type="button"
                 onClick={() => addChecked(t)}
-                title={`Add ${NODE_TEMPLATES[t].label}: ${NODE_TEMPLATES[t].shortDesc}`}
+                title={tr('Add {0}: {1}', tr(NODE_TEMPLATES[t].label), tr(NODE_TEMPLATES[t].shortDesc))}
                 className="studio-btn px-2 py-1 rounded text-[10px] font-medium text-zinc-300 hover:text-white cursor-pointer"
               >
-                +{NODE_TEMPLATES[t].label.split(' ')[0]}
+                +{tr(NODE_TEMPLATES[t].label).split(' ')[0]}
               </button>
             ))}
           </div>
@@ -332,7 +333,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
               }`}
             >
               <Plus className="w-3 h-3 text-amber-400" />
-              <span>Add Module</span>
+              <span>{tr('Add Module')}</span>
               <ChevronDown className="w-3 h-3 text-zinc-400" />
             </button>
 
@@ -345,7 +346,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
                         className="w-1.5 h-1.5 rounded-full"
                         style={{ backgroundColor: group.dotColor }}
                       />
-                      {group.title}
+                      {tr(group.title)}
                     </div>
                     <div className="flex flex-col gap-0.5">
                       {group.types.map((t) => (
@@ -356,12 +357,12 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
                             addChecked(t);
                             setMenuOpen(false);
                           }}
-                          title={NODE_TEMPLATES[t].shortDesc}
+                          title={tr(NODE_TEMPLATES[t].shortDesc)}
                           className="w-full text-left px-2 py-1 rounded text-[11px] text-zinc-200 hover:bg-white/10 hover:text-white transition-colors cursor-pointer flex items-center justify-between gap-1"
                         >
-                          <span className="truncate">{NODE_TEMPLATES[t].label}</span>
+                          <span className="truncate">{tr(NODE_TEMPLATES[t].label)}</span>
                           {duplicateFx(track.nodes, t) ? (
-                            <span className="text-[9px] text-amber-300 shrink-0">in patch</span>
+                            <span className="text-[9px] text-amber-300 shrink-0">{tr('in patch')}</span>
                           ) : (
                             <Plus className="w-3 h-3 text-zinc-500 shrink-0" />
                           )}
@@ -382,10 +383,10 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
           className="shrink-0 flex items-start gap-2 px-3 py-1.5 text-[11px] bg-amber-500/10 text-amber-200 border-y border-amber-400/30"
         >
           <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-          <span className="flex-1">{notice}</span>
+          <span className="flex-1">{trMessage(notice)}</span>
           <button
             type="button"
-            aria-label="Dismiss"
+            aria-label={tr('Dismiss')}
             onClick={() => setNotice(null)}
             className="shrink-0 p-1.5 -m-1.5 text-amber-300 hover:text-white cursor-pointer"
           >
@@ -397,14 +398,22 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
       {/* React Flow Interactive Patch Canvas */}
       <div ref={paneRef} className="flex-1 min-h-0 relative">
         <ReactFlow
+          ariaLabelConfig={{
+            'node.a11yDescription.keyboardDisabled': tr('Enter or Space selects a module, the arrow keys move it, Delete removes it, Escape cancels.'),
+            'edge.a11yDescription.default': tr('Enter or Space selects a connection, Delete removes it, Escape cancels.'),
+            'controls.ariaLabel': tr('View'),
+            'controls.zoomIn.ariaLabel': tr('Zoom in'),
+            'controls.zoomOut.ariaLabel': tr('Zoom out'),
+            'controls.fitView.ariaLabel': tr('Fit'),
+          }}
           onNodeContextMenu={(e, n) => {
             const node = track.nodes.find((x) => x.id === n.id);
             if (!node) return;
             const isOut = node.type === 'trackOut';
             contextMenu.open(e, [
-              { label: node.bypassed ? 'Enable' : 'Bypass', disabled: isOut, run: () => toggleNodeBypass(track.id, node.id) },
+              { label: node.bypassed ? tr('Enable') : tr('Bypass'), disabled: isOut, run: () => toggleNodeBypass(track.id, node.id) },
               {
-                label: 'Duplicate',
+                label: tr('Duplicate'),
                 disabled: isOut,
                 run: () =>
                   addNode(track.id, node.type, { x: node.position.x + 40, y: node.position.y + 60 }, {
@@ -413,18 +422,18 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
                     bypassed: node.bypassed,
                   }),
               },
-              { label: 'Delete', shortcut: 'Del', danger: true, disabled: isOut, run: () => deleteNode(track.id, node.id) },
+              { label: tr('Delete'), shortcut: tr('Del'), danger: true, disabled: isOut, run: () => deleteNode(track.id, node.id) },
             ]);
           }}
           onEdgeContextMenu={(e, edge) =>
-            contextMenu.open(e, [{ label: 'Delete connection', shortcut: 'Del', danger: true, run: () => deleteEdge(track.id, edge.id) }])
+            contextMenu.open(e, [{ label: tr('Delete connection'), shortcut: tr('Del'), danger: true, run: () => deleteEdge(track.id, edge.id) }])
           }
           onPaneContextMenu={(e) => {
             const at = screenToFlowPosition({ x: e.clientX, y: e.clientY });
             contextMenu.open(
               e as React.MouseEvent,
               (['filter', 'envelope', 'delay', 'reverb', 'drive', 'synthVoice', 'notePattern', 'drumPattern'] as PatchNodeType[]).map((type) => ({
-                label: `Add ${NODE_TEMPLATES[type].label}`,
+                label: tr('Add {0}', tr(NODE_TEMPLATES[type].label)),
                 run: () => addChecked(type, at),
               })),
             );

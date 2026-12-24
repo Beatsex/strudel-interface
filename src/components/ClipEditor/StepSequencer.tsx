@@ -19,14 +19,15 @@ import { hintProps } from '../../tooltips';
 import { droppedSample, isSampleDrag } from '../Browser/dnd';
 import { StepPicker } from './StepPicker';
 import { useContextMenu } from '../ContextMenu';
+import { tr } from '../../i18n';
 
 /** 100% → 75% → 50% → 25% → back to 100% (mini-notation `?`). */
 const nextChance = (current: number) => (current > 0.8 ? 0.75 : current > 0.6 ? 0.5 : current > 0.3 ? 0.25 : 1);
 
 /** Lane volume knob: drag up/down, arrow keys, double-click resets to full. */
 const LaneKnob: React.FC<{ value: number; label: string; onChange: (v: number) => void }> = ({ value, label, onChange }) => {
-  const hint = hintProps(`${label} lane volume`, { shortcut: 'Drag, double-click = reset' });
-  const setHintValue = () => useHintStore.getState().setHint({ label: `${label} lane volume`, value: `${Math.round(value * 100)}%`, shortcut: 'Drag, double-click = reset' });
+  const hint = hintProps(tr('{0} lane volume', label), { shortcut: tr('Drag, double-click = reset') });
+  const setHintValue = () => useHintStore.getState().setHint({ label: tr('{0} lane volume', label), value: `${Math.round(value * 100)}%`, shortcut: tr('Drag, double-click = reset') });
   const drag = useRef<{ y: number; v: number } | null>(null);
   const [showValue, setShowValue] = useState(false);
   const set = (v: number) => onChange(Math.round(Math.max(0, Math.min(1, v)) * 100) / 100);
@@ -35,12 +36,12 @@ const LaneKnob: React.FC<{ value: number; label: string; onChange: (v: number) =
     <div
       role="slider"
       tabIndex={0}
-      aria-label={`${label} volume`}
+      aria-label={tr('{0} volume', label)}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(value * 100)}
       aria-valuetext={`${Math.round(value * 100)}%`}
-      title={`Volume ${Math.round(value * 100)}%. Drag up or down, double-click to reset.`}
+      title={tr('Volume {0}%. Drag up or down, double-click to reset.', Math.round(value * 100))}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         drag.current = { y: e.clientY, v: value };
@@ -168,9 +169,9 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
         cycleChance(laneId, stepIdx);
         // The pointer stays on the pad, so refresh the hint bar ourselves
         useHintStore.getState().setHint({
-          label: `${lane?.sound ?? ''}, step ${stepIdx + 1}`,
-          value: `${Math.round(next * 100)}% chance`,
-          shortcut: 'Drag to paint, right-drag to erase, Alt+click for chance',
+          label: tr('{0}, step {1}', lane?.sound ?? '', stepIdx + 1),
+          value: tr('{0}% chance', Math.round(next * 100)),
+          shortcut: tr('Drag to paint, right-drag to erase, Alt+click for chance'),
           tone: 'active',
         });
       }
@@ -221,8 +222,8 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
     const target = lane?.id ?? 'new';
     const describe = (step: number | null) =>
       useHintStore.getState().setHint({
-        label: lane ? `Replace ${lane.sound}` : 'Add a lane with this sample',
-        value: step !== null ? `hit on step ${step + 1}` : !lane || lane.steps.length === 0 ? 'hit on step 1' : 'keeps its hits',
+        label: lane ? tr('Replace {0}', lane.sound) : tr('Add a lane with this sample'),
+        value: step !== null ? tr('hit on step {0}', step + 1) : !lane || lane.steps.length === 0 ? tr('hit on step 1') : tr('keeps its hits'),
         tone: 'active',
       });
     return {
@@ -275,9 +276,9 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
     const merged = hits(from.lanes) - hits(drumLanes);
     updateClipGrid(track.id, clip.id, (prev) => ({ ...prev, stepsPerBar: next.stepsPerBar, dotted: next.dotted, drumLanes }));
     useHintStore.getState().setHint({
-      label: `Step length ${describeResolution(next).label}`,
-      value: merged > 0 ? `${merged} ${merged === 1 ? 'hit' : 'hits'} merged` : `${next.stepsPerBar} per bar`,
-      shortcut: merged > 0 ? 'Pick a finer step to get them back' : undefined,
+      label: tr('Step length {0}', tr(describeResolution(next).label)),
+      value: merged > 0 ? merged === 1 ? tr('1 hit merged') : tr('{0} hits merged', merged) : tr('{0} per bar', next.stepsPerBar),
+      shortcut: merged > 0 ? tr('Pick a finer step to get them back') : undefined,
       tone: merged > 0 ? 'warn' : 'active',
     });
   };
@@ -318,20 +319,20 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
           <button
             type="button"
             onClick={() => handleAddLane()}
-            {...hintProps('Add a drum lane')}
+            {...hintProps(tr('Add a drum lane'))}
             className="studio-btn flex items-center gap-1 px-2 py-1 rounded text-[10px] font-medium text-zinc-200 cursor-pointer"
           >
             <Plus className="w-3 h-3 text-amber-400" />
-            Add Lane
+            {tr('Add Lane')}
           </button>
           <select
-            aria-label="Add synth lane"
+            aria-label={tr('Add synth lane')}
             value=""
             onChange={(e) => e.target.value && handleAddSynthLane(e.target.value)}
-            {...hintProps('Add a synth lane', { shortcut: 'Pick a waveform; the lane opens in the piano roll' })}
+            {...hintProps(tr('Add a synth lane'), { shortcut: tr('Pick a waveform; the lane opens in the piano roll') })}
             className="studio-well border border-white/12 text-[10px] text-zinc-200 rounded px-1.5 py-1 focus:outline-none focus:border-amber-400/70 cursor-pointer"
           >
-            <option value="">+ Synth lane</option>
+            <option value="">{tr('+ Synth lane')}</option>
             {LANE_SYNTHS.map((w) => (
               <option key={w} value={w} className="bg-[var(--surface-2)] text-zinc-100">
                 {w}
@@ -341,10 +342,10 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
           <button
             type="button"
             onClick={handleClear}
-            {...hintProps('Clear every step in this bar', { tone: 'warn' })}
+            {...hintProps(tr('Clear every step in this bar'), { tone: 'warn' })}
             className="studio-btn px-2 py-1 rounded text-[10px] font-medium text-zinc-300 hover:text-rose-200 cursor-pointer"
           >
-            Clear
+            {tr('Clear')}
           </button>
         </div>
       </div>
@@ -358,7 +359,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
           {/* Step header numbers */}
           <div className="flex items-center gap-2">
             <div className="sticky left-0 z-10 bg-[var(--surface-well)] w-[248px] shrink-0 text-[10px] text-zinc-500 pl-1">
-              Sound
+              {tr('Sound')}
             </div>
             <div
               className={`flex-1 grid ${gap}`}
@@ -395,16 +396,16 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                 className={`flex items-center gap-2 rounded ${lane.muted ? 'opacity-50' : ''} ${dropTarget?.startsWith(`${lane.id}:`) ? 'ring-2 ring-amber-400/70 bg-amber-400/10' : ''}`}
                 onContextMenu={(e) =>
                   contextMenu.open(e, [
-                    { label: 'Open in piano roll', run: () => onOpenLane(lane.id) },
-                    { label: lane.muted ? 'Unmute' : 'Mute', run: () => patchLane(lane.id, { muted: !lane.muted }) },
+                    { label: tr('Open in piano roll'), run: () => onOpenLane(lane.id) },
+                    { label: lane.muted ? tr('Unmute') : tr('Mute'), run: () => patchLane(lane.id, { muted: !lane.muted }) },
                     ...(drumSources.length > 1
                       ? drumSources.map((n) => ({
-                          label: `Play through ${n.label}${sourceOf(lane) === n ? ' ✓' : ''}`,
+                          label: tr('Play through {0}{1}', n.label, sourceOf(lane) === n ? ' ✓' : ''),
                           run: () => patchLane(lane.id, { source: n.id }),
                         }))
                       : []),
                     {
-                      label: 'Remove lane',
+                      label: tr('Remove lane'),
                       danger: true,
                       disabled: grid.drumLanes.length <= 1,
                       run: () => handleRemoveLane(lane.id),
@@ -418,9 +419,9 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                     type="button"
                     aria-label={`${lane.muted ? 'Unmute' : 'Mute'} ${lane.sound}`}
                     aria-pressed={!lane.muted}
-                    title={lane.muted ? 'Lane muted. Click to unmute.' : 'Lane on. Click to mute.'}
+                    title={lane.muted ? tr('Lane muted. Click to unmute.') : tr('Lane on. Click to mute.')}
                     onClick={() => patchLane(lane.id, { muted: !lane.muted })}
-                    {...hintProps(`${lane.sound} lane`, { value: lane.muted ? 'muted' : 'on', shortcut: 'Click = mute', tone: lane.muted ? 'warn' : 'active' })}
+                    {...hintProps(tr('{0} lane', lane.sound), { value: lane.muted ? tr('muted') : tr('on'), shortcut: tr('Click = mute'), tone: lane.muted ? 'warn' : 'active' })}
                     className="w-6 h-6 shrink-0 flex items-center justify-center cursor-pointer"
                   >
                     <span className={`w-2.5 h-2.5 rounded-full ${lane.muted ? 'bg-zinc-600/60' : 'bg-emerald-400'}`} />
@@ -428,10 +429,10 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                   <LaneKnob value={lane.gain ?? 1} label={lane.sound} onChange={(gain) => patchLane(lane.id, { gain })} />
                   <button
                     type="button"
-                    aria-label={`Audition ${lane.sound}`}
+                    aria-label={tr('Audition {0}', lane.sound)}
                     onClick={() => auditionSound(lane)}
-                    {...hintProps(`Audition ${lane.sound}`)}
-                    title={`Audition "${lane.sound}"`}
+                    {...hintProps(tr('Audition {0}', lane.sound))}
+                    title={tr('Audition "{0}"', lane.sound)}
                     className="studio-btn p-1.5 rounded text-zinc-300 hover:text-amber-300 cursor-pointer shrink-0"
                   >
                     <Volume2 className="w-3 h-3" />
@@ -439,20 +440,20 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                   <input
                     type="text"
                     value={lane.sound}
-                    aria-label="Drum sound token"
+                    aria-label={tr('Drum sound token')}
                     onChange={(e) => handleRenameLane(lane.id, e.target.value)}
-                    placeholder="bd or hh|oh"
-                    {...hintProps('Lane sound', { shortcut: 'Use | for a random choice, e.g. hh|oh' })}
-                    title={`${lane.sound}${drumSources.length > 1 ? `, through ${sourceOf(lane)?.label}` : ''}. Use | for a random choice per hit, e.g. hh|oh`}
+                    placeholder={tr('bd or hh|oh')}
+                    {...hintProps(tr('Lane sound'), { shortcut: tr('Use | for a random choice, e.g. hh|oh') })}
+                    title={tr('{0}{1}. Use | for a random choice per hit, e.g. hh|oh', lane.sound, drumSources.length > 1 ? tr(', through {0}', sourceOf(lane)?.label) : '')}
                     className="w-full studio-well border border-white/10 rounded px-2 py-1.5 font-mono text-[11px] text-zinc-100 focus:outline-none focus:border-amber-400/70"
                   />
                   <button
                     type="button"
-                    aria-label={`Open ${lane.sound} in piano roll`}
+                    aria-label={tr('Open {0} in piano roll', lane.sound)}
                     data-lane-piano={lane.id}
-                    title="Edit pitch and length in the piano roll"
+                    title={tr('Edit pitch and length in the piano roll')}
                     onClick={() => onOpenLane(lane.id)}
-                    {...hintProps(`${lane.sound}: pitch and length in the piano roll`)}
+                    {...hintProps(tr('{0}: pitch and length in the piano roll', lane.sound))}
                     className="studio-btn p-1.5 rounded text-zinc-300 hover:text-amber-300 cursor-pointer shrink-0"
                   >
                     <Piano className="w-3 h-3" />
@@ -461,8 +462,8 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                     <button
                       type="button"
                       onClick={() => handleRemoveLane(lane.id)}
-                      title="Remove lane"
-                      {...hintProps(`Remove ${lane.sound} lane`, { tone: 'warn' })}
+                      title={tr('Remove lane')}
+                      {...hintProps(tr('Remove {0} lane', lane.sound), { tone: 'warn' })}
                       className="p-1.5 rounded text-zinc-500 hover:text-rose-400 hover:bg-rose-500/15 cursor-pointer"
                     >
                       <Trash2 className="w-3 h-3" />
@@ -482,9 +483,9 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                     const isDropPad = dropTarget === `${lane.id}:${stepIdx}`;
                     const beatAlt = beatOf(stepIdx) % 2 === 1;
                     const groupStart = stepIdx > 0 && opensBeat(stepIdx);
-                    const stepHint = hintProps(`${lane.sound}, step ${stepIdx + 1}`, {
-                      value: isActive ? `${Math.round(chance * 100)}% chance` : 'off',
-                      shortcut: 'Drag to paint, right-drag to erase, Alt+click for chance',
+                    const stepHint = hintProps(tr('{0}, step {1}', lane.sound, stepIdx + 1), {
+                      value: isActive ? tr('{0}% chance', Math.round(chance * 100)) : tr('off'),
+                      shortcut: tr('Drag to paint, right-drag to erase, Alt+click for chance'),
                       tone: isActive ? 'active' : 'default',
                     });
 
@@ -492,7 +493,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                       <button
                         key={stepIdx}
                         type="button"
-                        aria-label={`${lane.sound} step ${stepIdx + 1}${chance < 1 ? ` (${Math.round(chance * 100)}% chance)` : ''}`}
+                        aria-label={tr('{0} step {1}{2}', lane.sound, stepIdx + 1, chance < 1 ? tr(' ({0}% chance)', Math.round(chance * 100)) : '')}
                         aria-pressed={isActive}
                         data-pad={`${laneIdx}:${stepIdx}`}
                         tabIndex={stepIdx === 0 ? 0 : -1}

@@ -6,6 +6,7 @@ import { decodeShareCode, readAutosave, readShareCodeFromUrl, writeAutosave } fr
 import { installWebMidiBridge } from './platform/webMidiBridge';
 import { restoreTheme } from './theme';
 import './index.css';
+import { restoreLanguage, tr } from './i18n';
 
 restoreTheme();
 
@@ -16,7 +17,7 @@ const shareCode = readShareCodeFromUrl();
 if (shareCode) {
   void decodeShareCode(shareCode).then((doc) => {
     if (doc) useProjectStore.getState().importProject(doc);
-    else alert('This share link is broken or not a Strudel Interface song.');
+    else alert(tr('This share link is broken or not a Strudel Interface song.'));
     history.replaceState(null, '', window.location.pathname + window.location.search);
   });
 }
@@ -30,8 +31,10 @@ useProjectStore.subscribe((state, prev) => {
 
 installWebMidiBridge();
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
+void restoreLanguage().then(() =>
+  ReactDOM.createRoot(document.getElementById('root')!).render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>,
+  ),
 );

@@ -3,6 +3,7 @@ import { saveFile } from '../../platform/saveFile';
 import { AlertCircle, AlertTriangle, Check, Copy, Download, ExternalLink } from 'lucide-react';
 import { buildStrudelUrl } from '../../compiler/compileProject';
 import { OutputPanel } from './OutputPanel';
+import { tr } from '../../i18n';
 
 interface CodeInspectorDrawerProps {
   projectName: string;
@@ -42,14 +43,14 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
   const handleDownload = () => {
     const slug = projectName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'pattern';
     const blob = new Blob([cleanCode], { type: 'text/javascript;charset=utf-8' });
-    saveFile(blob, `${slug}.strudel.js`, [{ name: 'Strudel code', extensions: ['js'] }]).catch((err) =>
+    saveFile(blob, `${slug}.strudel.js`, [{ name: tr('Strudel code'), extensions: ['js'] }]).catch((err) =>
       console.error('[saveFile] could not save code', err),
     );
   };
 
   return (
     <aside
-      aria-label="Compiled Strudel Code Inspector"
+      aria-label={tr('Compiled Strudel Code Inspector')}
       className="flex-1 min-w-0 bg-[var(--surface-well)] flex flex-col min-h-0"
     >
       {/* Header */}
@@ -64,7 +65,7 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
                 : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
-            Code
+            {tr('Code')}
           </button>
           <button
             type="button"
@@ -75,7 +76,7 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
                 : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
-            Runtime
+            {tr('Runtime')}
           </button>
           <button
             type="button"
@@ -86,7 +87,7 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
                 : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
-            Output
+            {tr('Output')}
           </button>
         </div>
 
@@ -95,17 +96,17 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
             id="copy-strudel-btn"
             type="button"
             onClick={handleCopy}
-            title="Copy compiled Strudel code"
+            title={tr('Copy compiled Strudel code')}
             className="studio-btn flex items-center gap-1 px-2 py-1 rounded text-[10px] font-medium text-zinc-200 cursor-pointer"
           >
             {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-            <span>{copied ? 'Copied' : 'Copy'}</span>
+            <span className="sr-only">{copied ? tr('Copied') : tr('Copy')}</span>
           </button>
           <button
             id="download-strudel-btn"
             type="button"
             onClick={handleDownload}
-            title="Download standalone .strudel.js file for strudel.cc"
+            title={tr('Download standalone .strudel.js file for strudel.cc')}
             className="studio-btn p-1 rounded text-zinc-200 cursor-pointer"
           >
             <Download className="w-3 h-3" />
@@ -115,11 +116,11 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
             href={strudelUrl}
             target="_blank"
             rel="noopener noreferrer"
-            title="Open standalone code directly in strudel.cc"
+            title={tr('Open standalone code directly in strudel.cc')}
             className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 transition-colors"
           >
             <ExternalLink className="w-3 h-3" />
-            <span>strudel.cc</span>
+            <span>{tr('strudel.cc')}</span>
           </a>
         </div>
       </div>
@@ -129,7 +130,7 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
         <div className="px-3 py-2 bg-rose-950/60 border-b border-rose-500/35 flex items-start gap-2 text-[11px] text-rose-200">
           <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />
           <div className="min-w-0">
-            <div className="font-semibold text-rose-300">Strudel Eval Error (previous pattern kept playing)</div>
+            <div className="font-semibold text-rose-300">{tr('Strudel Eval Error (previous pattern kept playing)')}</div>
             <div className="font-mono text-[10px] text-rose-200/90 break-words mt-0.5">
               {evalError}
             </div>
@@ -165,19 +166,19 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
       {/* Attribution Footer (AGPL-3.0 & Strudel FAQ compliance) */}
       <footer className="px-3 py-1.5 studio-chassis border-t border-transparent flex items-center justify-between text-[10px] text-zinc-500">
         <span>
-          Audio &amp; pattern engine:{' '}
+          {tr('Audio & pattern engine:')}{' '}
           <a
             href="https://strudel.cc"
             target="_blank"
             rel="noopener noreferrer"
             className="text-zinc-400 hover:text-amber-300 underline decoration-zinc-600"
           >
-            Strudel
+            {tr('Strudel')}
           </a>{' '}
-          (AGPL-3.0)
+          {tr('(AGPL-3.0)')}
         </span>
         <span className="font-mono tabular-nums">
-          {displayedCode.split('\n').length} lines
+          {displayedCode.split('\n').length} {tr('lines')}
         </span>
       </footer>
     </aside>

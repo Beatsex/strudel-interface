@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useContextMenu } from '../ContextMenu';
 import { useHintStore } from '../../store/useHintStore';
+import { tr } from '../../i18n';
 
 export interface KnobProps {
   label: string;
@@ -108,7 +109,7 @@ export const Knob: React.FC<KnobProps> = ({
     useHintStore.getState().setHint({
       label,
       value: format(v),
-      shortcut: 'Shift for fine steps, double-click to reset, right-click for the menu',
+      shortcut: tr('Shift for fine steps, double-click to reset, right-click for the menu'),
       tone,
     });
   const commit = (v: number, exact = false) => {
@@ -176,7 +177,7 @@ export const Knob: React.FC<KnobProps> = ({
       useHintStore.getState().setHint({
         label: k.label,
         value: k.format(next),
-        shortcut: 'Wheel or drag to turn, Shift for fine steps, double-click to reset',
+        shortcut: tr('Wheel or drag to turn, Shift for fine steps, double-click to reset'),
         tone: 'active',
       });
     };
@@ -207,7 +208,7 @@ export const Knob: React.FC<KnobProps> = ({
     return (
       <input
         autoFocus
-        aria-label={`${label} exact value`}
+        aria-label={tr('{0} exact value', label)}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => finishEdit(true)}
@@ -246,9 +247,9 @@ export const Knob: React.FC<KnobProps> = ({
         onContextMenu={(e) => {
           if (disabled) return;
           open(e, [
-            { label: 'Reset', disabled: defaultValue === undefined, run: reset },
-            { label: 'Type exact value…', run: startEdit },
-            ...(onMidiLearn ? [{ label: 'MIDI learn', run: onMidiLearn }] : []),
+            { label: tr('Reset'), disabled: defaultValue === undefined, run: reset },
+            { label: tr('Type exact value…'), run: startEdit },
+            ...(onMidiLearn ? [{ label: tr('MIDI learn'), run: onMidiLearn }] : []),
           ]);
         }}
         style={{ width: size, height: size, touchAction: 'none' }}

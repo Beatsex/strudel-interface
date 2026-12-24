@@ -3,6 +3,7 @@ import { Play, Radio, Square } from 'lucide-react';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { useProjectStore } from '../../store/useProjectStore';
 import { clipAtBar, useLiveStore, type LiveLaunch } from '../../store/useLiveStore';
+import { tr } from '../../i18n';
 
 /** Next bar line the scheduler has not queued yet, with ~0.3 s headroom for the re-eval. */
 function nextLaunchBar(cps: number): number {
@@ -46,7 +47,7 @@ export const SceneLaunchGrid: React.FC<{ isPlaying: boolean }> = ({ isPlaying })
   const stopAll = () => fire(Object.fromEntries(project.tracks.map((t) => [t.id, null])));
 
   return (
-    <section aria-label="Live performance" className="flex-1 min-h-0 flex flex-col studio-chassis select-none">
+    <section aria-label={tr('Live performance')} className="flex-1 min-h-0 flex flex-col studio-chassis select-none">
       <div className="h-9 shrink-0 px-3 border-b border-transparent flex items-center gap-3">
         <button
           type="button"
@@ -57,19 +58,19 @@ export const SceneLaunchGrid: React.FC<{ isPlaying: boolean }> = ({ isPlaying })
           }`}
         >
           <Radio className="w-3.5 h-3.5" />
-          {enabled ? 'Live mode on' : 'Live mode off'}
+          {enabled ? tr('Live mode on') : tr('Live mode off')}
         </button>
         <span className="text-[10px] text-zinc-400">
           {enabled
-            ? 'Playback follows the launched clips. Launches land on the next bar.'
-            : 'Playback follows the arrangement. Launch a clip to switch to live mode.'}
+            ? tr('Playback follows the launched clips. Launches land on the next bar.')
+            : tr('Playback follows the arrangement. Launch a clip to switch to live mode.')}
         </span>
         <button
           type="button"
           onClick={stopAll}
           className="ml-auto flex items-center gap-1 px-2 py-1 rounded text-[11px] border border-transparent text-zinc-300 hover:text-zinc-100 cursor-pointer"
         >
-          <Square className="w-3 h-3" /> Stop all
+          <Square className="w-3 h-3" /> {tr('Stop all')}
         </button>
       </div>
 
@@ -88,8 +89,8 @@ export const SceneLaunchGrid: React.FC<{ isPlaying: boolean }> = ({ isPlaying })
                       <span className="truncate flex-1">{track.name}</span>
                       <button
                         type="button"
-                        title={`Stop ${track.name} on the next bar`}
-                        aria-label={`Stop ${track.name}`}
+                        title={tr('Stop {0} on the next bar', track.name)}
+                        aria-label={tr('Stop {0}', track.name)}
                         disabled={!enabled || (playing === null && !pendingStop)}
                         onClick={() => fire({ [track.id]: null })}
                         className={`p-0.5 rounded cursor-pointer disabled:opacity-30 disabled:cursor-default ${
@@ -113,7 +114,7 @@ export const SceneLaunchGrid: React.FC<{ isPlaying: boolean }> = ({ isPlaying })
                     onClick={() => launchScene(row)}
                     className="w-full flex items-center gap-1 px-2 py-2 rounded text-[11px] font-semibold border border-transparent text-zinc-200 hover:bg-white/5 cursor-pointer"
                   >
-                    <Play className="w-3 h-3" /> Scene {row + 1}
+                    <Play className="w-3 h-3" /> {tr('Scene')} {row + 1}
                   </button>
                 </td>
                 {columns.map(({ track, clips }) => {
@@ -128,7 +129,7 @@ export const SceneLaunchGrid: React.FC<{ isPlaying: boolean }> = ({ isPlaying })
                         type="button"
                         onClick={() => fire({ [track.id]: clip.id })}
                         aria-pressed={isPlayingClip}
-                        title={isQueued ? 'Starts on the next bar' : `Launch ${clip.name}`}
+                        title={isQueued ? tr('Starts on the next bar') : tr('Launch {0}', clip.name)}
                         className={`w-full flex items-center gap-1.5 px-2 py-2 rounded text-[11px] text-left border cursor-pointer ${
                           isPlayingClip
                             ? 'bg-emerald-500/20 border-emerald-400/70 text-emerald-100'

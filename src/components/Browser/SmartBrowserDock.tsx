@@ -8,6 +8,7 @@ import { useProjectStore } from '../../store/useProjectStore';
 import { NODE_TEMPLATES, type NodeCategory, type PatchNodeType } from '../../types/project';
 import { hintProps } from '../../tooltips';
 import { SampleBrowser } from '../SamplesPopover';
+import { tr } from '../../i18n';
 
 type Tab = 'samples' | 'presets' | 'modules';
 const TABS: Array<{ id: Tab; label: string }> = [
@@ -30,7 +31,7 @@ const rowClass =
 const Section: React.FC<{ title: string; empty?: string; children: React.ReactNode[] }> = ({ title, empty, children }) => (
   <div className="flex flex-col gap-0.5">
     <div className="px-1 text-[10px] font-semibold text-zinc-400">{title}</div>
-    {children.length ? children : <div className="px-2 py-1 text-[10px] text-zinc-600">{empty ?? 'Nothing here yet'}</div>}
+    {children.length ? children : <div className="px-2 py-1 text-[10px] text-zinc-600">{empty ?? tr('Nothing here yet')}</div>}
   </div>
 );
 
@@ -74,32 +75,32 @@ const PresetsTab: React.FC = () => {
   const modules = user.filter((p) => p.kind === 'module' && match(p.name));
 
   const startProject = (id: string, name: string) => {
-    if (window.confirm(`Replace the current project with “${name}”? Ctrl+Z brings it back.`)) loadPreset(id);
+    if (window.confirm(tr('Replace the current project with “{0}”? Ctrl+Z brings it back.', name))) loadPreset(id);
   };
 
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-2" onPointerEnter={() => setUser(loadUserPresets())}>
-      <SearchBox value={query} onChange={setQuery} label="Filter presets" />
+      <SearchBox value={query} onChange={setQuery} label={tr('Filter presets')} />
       <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2.5">
-        <Section title="My track chains" empty="Save one from the patcher's Presets menu">
+        <Section title={tr('My track chains')} empty={tr("Save one from the patcher's Presets menu")}>
           {chains.map((p) =>
             p.kind === 'chain' ? (
-              <button key={p.id} type="button" onClick={() => addTrackFromChain(p)} {...hintProps(`${p.name}: add as a new track`)} className={rowClass}>
+              <button key={p.id} type="button" onClick={() => addTrackFromChain(p)} {...hintProps(tr('{0}: add as a new track', p.name))} className={rowClass}>
                 <Plus className="w-3 h-3 text-zinc-500 shrink-0" />
                 <span className="truncate flex-1">{p.name}</span>
-                <span className="text-[10px] text-zinc-500 shrink-0">{p.nodes.length} modules</span>
+                <span className="text-[10px] text-zinc-500 shrink-0">{p.nodes.length} {tr('modules')}</span>
               </button>
             ) : null,
           )}
         </Section>
-        <Section title="My modules" empty="Select a module in the patcher, then Presets > Save module">
+        <Section title={tr('My modules')} empty={tr('Select a module in the patcher, then Presets > Save module')}>
           {modules.map((p) =>
             p.kind === 'module' ? (
               <button
                 key={p.id}
                 type="button"
                 onClick={() => addNode(selectedTrackId, p.node.type, undefined, p.node)}
-                {...hintProps(`${p.name}: insert into the selected track`)}
+                {...hintProps(tr('{0}: insert into the selected track', p.name))}
                 className={rowClass}
               >
                 <Plus className="w-3 h-3 text-zinc-500 shrink-0" />
@@ -109,22 +110,22 @@ const PresetsTab: React.FC = () => {
             ) : null,
           )}
         </Section>
-        <Section title="Factory chains">
+        <Section title={tr('Factory chains')}>
           {FACTORY_CHAINS.filter((p) => match(p.name)).map((p) => (
-            <button key={p.id} type="button" onClick={() => addTrackFromChain(p)} {...hintProps(`${p.name}: add as a new track`)} className={rowClass}>
+            <button key={p.id} type="button" onClick={() => addTrackFromChain(p)} {...hintProps(tr('{0}: add as a new track', p.name))} className={rowClass}>
               <span className="w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: p.color }} />
               <span className="truncate flex-1">{p.name}</span>
-              <span className="text-[10px] text-zinc-500 shrink-0">{p.nodes.length} modules</span>
+              <span className="text-[10px] text-zinc-500 shrink-0">{p.nodes.length} {tr('modules')}</span>
             </button>
           ))}
         </Section>
-        <Section title="Genre starters">
+        <Section title={tr('Genre starters')}>
           {LIBRARY_PRESETS.filter((p) => match(p.name)).map((p) => (
             <button
               key={p.id}
               type="button"
               onClick={() => startProject(p.id, p.name)}
-              {...hintProps(`${p.name}: ${p.bpm} BPM, ${p.tracks.length} tracks`, { shortcut: 'Replaces the project', tone: 'warn' })}
+              {...hintProps(tr('{0}: {1} BPM, {2} tracks', p.name, p.bpm, p.tracks.length), { shortcut: tr('Replaces the project'), tone: 'warn' })}
               className={rowClass}
             >
               <Boxes className="w-3 h-3 text-amber-400 shrink-0" />
@@ -148,13 +149,13 @@ const ModulesTab: React.FC = () => {
 
   const voice = track?.nodes.find((n) => n.type === 'synthVoice');
   const types = (Object.keys(NODE_TEMPLATES) as PatchNodeType[]).filter(
-    (t) => t !== 'trackOut' && match(`${NODE_TEMPLATES[t].label} ${NODE_TEMPLATES[t].shortDesc}`),
+    (t) => t !== 'trackOut' && match(`${NODE_TEMPLATES[t].label} ${tr(NODE_TEMPLATES[t].label)} ${tr(NODE_TEMPLATES[t].shortDesc)}`),
   );
   const categories = [...new Set(types.map((t) => NODE_TEMPLATES[t].category))];
 
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-2">
-      <SearchBox value={query} onChange={setQuery} label="Filter modules" />
+      <SearchBox value={query} onChange={setQuery} label={tr('Filter modules')} />
       <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2.5">
         {categories.map((cat) => (
           <Section key={cat} title={CATEGORY_LABEL[cat] ?? cat}>
@@ -166,25 +167,25 @@ const ModulesTab: React.FC = () => {
                   type="button"
                   disabled={!track}
                   onClick={() => track && addNode(track.id, t)}
-                  {...hintProps(`${NODE_TEMPLATES[t].label}: ${NODE_TEMPLATES[t].shortDesc}`, { shortcut: track ? `Adds to ${track.name}` : undefined })}
+                  {...hintProps(`${tr(NODE_TEMPLATES[t].label)}: ${tr(NODE_TEMPLATES[t].shortDesc)}`, { shortcut: track ? tr('Adds to {0}', track.name) : undefined })}
                   className={`${rowClass} disabled:opacity-40`}
                 >
                   <Plus className="w-3 h-3 text-zinc-500 shrink-0" />
-                  <span className="truncate">{NODE_TEMPLATES[t].label}</span>
+                  <span className="truncate">{tr(NODE_TEMPLATES[t].label)}</span>
                 </button>
               ))}
           </Section>
         ))}
         {(!query || SYNTH_SOUNDS.some((s) => match(s.label))) && (
-          <Section title="Synth sounds" empty="">
+          <Section title={tr('Synth sounds')} empty="">
             {SYNTH_SOUNDS.filter((s) => match(s.label)).map((s) => (
               <button
                 key={s.label}
                 type="button"
                 disabled={!voice}
                 onClick={() => voice && track && updateNodeParam(track.id, voice.id, s.params, true)}
-                {...hintProps(`${s.label}: start the Synth Voice from this sound`, {
-                  shortcut: voice ? undefined : 'The selected track has no Synth Voice',
+                {...hintProps(tr('{0}: start the Synth Voice from this sound', s.label), {
+                  shortcut: voice ? undefined : tr('The selected track has no Synth Voice'),
                 })}
                 className={`${rowClass} disabled:opacity-40`}
               >
@@ -207,8 +208,8 @@ export const SmartBrowserDock: React.FC = () => {
   useEffect(() => strudelEngine.onSoundsChange(() => setReady((n) => n + 1)), []);
 
   return (
-    <aside aria-label="Browser" className="h-full w-full flex flex-col min-h-0 bg-[var(--surface-1)] select-none">
-      <div role="tablist" aria-label="Browser sections" className="shrink-0 h-8 flex items-stretch px-1.5 gap-0.5 border-b border-white/[0.06]">
+    <aside aria-label={tr('Browser')} className="h-full w-full flex flex-col min-h-0 bg-[var(--surface-1)] select-none">
+      <div role="tablist" aria-label={tr('Browser sections')} className="shrink-0 h-8 flex items-stretch px-1.5 gap-0.5 border-b border-white/[0.06]">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -220,7 +221,7 @@ export const SmartBrowserDock: React.FC = () => {
               tab === t.id ? 'text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
-            {t.label}
+            {tr(t.label)}
             {tab === t.id && <span className="absolute bottom-0 left-1 right-1 h-[2px] bg-amber-400" />}
           </button>
         ))}

@@ -7,6 +7,7 @@ import { strudelEngine } from '../engine/strudelEngine';
 import { startSampleDrag } from './Browser/dnd';
 import { useProjectStore } from '../store/useProjectStore';
 import { sanitizeSampleName, type CustomSampleSource } from '../types/project';
+import { tr, trNodes } from '../i18n';
 
 const EMPTY_SAMPLES: CustomSampleSource[] = [];
 // shortcut: renders the first matches only, add list virtualization if people need to scroll thousands
@@ -28,10 +29,10 @@ export const SampleBrowser: React.FC<{ dock?: boolean }> = ({ dock = false }) =>
     setLoadError('');
     try {
       if (!(await strudelEngine.loadSamplePacks())) {
-        setLoadError('Could not reach the GitHub sample packs. Check your connection and try again.');
+        setLoadError(tr('Could not reach the GitHub sample packs. Check your connection and try again.'));
       }
     } catch (err) {
-      setLoadError(`Audio could not start: ${err instanceof Error ? err.message : 'unknown error'}`);
+      setLoadError(tr('Audio could not start: {0}', err instanceof Error ? err.message : tr('unknown error')));
     } finally {
       setLoading(false);
     }
@@ -55,9 +56,9 @@ export const SampleBrowser: React.FC<{ dock?: boolean }> = ({ dock = false }) =>
   const copyName = async (name: string) => {
     try {
       await navigator.clipboard.writeText(name);
-      setCopied(`Copied “${name}”`);
+      setCopied(tr('Copied “{0}”', name));
     } catch {
-      setCopied('Could not copy, select the name instead');
+      setCopied(tr('Could not copy, select the name instead'));
     }
   };
 
@@ -65,7 +66,7 @@ export const SampleBrowser: React.FC<{ dock?: boolean }> = ({ dock = false }) =>
     return (
       <div className="flex items-center justify-between gap-2">
         <span role="status" className={`text-[11px] ${loadError ? 'text-rose-300' : 'text-zinc-400'}`}>
-          {loading ? 'Loading the GitHub sample packs…' : loadError || 'The GitHub sample packs load when audio starts.'}
+          {loading ? tr('Loading the GitHub sample packs…') : loadError || tr('The GitHub sample packs load when audio starts.')}
         </span>
         <button
           type="button"
@@ -73,7 +74,7 @@ export const SampleBrowser: React.FC<{ dock?: boolean }> = ({ dock = false }) =>
           onClick={() => void loadPacks()}
           className="studio-btn px-2.5 py-1.5 rounded text-[11px] font-medium text-zinc-100 disabled:opacity-45 cursor-pointer shrink-0"
         >
-          {loadError ? 'Try again' : 'Load packs'}
+          {loadError ? tr('Try again') : tr('Load packs')}
         </button>
       </div>
     );
@@ -82,7 +83,7 @@ export const SampleBrowser: React.FC<{ dock?: boolean }> = ({ dock = false }) =>
   return (
     <div className={`flex flex-col gap-1.5 ${dock ? 'flex-1 min-h-0' : ''}`}>
       <label htmlFor="sample-search-input" className="text-[10px] font-semibold text-zinc-400">
-        Browse {sounds.length.toLocaleString()} sounds
+        {tr('Browse')} {sounds.length.toLocaleString()} {tr('sounds')}
       </label>
       <div className="relative">
         <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-zinc-500" aria-hidden="true" />
@@ -91,24 +92,24 @@ export const SampleBrowser: React.FC<{ dock?: boolean }> = ({ dock = false }) =>
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search: kick, 909 hh, uzu…"
+          placeholder={tr('Search: kick, 909 hh, uzu…')}
           className="w-full studio-well border border-white/12 rounded pl-7 pr-2 py-1.5 text-[11px] text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-amber-400/70"
         />
       </div>
-      <ul className={`overflow-y-auto flex flex-col ${dock ? 'flex-1 min-h-0' : 'max-h-64'}`} aria-label="Sounds">
+      <ul className={`overflow-y-auto flex flex-col ${dock ? 'flex-1 min-h-0' : 'max-h-64'}`} aria-label={tr('Sounds')}>
         {matches.slice(0, MAX_RESULTS).map((snd) => (
           <li
             key={snd.name}
             draggable
             onDragStart={(e) => startSampleDrag(e, snd.name)}
             onClick={dock ? () => void strudelEngine.audition({ kind: 'drums', token: snd.name }) : undefined}
-            title={dock ? 'Click to audition, drag onto a step sequencer lane or a drum track' : 'Drag onto a step sequencer lane'}
+            title={dock ? tr('Click to audition, drag onto a step sequencer lane or a drum track') : tr('Drag onto a step sequencer lane')}
             className={`group flex items-center gap-1.5 px-1 py-0.5 rounded hover:bg-white/[0.04] ${dock ? 'cursor-pointer active:bg-white/[0.08]' : ''}`}
           >
             <button
               type="button"
-              aria-label={`Preview ${snd.name}`}
-              title="Preview"
+              aria-label={tr('Preview {0}', snd.name)}
+              title={tr('Preview')}
               onClick={(e) => {
                 e.stopPropagation();
                 void strudelEngine.audition({ kind: 'drums', token: snd.name });
@@ -120,13 +121,13 @@ export const SampleBrowser: React.FC<{ dock?: boolean }> = ({ dock = false }) =>
             <div className="min-w-0 flex-1">
               <div className="font-mono text-[11px] text-zinc-100 truncate">{snd.name}</div>
               <div className="text-[10px] text-zinc-400 truncate">
-                {snd.count} {snd.count === 1 ? 'sample' : 'samples'}, {snd.pack}
+                {snd.count} {snd.count === 1 ? tr('sample') : tr('samples')}, {snd.pack}
               </div>
             </div>
             <button
               type="button"
-              aria-label={`Copy name ${snd.name}`}
-              title="Copy name"
+              aria-label={tr('Copy name {0}', snd.name)}
+              title={tr('Copy name')}
               onClick={(e) => {
                 e.stopPropagation();
                 void copyName(snd.name);
@@ -137,10 +138,10 @@ export const SampleBrowser: React.FC<{ dock?: boolean }> = ({ dock = false }) =>
             </button>
           </li>
         ))}
-        {matches.length === 0 && <li className="px-1 py-2 text-[11px] text-zinc-400">No sound matches “{query}”.</li>}
+        {matches.length === 0 && <li className="px-1 py-2 text-[11px] text-zinc-400">{tr('No sound matches “{0}”.', query)}</li>}
       </ul>
       <div className="flex justify-between text-[10px] text-zinc-400">
-        <span>{matches.length > MAX_RESULTS ? `Showing ${MAX_RESULTS} of ${matches.length.toLocaleString()}, refine the search` : `${matches.length.toLocaleString()} shown`}</span>
+        <span>{matches.length > MAX_RESULTS ? tr('Showing {0} of {1}, refine the search', MAX_RESULTS, matches.length.toLocaleString()) : tr('{0} shown', matches.length.toLocaleString())}</span>
         <span role="status" aria-live="polite">{copied}</span>
       </div>
     </div>
@@ -168,7 +169,7 @@ export const SamplesPopover: React.FC = () => {
       addCustomSample({ kind: 'url', url: trimmed });
       setUrlInput('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load sample pack URL');
+      setError(err instanceof Error ? err.message : tr('Failed to load sample pack URL'));
     } finally {
       setBusy(false);
     }
@@ -183,7 +184,7 @@ export const SamplesPopover: React.FC = () => {
         filters: [{ name: 'Audio', extensions: ['wav', 'mp3', 'ogg', 'flac', 'm4a', 'aac', 'aif', 'aiff', 'webm'] }],
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not open audio files');
+      setError(err instanceof Error ? err.message : tr('Could not open audio files'));
       return;
     }
     if (files.length === 0) return;
@@ -206,7 +207,7 @@ export const SamplesPopover: React.FC = () => {
         addCustomSample({ kind: 'file', name, fileName: file.name, blobUrl });
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load local audio file');
+      setError(err instanceof Error ? err.message : tr('Failed to load local audio file'));
     } finally {
       setBusy(false);
     }
@@ -218,7 +219,7 @@ export const SamplesPopover: React.FC = () => {
         id="samples-toggle-btn"
         type="button"
         onClick={() => setOpen((o) => !o)}
-        title="Load custom Strudel sample packs or local audio files"
+        title={tr('Load custom Strudel sample packs or local audio files')}
         className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
           open || customSamples.length > 0
             ? 'bg-white/10 text-amber-300 border-white/20'
@@ -226,7 +227,7 @@ export const SamplesPopover: React.FC = () => {
         }`}
       >
         <FileAudio className="w-3.5 h-3.5" />
-        <span className="hidden xl:inline">Samples</span>
+        <span className="hidden xl:inline">{tr('Samples')}</span>
         {customSamples.length > 0 && (
           <span className="px-1 rounded bg-amber-500/20 text-[10px] font-mono text-amber-200 tabular-nums">
             {customSamples.length}
@@ -237,10 +238,10 @@ export const SamplesPopover: React.FC = () => {
       {open && (
         <div className="absolute right-0 top-10 z-50 w-[400px] rounded-lg studio-module border border-transparent p-3.5 flex flex-col gap-3 text-xs">
           <div className="flex items-center justify-between">
-            <span className="font-semibold text-zinc-100">Samples</span>
+            <span className="font-semibold text-zinc-100">{tr('Samples')}</span>
             <button
               type="button"
-              aria-label="Close samples"
+              aria-label={tr('Close samples')}
               onClick={() => setOpen(false)}
               className="p-0.5 rounded text-zinc-400 hover:text-white cursor-pointer"
             >
@@ -256,7 +257,7 @@ export const SamplesPopover: React.FC = () => {
               htmlFor="sample-pack-url-input"
               className="text-[10px] font-semibold text-zinc-400"
             >
-              Add a sample pack (GitHub repo or strudel.json URL)
+              {tr('Add a sample pack (GitHub repo or strudel.json URL)')}
             </label>
             <div className="flex items-center gap-1.5">
               <input
@@ -264,7 +265,7 @@ export const SamplesPopover: React.FC = () => {
                 type="text"
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
-                placeholder="github:user/repo, https://.../strudel.json, local:"
+                placeholder={tr('github:user/repo, https://.../strudel.json, local:')}
                 className="flex-1 studio-well border border-white/12 rounded px-2 py-1 font-mono text-[11px] text-amber-200 placeholder:text-zinc-500 focus:outline-none focus:border-amber-400/70"
               />
               <button
@@ -273,7 +274,7 @@ export const SamplesPopover: React.FC = () => {
                 className="flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 disabled:opacity-40 cursor-pointer"
               >
                 <Plus className="w-3 h-3" />
-                Load
+                {tr('Load')}
               </button>
             </div>
           </form>
@@ -281,9 +282,9 @@ export const SamplesPopover: React.FC = () => {
           {/* Local audio files upload */}
           <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-transparent">
             <div>
-              <div className="text-[11px] font-medium text-zinc-200">Your audio files</div>
+              <div className="text-[11px] font-medium text-zinc-200">{tr('Your audio files')}</div>
               <div className="text-[10px] text-zinc-400">
-                Plays immediately here as a Strudel sound name
+                {tr('Plays immediately here as a Strudel sound name')}
               </div>
             </div>
             <button
@@ -293,7 +294,7 @@ export const SamplesPopover: React.FC = () => {
               className="studio-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded text-[11px] font-medium text-zinc-100 disabled:opacity-45 cursor-pointer shrink-0"
             >
               <Upload className="w-3 h-3 text-emerald-400" />
-              Add Audio
+              {tr('Add Audio')}
             </button>
           </div>
 
@@ -322,9 +323,9 @@ export const SamplesPopover: React.FC = () => {
                     <div className="flex items-center gap-1.5 min-w-0">
                       <button
                         type="button"
-                        aria-label={`Audition ${s.name}`}
+                        aria-label={tr('Audition {0}', s.name)}
                         onClick={() => void strudelEngine.audition({ kind: 'drums', token: s.name })}
-                        title={`Audition "${s.name}"`}
+                        title={tr('Audition "{0}"', s.name)}
                         className="studio-btn p-1 rounded text-zinc-300 hover:text-amber-300 cursor-pointer shrink-0"
                       >
                         <Volume2 className="w-3 h-3" />
@@ -339,7 +340,7 @@ export const SamplesPopover: React.FC = () => {
                   )}
                   <button
                     type="button"
-                    aria-label="Remove custom sample"
+                    aria-label={tr('Remove custom sample')}
                     onClick={() => removeCustomSample(s.id)}
                     className="p-1 rounded text-zinc-500 hover:text-rose-400 cursor-pointer shrink-0"
                   >
@@ -350,8 +351,10 @@ export const SamplesPopover: React.FC = () => {
             </div>
           ) : (
             <div className="text-[10px] text-zinc-500 leading-relaxed pt-2 border-t border-transparent">
-              Use any loaded sample name directly in a Step Sequencer lane, Drum Pattern, or Note Pattern (e.g.{' '}
-              <code className="text-zinc-300">s(&quot;my_kick&quot;)</code>).
+              {trNodes(
+                'Use any loaded sample name directly in a Step Sequencer lane, Drum Pattern, or Note Pattern (e.g. {0}).',
+                <code className="text-zinc-300">s(&quot;my_kick&quot;)</code>,
+              )}
             </div>
           )}
         </div>

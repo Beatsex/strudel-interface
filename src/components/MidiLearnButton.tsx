@@ -11,6 +11,7 @@ import {
   unassign,
   type MidiMap,
 } from '../engine/midiLearn';
+import { tr } from '../i18n';
 
 /**
  * Transport button for MIDI learn. Learn mode: click a fader/knob, then turn a hardware knob.
@@ -36,7 +37,7 @@ export const MidiLearnButton: React.FC = () => {
   const startListening = async () => {
     if (stopRef.current) return true;
     if (!navigator.requestMIDIAccess) {
-      setError('This browser has no WebMIDI (use Chrome or Edge)');
+      setError(tr('This browser has no WebMIDI (use Chrome or Edge)'));
       return false;
     }
     try {
@@ -57,7 +58,7 @@ export const MidiLearnButton: React.FC = () => {
       return true;
     } catch (err) {
       // The desktop bridge rejects with the backend's message (e.g. no ALSA sequencer); a browser with a denied prompt gives none
-      setError(typeof err === 'string' && err ? `MIDI unavailable: ${err}` : 'MIDI access was denied');
+      setError(typeof err === 'string' && err ? tr('MIDI unavailable: {0}', err) : tr('MIDI access was denied'));
       return false;
     }
   };
@@ -116,9 +117,9 @@ export const MidiLearnButton: React.FC = () => {
     error ??
     (learning
       ? armed
-        ? 'Turn a knob on your controller (Delete unmaps, Esc exits)'
-        : 'Click a fader or module knob to map it (Esc exits)'
-      : `MIDI learn: map controller knobs to faders and knobs${count ? ` (${count} mapped)` : ''}`);
+        ? tr('Turn a knob on your controller (Delete unmaps, Esc exits)')
+        : tr('Click a fader or module knob to map it (Esc exits)')
+      : tr('MIDI learn: map controller knobs to faders and knobs') + (count ? tr(' ({0} mapped)', count) : ''));
 
   return (
     <>
@@ -138,7 +139,7 @@ export const MidiLearnButton: React.FC = () => {
         }`}
       >
         <Cable className="w-3.5 h-3.5" />
-        <span className="hidden xl:inline">{learning ? (armed ? 'Turn knob' : 'Learn') : 'MIDI'}</span>
+        <span className="hidden xl:inline">{learning ? (armed ? tr('Turn knob') : tr('Learn')) : tr('MIDI')}</span>
         {listening && count > 0 && !learning && (
           <span className="text-[10px] font-mono text-emerald-400 tabular-nums">{count}</span>
         )}

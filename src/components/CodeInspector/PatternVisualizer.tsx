@@ -3,6 +3,7 @@ import { drawPianoroll } from '@strudel/draw';
 import { getAnalyzerData } from '@strudel/webaudio';
 import { showHydra } from '../../engine/hydraView';
 import { strudelEngine } from '../../engine/strudelEngine';
+import { tr } from '../../i18n';
 
 export type VisualMode = 'pianoroll' | 'punchcard' | 'spectrum' | 'hydra';
 
@@ -144,7 +145,7 @@ export const PatternVisualizer: React.FC<PatternVisualizerProps> = ({ isPlaying,
               mode === m.value ? 'bg-white/12 text-amber-300' : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
-            {m.label}
+            {tr(m.label)}
           </button>
         ))}
       </div>
@@ -153,7 +154,7 @@ export const PatternVisualizer: React.FC<PatternVisualizerProps> = ({ isPlaying,
           <div ref={hydraHostRef} className="w-full h-full">
             {!hydraCode.trim() && (
               <div className="absolute inset-0 flex items-center justify-center p-3 text-center text-[10px] text-zinc-400">
-                Pick a sketch or write Hydra code below to see it here.
+                {tr('Pick a sketch or write Hydra code below to see it here.')}
               </div>
             )}
           </div>
@@ -162,22 +163,22 @@ export const PatternVisualizer: React.FC<PatternVisualizerProps> = ({ isPlaying,
         )}
         {!isPlaying && mode !== 'hydra' && (
           <div className="absolute inset-0 flex items-center justify-center text-[10px] text-zinc-500 pointer-events-none">
-            Press Play to see the pattern
+            {tr('Press Play to see the pattern')}
           </div>
         )}
       </div>
       {mode === 'hydra' && (
         <div className="flex items-start justify-between gap-2">
           <span role="status" className="text-[10px] text-rose-300 break-words min-w-0">
-            {hydraError && `Hydra: ${hydraError}`}
+            {hydraError && tr('Hydra: {0}', hydraError)}
           </span>
           <button
             type="button"
-            title="Esc leaves full screen"
+            title={tr('Esc leaves full screen')}
             onClick={() => void hydraHostRef.current?.requestFullscreen()}
             className="studio-btn shrink-0 px-2 py-0.5 rounded text-[10px] font-medium text-zinc-200 cursor-pointer"
           >
-            Full screen
+            {tr('Full screen')}
           </button>
         </div>
       )}
