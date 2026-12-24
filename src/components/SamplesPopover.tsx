@@ -194,12 +194,17 @@ export const SamplesPopover: React.FC = () => {
     setError(null);
     try {
       await strudelEngine.unlockAudio();
-      // A missing sample's name is free: adding its file again repairs it
-      const usedNames = new Set(
-        customSamples.flatMap((s) => (s.kind === 'file' && !missing.includes(s.id) ? [s.name] : [])),
-      );
+      const usedNames = new Set(customSamples.flatMap((s) => (s.kind === 'file' ? [s.name] : [])));
+      const lost = customSamples.flatMap((s) => (s.kind === 'file' && missing.includes(s.id) ? [s] : []));
       const notStored: string[] = [];
       for (const file of files) {
+        // Adding a missing sample's file again repairs it instead of adding a second one
+        const lostIdx = lost.findIndex((s) => s.fileName === file.name);
+        if (lostIdx >= 0) {
+          const [sample] = lost.splice(lostIdx, 1);
+          if (!(await addLocalSample(sample.name, file, sample.id))) notStored.push(file.name);
+          continue;
+        }
         const base = sanitizeSampleName(file.name);
         let name = base;
         let idx = 2;

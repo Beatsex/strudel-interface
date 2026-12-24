@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { strudelEngine } from '../engine/strudelEngine';
 import type { CustomSampleSource, ProjectDocument } from '../types/project';
+import { historyProjects } from './history';
 import { listSavedProjects } from './persistence';
 import { makeId, useProjectStore } from './useProjectStore';
 
@@ -10,6 +11,7 @@ import { makeId, useProjectStore } from './useProjectStore';
  */
 const DB = 'patchcycle.samples';
 const STORE = 'files';
+const LOCK = DB;
 
 type FileSample = Extract<CustomSampleSource, { kind: 'file' }>;
 
@@ -68,11 +70,9 @@ function sync(): void {
   strudelEngine.setLocalSounds(load());
 }
 
-/** Adds `file` to the open project, or gives a missing sample of that name its audio back. Resolves false if it could not be stored. */
-export async function addLocalSample(name: string, file: File): Promise<boolean> {
-  const missing = useMissingSamples.getState().ids;
-  const lost = fileSamples(useProjectStore.getState().project).find((s) => s.name === name && missing.includes(s.id));
-  const id = lost?.id ?? makeId('smp');
+/** Adds `file` to the open project, or gives the missing sample `lostId` its audio back. Resolves false if it could not be stored. */
+export async function addLocalSample(name: string, file: File, lostId?: string): Promise<boolean> {
+  const id = lostId ?? makeId('smp');
   urls.set(id, URL.createObjectURL(file));
   const stored = await withStore('readwrite', (store) => store.put(file, id)).then(
     () => true,
@@ -81,20 +81,21 @@ export async function addLocalSample(name: string, file: File): Promise<boolean>
       return false;
     },
   );
-  if (lost) sync();
+  if (lostId) sync();
   else useProjectStore.getState().addCustomSample({ id, kind: 'file', name, fileName: file.name });
   return stored;
 }
 
-function unused(ids: string[]): string[] {
-  const docs = [useProjectStore.getState().project, ...listSavedProjects().map((entry) => entry.doc)];
+/**
+ * Deletes the files among `ids` that neither the open project, a saved one nor one of `keep` uses. While another
+ * tab is open nothing is deleted, because its unsaved project may use them; the next start does it then.
+ */
+async function free(ids: string[], keep: ProjectDocument[] = []): Promise<void> {
+  const tabs = (await navigator.locks?.query())?.held?.filter((lock) => lock.name === LOCK).length;
+  if (tabs !== 1) return;
+  const docs = [useProjectStore.getState().project, ...listSavedProjects().map((entry) => entry.doc), ...keep];
   const used = new Set(docs.flatMap(fileSamples).map((s) => s.id));
-  return ids.filter((id) => !used.has(id));
-}
-
-/** Deletes the files among `ids` that neither the open nor any saved project uses. */
-async function free(ids: string[]): Promise<void> {
-  for (const id of unused(ids)) {
+  for (const id of ids.filter((i) => !used.has(i))) {
     const url = urls.get(id);
     if (url) URL.revokeObjectURL(url);
     urls.delete(id);
@@ -109,9 +110,9 @@ export function removeSample(id: string): void {
   void free([id]).catch(warn);
 }
 
-/** Call after deleting a saved project. */
+/** Call after deleting a saved project. What undo can still bring back stays until the next start. */
 export function freeSamplesOf(doc: ProjectDocument): void {
-  void free(fileSamples(doc).map((s) => s.id)).catch(warn);
+  void free(fileSamples(doc).map((s) => s.id), historyProjects()).catch(warn);
 }
 
 /** Loads the open project's files now and whenever its samples change; call once, after restoring the autosave. */
@@ -121,13 +122,13 @@ export function startLocalSamples(): void {
   });
   sync();
 
-  // A project replaced without saving leaves its files behind, so that undo can bring it back. They go at the next
-  // start, unless another tab is open: its unsaved project may use them. Each tab holds the lock to show that.
-  const LOCK = DB;
-  void navigator.locks
-    ?.request(LOCK, { ifAvailable: true }, async (lock) => {
-      if (lock) await free((await withStore('readonly', (store) => store.getAllKeys())).map(String));
-    })
-    .catch(warn)
-    .then(() => navigator.locks.request(LOCK, { mode: 'shared' }, () => new Promise(() => {})));
+  // Every open tab holds the lock, so that free() can count them
+  const { project: restored } = useProjectStore.getState();
+  void navigator.locks?.request(LOCK, { mode: 'shared' }, () => {
+    // A project replaced without saving left its files behind for undo. A share link may replace `restored` right now.
+    withStore('readonly', (store) => store.getAllKeys())
+      .then((keys) => free(keys.map(String), [restored]))
+      .catch(warn);
+    return new Promise(() => {});
+  });
 }

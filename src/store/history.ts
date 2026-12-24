@@ -66,6 +66,9 @@ export function redo() {
   restore(target);
 }
 
+/** Every project that undo or redo can bring back. */
+export const historyProjects = () => [...past, ...future].map((step) => step.project);
+
 /** Test helper. */
 export function clearHistory() {
   past = [];

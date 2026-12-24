@@ -4,6 +4,21 @@ import { stubNetwork, wavFile } from './stubNetwork';
 
 const tone = { name: 'My Tone.wav', mimeType: 'audio/wav', buffer: wavFile(true) };
 
+/** Empties the storage and restarts with a Project that plays `sample`, the name of files without Latin letters. */
+async function openToneProjectWithSamples(page: Page) {
+  await savedToAutosave(page);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const doc = JSON.parse(localStorage.getItem('patchcycle.autosave')!);
+        doc.tracks[0].clips[0].rawCode = 's("sample*4")';
+        localStorage.setItem('patchcycle.autosave', JSON.stringify(doc));
+        indexedDB.deleteDatabase('patchcycle.samples').onsuccess = () => resolve();
+      }),
+  );
+  await page.reload();
+}
+
 /** Opens a Project that plays nothing but `sound`. */
 async function openToneProject(page: Page, sound = 'my_tone') {
   await page.locator('#bpm-input').fill('121');
@@ -101,11 +116,26 @@ test('a saved Project brings its samples back until it is deleted', async ({ pag
   await page.getByTitle('Open "Tone"').click();
   await expectSound(page);
 
+  // Deleted while undo can still bring it back: the audio stays until the next start
+  const deleteTone = async () => {
+    page.once('dialog', (dialog) => void dialog.accept());
+    await page.locator('#projects-toggle-btn').click();
+    await page.getByRole('button', { name: 'Delete Tone' }).click();
+    await expect(page.getByText('No saved projects yet.')).toBeVisible();
+    await page.locator('#projects-toggle-btn').click();
+  };
   await page.locator('#preset-select').selectOption('new-empty');
-  page.once('dialog', (dialog) => void dialog.accept());
-  expect(await storedFiles(page)).toBe(1);
+  await deleteTone();
+  await page.locator('#undo-btn').click();
+  await expectSound(page);
+
   await page.locator('#projects-toggle-btn').click();
-  await page.getByRole('button', { name: 'Delete Tone' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.locator('#preset-select').selectOption('new-empty');
+  await savedToAutosave(page);
+  await page.reload();
+  expect(await storedFiles(page)).toBe(1);
+  await deleteTone();
   await expect.poll(() => storedFiles(page)).toBe(0);
 });
 
@@ -134,10 +164,15 @@ test('files of a replaced, unsaved Project go at the next start, but not while a
   await second.goto('/');
   await savedToAutosave(second);
   expect(await storedFiles(second)).toBe(1);
+  await page.locator('#undo-btn').click();
+  await savedToAutosave(page);
+  await second.reload(); // both tabs now have the Project open
+  await second.locator('#samples-toggle-btn').click();
+  await second.getByRole('button', { name: 'Remove custom sample' }).click();
+  await savedToAutosave(second);
+  expect(await storedFiles(second)).toBe(1);
   await second.close();
 
-  await page.locator('#preset-select').focus();
-  await page.getByRole('button', { name: /^Undo/ }).click();
   await expectSound(page);
   await page.locator('#preset-select').selectOption('new-empty');
   await savedToAutosave(page);
@@ -184,4 +219,41 @@ test('a file named like a kit sound replaces it, and the kit sound returns when 
   await page.locator('#samples-toggle-btn').click();
   await page.getByRole('button', { name: 'Remove custom sample' }).click();
   await expectSilence(page);
+});
+
+test('a share link that replaces the restored Project keeps its files for undo', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.locator('#projects-toggle-btn').click();
+  await page.getByRole('button', { name: 'Copy share link' }).click();
+  await expect(page.getByText(/Share link copied/)).toBeVisible();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  await addTone(page);
+  await savedToAutosave(page);
+
+  await page.goto('about:blank');
+  await page.goto(link);
+  await expect(page.locator('#undo-btn')).toBeEnabled();
+  await savedToAutosave(page);
+  await page.locator('#undo-btn').click();
+  await expectSound(page);
+});
+
+test('files added again go to the samples they came from', async ({ page }) => {
+  const other = { ...tone, name: 'снейр.wav', buffer: wavFile() };
+  await page.locator('#samples-toggle-btn').click();
+  for (const file of [{ ...tone, name: 'кик.wav' }, other]) {
+    await choose(page, 'button:has-text("Add Audio")', file);
+    await expect(page.getByText(file.name, { exact: true })).toBeVisible();
+  }
+  await openToneProjectWithSamples(page);
+  await page.locator('#samples-toggle-btn').click();
+  const missing = page.getByText('Audio missing. Add the file again.');
+  await expect(missing).toHaveCount(2);
+  await choose(page, 'button:has-text("Add Audio")', other);
+  await expect(missing).toHaveCount(1);
+  await expectSilence(page); // `sample` is the other file and still missing
+  await page.locator('#samples-toggle-btn').click();
+  await choose(page, 'button:has-text("Add Audio")', { ...tone, name: 'кик.wav' });
+  await expect(missing).toHaveCount(0);
+  await expectSound(page);
 });

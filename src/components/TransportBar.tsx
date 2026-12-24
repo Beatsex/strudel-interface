@@ -192,7 +192,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             id="export-json-btn"
             type="button"
             onClick={handleExportJson}
-            title={[tr('Save project JSON'), hasLocalFiles && tr('Local audio files stay in this browser. Share links and exported JSON leave the audio out.')].filter(Boolean).join('. ')}
+            title={[tr('Save project JSON'), hasLocalFiles && tr('Local audio files are kept in this browser with saved projects. Share links and exported JSON leave the audio out.')].filter(Boolean).join('. ')}
             aria-label={tr('Save project JSON')}
             className="studio-btn p-1.5 rounded text-zinc-300 hover:text-white cursor-pointer"
           >

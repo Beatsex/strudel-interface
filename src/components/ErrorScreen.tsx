@@ -4,6 +4,7 @@ import { tr } from '../i18n';
 import { saveProjectFile } from '../platform/saveProjectFile';
 import { writeAutosave } from '../store/persistence';
 import { useProjectStore } from '../store/useProjectStore';
+import { LocalFilesNote } from './LocalFilesNote';
 
 const BUTTON = 'studio-btn px-3 py-1.5 rounded text-xs font-medium text-zinc-100 cursor-pointer';
 
@@ -39,6 +40,7 @@ export class ErrorScreen extends React.Component<React.PropsWithChildren, { erro
         <div role="alert" className="max-w-lg flex flex-col gap-4 text-sm">
           <h1 className="text-lg font-semibold">{tr('The interface has crashed')}</h1>
           <p>{tr('Your project is still here. Download it, then reload. If this screen comes back, start with an empty project.')}</p>
+          <LocalFilesNote />
           <pre className="studio-well rounded px-3 py-2 text-xs whitespace-pre-wrap break-words max-h-40 overflow-y-auto">
             {String(this.state.error)}
           </pre>

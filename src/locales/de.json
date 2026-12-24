@@ -523,7 +523,7 @@
   "Project name": "Projektname",
   "Save": "Speichern",
   "Copy share link": "Link zum Teilen kopieren",
-  "Local audio files stay in this browser. Share links and exported JSON leave the audio out.": "Lokale Audiodateien bleiben in diesem Browser. Links und exportiertes JSON enthalten die Audiodaten nicht.",
+  "Local audio files are kept in this browser with saved projects. Share links and exported JSON leave the audio out.": "Lokale Audiodateien bleiben zusammen mit gespeicherten Projekten in diesem Browser. Links und exportiertes JSON enthalten die Audiodaten nicht.",
   "No saved projects yet.": "Noch keine gespeicherten Projekte.",
   "Open \"{0}\"": "„{0}“ öffnen",
   "Delete {0}": "{0} löschen",

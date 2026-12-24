@@ -3,6 +3,7 @@ import { tr } from '../i18n';
 import { saveProjectFile } from '../platform/saveProjectFile';
 import { useProjectStore } from '../store/useProjectStore';
 import { useViewStore } from '../store/useViewStore';
+import { LocalFilesNote } from './LocalFilesNote';
 
 /** Shown from a failed autosave until the next one that works. */
 export const AutosaveWarning: React.FC = () => {
@@ -24,6 +25,7 @@ export const AutosaveWarning: React.FC = () => {
       <button type="button" onClick={download} className="studio-btn px-2 py-0.5 rounded font-medium text-zinc-100 cursor-pointer">
         {tr('Download project (JSON)')}
       </button>
+      <LocalFilesNote />
       {exportFailed && <span>{tr('Could not save project file')}</span>}
     </div>
   );

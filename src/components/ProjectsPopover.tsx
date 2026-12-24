@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { LocalFilesNote } from './LocalFilesNote';
 import { useDismiss, useMenu } from './useMenu';
 import { FolderOpen, Link2, Save, Trash2, X } from 'lucide-react';
 import { PRESET_PROJECTS } from '../store/presets';
@@ -64,8 +65,6 @@ export const ProjectsPopover: React.FC = () => {
     }
   };
 
-  const hasLocalFiles = (project.customSamples ?? []).some((s) => s.kind === 'file');
-
   return (
     <div ref={ref} className="relative">
       <button
@@ -125,11 +124,7 @@ export const ProjectsPopover: React.FC = () => {
             <Link2 className="w-3 h-3 text-amber-400" />
             {tr('Copy share link')}
           </button>
-          {hasLocalFiles && (
-            <div className="text-[10px] text-zinc-400">
-              {tr('Local audio files stay in this browser. Share links and exported JSON leave the audio out.')}
-            </div>
-          )}
+          <LocalFilesNote className="text-[10px] text-zinc-400" />
 
           {status && (
             <div
