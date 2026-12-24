@@ -88,7 +88,7 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
     {
       id: 'project.openFile',
       group: tr('Project'),
-      label: tr('Open project or import MIDI file…'),
+      label: tr('Open project, MIDI file or Live Set…'),
       shortcut: 'Mod+O',
       run: () =>
         void openProjectFile()

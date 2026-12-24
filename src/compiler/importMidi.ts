@@ -16,6 +16,8 @@ export interface MidiPart {
   /** General MIDI program, 0..127. */
   program: number;
   notes: MidiNote[];
+  /** Level, place and mute, where the file knows them. */
+  mixer?: { gain: number; pan: number; muted: boolean };
 }
 
 export interface MidiSong {
@@ -25,6 +27,8 @@ export interface MidiSong {
   /** The lower number of the time signature. */
   beatUnit: number;
   parts: MidiPart[];
+  /** What the file holds that the song does not, as finished sentences. */
+  lost?: string[];
 }
 
 const DRUM_CHANNEL = 9;
@@ -241,6 +245,7 @@ export function addMidiToProject(project: ProjectDocument, song: MidiSong, makeI
       nodes: [source, { ...out, position: { x: 420, y: 130 } }],
       edges: [{ id: makeId('e'), source: source.id, target: out.id }],
       clips,
+      ...(part.mixer ? { mixer: { ...base.mixer, ...part.mixer } } : {}),
     };
     next = { ...next, tracks: [...next.tracks, track] };
   }

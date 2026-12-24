@@ -224,8 +224,8 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             id="import-json-btn"
             type="button"
             onClick={handleImportJson}
-            title={tr('Open project JSON or import MIDI (adds tracks)')}
-            aria-label={tr('Open project or import MIDI')}
+            title={tr('Open project JSON, or add tracks from a MIDI file or Ableton Live Set')}
+            aria-label={tr('Open project, MIDI file or Live Set')}
             className="studio-btn p-1.5 rounded text-zinc-300 hover:text-white cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" />

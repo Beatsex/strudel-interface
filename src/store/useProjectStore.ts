@@ -56,6 +56,9 @@ interface ProjectStoreState {
   importProject: (doc: StoredProject) => void;
   storeSnapshot: (slot: SnapshotSlot, version: ProjectDocument) => void;
   importMidi: (song: MidiSong) => void;
+  /** What the last import could not take along; shown until dismissed. */
+  importNotes: string[];
+  dismissImportNotes: () => void;
   setBpm: (bpm: number) => void;
   setTimeSignature: (signature: TimeSignature) => void;
   setLoopRange: (start: number, end: number) => void;
@@ -152,10 +155,14 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
   loadPreset: (presetId) => set((state) => openProject(state, clonePreset(presetId))),
   newEmptyProject: () => set((state) => openProject(state, emptyProject())),
 
+  importNotes: [],
+  dismissImportNotes: () => set({ importNotes: [] }),
+
   importMidi: (song) =>
     set((state) => {
       const next = addMidiToProject(state.project, song, makeId);
-      return { ...openProject(state, next, state.snapshots), openId: state.openId, selectedTrackId: next.tracks[state.project.tracks.length]?.id ?? state.selectedTrackId };
+      const keptTempo = Math.round(song.bpm) === next.bpm ? [] : [`The open project keeps its tempo; the Live Set has ${Math.round(song.bpm)} BPM. Import into an empty project to take it over`];
+      return { ...openProject(state, next, state.snapshots), openId: state.openId, importNotes: song.lost ? [...keptTempo, ...song.lost] : [], selectedTrackId: next.tracks[state.project.tracks.length]?.id ?? state.selectedTrackId };
     }),
 
   importProject: ({ snapshots, ...doc }) =>

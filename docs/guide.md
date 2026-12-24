@@ -40,6 +40,12 @@ Browse and search the more than 1,300 sounds in the default sample packs, previe
 
 ![Sample browser searching for 909 sounds](screenshots/samples.png)
 
+## Bring in MIDI files and Live Sets
+
+Drop a MIDI file (`.mid`) or an Ableton Live Set (`.als`, Live 9 and later) anywhere in the window, or press Ctrl+O. Every part with notes becomes a track with clips you can edit, and Ctrl+Z takes them away again. An empty project also takes over the tempo and time signature.
+
+From a Live Set come the notes with their loops, track names, volume, pan and mute, including those of groups. The Arrangement counts; if it is empty, the Session scenes are placed one after another. Drum racks play the default kit by the names of their pads, and other tracks get a similar sound chosen by the track's name. Instruments, effects, sends, automation and audio clips stay in Live; a list shows what was left out after the import.
+
 ## Read and keep the code
 
 The Strudel panel shows the code for the whole project as you work. The selected clip's part is marked, and notes light up as they sound. Copy it, open it on strudel.cc, save projects in the browser (`Ctrl/Cmd+S`), or share a song as a link. The waveform button next to Save in the top bar exports the loop range as a WAV file.
