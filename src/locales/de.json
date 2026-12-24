@@ -788,5 +788,11 @@
   "sweep width as a multiple of the cutoff": "Breite des Durchlaufs als Vielfaches des Cutoffs",
   "punch, 0 is neutral": "Punch, 0 ist neutral",
   "tail, 0 is neutral": "Ausklang, 0 ist neutral",
-  "below 0.5 low-pass, 0.5 off, above high-pass": "unter 0,5 Tiefpass, 0,5 aus, darüber Hochpass"
+  "below 0.5 low-pass, 0.5 off, above high-pass": "unter 0,5 Tiefpass, 0,5 aus, darüber Hochpass",
+  "The interface has crashed": "Die Oberfläche ist abgestürzt",
+  "Your project is still here. Download it, then reload. If this screen comes back, start with an empty project.": "Dein Projekt ist noch da. Lade es herunter und lade dann die Seite neu. Erscheint diese Meldung wieder, beginne mit einem leeren Projekt.",
+  "Download project (JSON)": "Projekt herunterladen (JSON)",
+  "Reload": "Neu laden",
+  "Start with an empty project": "Mit leerem Projekt beginnen",
+  "This replaces the current project. Download it first if you want to keep it. Continue?": "Das ersetzt das aktuelle Projekt. Lade es vorher herunter, wenn du es behalten willst. Fortfahren?"
 }

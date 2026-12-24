@@ -807,5 +807,11 @@
   "sweep width as a multiple of the cutoff": "amplitud del barrido como múltiplo del corte",
   "punch, 0 is neutral": "pegada, 0 es neutro",
   "tail, 0 is neutral": "cola, 0 es neutro",
-  "below 0.5 low-pass, 0.5 off, above high-pass": "por debajo de 0,5 paso bajo, 0,5 sin efecto, por encima paso alto"
+  "below 0.5 low-pass, 0.5 off, above high-pass": "por debajo de 0,5 paso bajo, 0,5 sin efecto, por encima paso alto",
+  "The interface has crashed": "La interfaz ha fallado",
+  "Your project is still here. Download it, then reload. If this screen comes back, start with an empty project.": "Tu proyecto sigue aquí. Descárgalo y luego recarga la página. Si esta pantalla vuelve a aparecer, empieza con un proyecto vacío.",
+  "Download project (JSON)": "Descargar el proyecto (JSON)",
+  "Reload": "Recargar",
+  "Start with an empty project": "Empezar con un proyecto vacío",
+  "This replaces the current project. Download it first if you want to keep it. Continue?": "Esto reemplaza el proyecto actual. Descárgalo antes si quieres conservarlo. ¿Continuar?"
 }
