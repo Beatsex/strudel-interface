@@ -58,6 +58,8 @@ export async function renderWav({
   const lead = Math.round(0.05 * sampleRate);
   const offline = new OfflineAudioContext(2, lead + Math.ceil((seconds + tailSeconds) * sampleRate), sampleRate);
 
+  // superdough closes the context it replaces, but most browsers cannot close an offline one that has not finished
+  if (!(offline as { close?: unknown }).close) Object.assign(offline, { close: () => {} });
   setAudioContext(offline as unknown as AudioContext);
   setSuperdoughAudioController(new Controller(offline));
   try {
