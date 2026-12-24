@@ -11,6 +11,8 @@ Arrange clips, patch sounds and mix in dB. Every move becomes readable Strudel c
 [![Deploy](https://github.com/Beatsex/strudel-interface/actions/workflows/deploy.yml/badge.svg)](https://github.com/Beatsex/strudel-interface/actions/workflows/deploy.yml)
 [![License: AGPL v3+](https://img.shields.io/badge/license-AGPL--3.0--or--later-f59e0b)](LICENSE)
 
+**English** · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md) · [Français](docs/README.fr.md)
+
 ### [▶ Open Strudel Interface](https://beatsex.github.io/strudel-interface/)
 
 No install, no account.
