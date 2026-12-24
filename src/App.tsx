@@ -26,6 +26,7 @@ import { tr, useLanguage } from './i18n';
 export const App: React.FC = () => {
   const project = useProjectStore((s) => s.project);
   const selectedTrackId = useProjectStore((s) => s.selectedTrackId);
+  const selectedClipId = useProjectStore((s) => s.selectedClipId);
   const showCodeInspector = useProjectStore((s) => s.showCodeInspector);
   const showMixer = useProjectStore((s) => s.showMixer);
   const bottomTab = useProjectStore((s) => s.bottomTab);
@@ -319,6 +320,7 @@ export const App: React.FC = () => {
               <CodeInspectorDrawer
                 projectName={project.name}
                 cleanCode={compiled.cleanCode}
+                selectedClip={compiled.clipRanges.find((r) => r.trackId === selectedTrackId && r.clipId === selectedClipId)}
                 runtimeCode={compiled.runtimeCode}
                 warnings={compiled.warnings}
                 evalError={evalError}

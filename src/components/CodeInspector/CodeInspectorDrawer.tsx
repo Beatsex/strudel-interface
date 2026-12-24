@@ -1,13 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import { saveFile } from '../../platform/saveFile';
 import { AlertCircle, AlertTriangle, Check, Copy, Download, ExternalLink } from 'lucide-react';
-import { buildStrudelUrl } from '../../compiler/compileProject';
+import { buildStrudelUrl, type ClipRange } from '../../compiler/compileProject';
+import { CodeView } from './CodeView';
 import { OutputPanel } from './OutputPanel';
 import { tr } from '../../i18n';
 
 interface CodeInspectorDrawerProps {
   projectName: string;
   cleanCode: string;
+  /** The selected Clip's part of the clean code, if it has one. */
+  selectedClip?: ClipRange;
   runtimeCode: string;
   warnings: string[];
   evalError: string | null;
@@ -17,6 +20,7 @@ interface CodeInspectorDrawerProps {
 export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.memo(({
   projectName,
   cleanCode,
+  selectedClip,
   runtimeCode,
   warnings,
   evalError,
@@ -154,11 +158,7 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
           <OutputPanel isPlaying={isPlaying} />
         </div>
       ) : (
-        <div className="flex-1 overflow-auto p-3 studio-well">
-          <pre className="m-0 font-mono text-[11px] leading-relaxed text-zinc-200 whitespace-pre-wrap break-words">
-            {displayedCode}
-          </pre>
-        </div>
+        <CodeView key={viewMode} code={displayedCode} mark={viewMode === 'clean' ? selectedClip : undefined} />
       )}
 
       {/* Attribution Footer (AGPL-3.0 & Strudel FAQ compliance) */}

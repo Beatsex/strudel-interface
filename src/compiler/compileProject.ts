@@ -11,8 +11,37 @@ export interface CompiledTrackResult {
   hasCycle: boolean;
 }
 
+/** Where the code of a Clip stands, as offsets into the generated text. */
+export interface ClipRange {
+  trackId: string;
+  clipId: string;
+  start: number;
+  end: number;
+}
+
+/** Generated text and the Clips inside it; the offsets move along as more text is put around it. */
+export interface CodePiece {
+  code: string;
+  clips: ClipRange[];
+}
+
+const plain = (code: string): CodePiece => ({ code, clips: [] });
+
+const wrap = (before: string, piece: CodePiece, after: string): CodePiece => ({
+  code: before + piece.code + after,
+  clips: piece.clips.map((c) => ({ ...c, start: c.start + before.length, end: c.end + before.length })),
+});
+
+const join = (pieces: CodePiece[], separator: string): CodePiece =>
+  pieces.reduce((all, piece, i) => {
+    const next = wrap(all.code + (i ? separator : ''), piece, '');
+    return { code: next.code, clips: [...all.clips, ...next.clips] };
+  }, plain(''));
+
 export interface CompiledProjectResult {
   cleanCode: string;
+  /** The Clips in `cleanCode`; Clips outside the loop or hidden by another have no code. */
+  clipRanges: ClipRange[];
   runtimeCode: string;
   tracks: CompiledTrackResult[];
   /** Per-track expressions as exported (no UI gain/pan hooks or analyzers). */
@@ -32,7 +61,7 @@ function sanitizeComment(value: string): string {
 
 interface ArrangementSegment {
   lengthBars: number;
-  expression: string;
+  piece: CodePiece;
 }
 
 // The mixer strip appends .gain()/.pan() last, which overwrites any value the patch set itself
@@ -77,6 +106,11 @@ function compileClipExpression(
   return { expression: res.expression, hasCycle: res.hasCycle };
 }
 
+const clipPiece = (track: Track, clip: TimelineClip, code: string): CodePiece => ({
+  code,
+  clips: [{ trackId: track.id, clipId: clip.id, start: 0, end: code.length }],
+});
+
 /**
  * Slice a track's clips onto [windowStart, windowEnd), clamping overlaps cleanly
  * and inserting `silence` gaps where no clip is active.
@@ -97,16 +131,16 @@ function buildTrackSegments(
     .sort((a, b) => a.startBar - b.startBar);
 
   if (overlappingClips.length === 0) {
-    return { segments: [{ lengthBars: windowLength, expression: 'silence' }], hasCycle: false };
+    return { segments: [{ lengthBars: windowLength, piece: plain('silence') }], hasCycle: false };
   }
 
   const segments: ArrangementSegment[] = [];
   let cursor = windowStart;
 
-  const compileClipExpr = (clip: TimelineClip): string => {
+  const compileClipExpr = (clip: TimelineClip): CodePiece => {
     const res = compileClipExpression(track, clip, mode, warnings, orbits);
     if (res.hasCycle) hasCycle = true;
-    return res.expression;
+    return clipPiece(track, clip, res.expression);
   };
 
   for (const clip of overlappingClips) {
@@ -120,19 +154,19 @@ function buildTrackSegments(
     if (clipStart < cursor) {
       warnings.push(`Clip "${clip.name}" on "${track.name}" overlaps an earlier clip and was trimmed.`);
     } else if (clipStart > cursor) {
-      segments.push({ lengthBars: clipStart - cursor, expression: 'silence' });
+      segments.push({ lengthBars: clipStart - cursor, piece: plain('silence') });
     }
 
     const effectiveStart = Math.max(cursor, clipStart);
     const len = clipEnd - effectiveStart;
     if (len > 0) {
-      segments.push({ lengthBars: len, expression: compileClipExpr(clip) });
+      segments.push({ lengthBars: len, piece: compileClipExpr(clip) });
       cursor = clipEnd;
     }
   }
 
   if (cursor < windowEnd) {
-    segments.push({ lengthBars: windowEnd - cursor, expression: 'silence' });
+    segments.push({ lengthBars: windowEnd - cursor, piece: plain('silence') });
   }
 
   return { segments, hasCycle };
@@ -153,33 +187,35 @@ function liveTrackExpression(
   mode: CompileMode,
   warnings: string[],
   orbits?: OrbitPlan,
-): { expression: string; hasCycle: boolean } {
+): { piece: CodePiece; hasCycle: boolean } {
   let hasCycle = false;
-  const clipAt = (clipId: string | null, from: number): string => {
+  const silence = plain('silence');
+  const clipAt = (clipId: string | null, from: number): CodePiece => {
     const clip = clipId ? track.clips.find((c) => c.id === clipId) : undefined;
-    if (!clip) return 'silence';
+    if (!clip) return silence;
     const res = compileClipExpression(track, clip, mode, warnings, orbits);
     if (res.hasCycle) hasCycle = true;
-    if (res.expression === 'silence') return 'silence';
-    return from ? `(${res.expression}).late(${fmtNum(from)})` : res.expression;
+    if (res.expression === 'silence') return silence;
+    const piece = clipPiece(track, clip, res.expression);
+    return from ? wrap('(', piece, `).late(${fmtNum(from)})`) : piece;
   };
   const current = clipAt(slot?.clipId ?? null, slot?.from ?? 0);
-  if (!slot?.queued) return { expression: current, hasCycle };
+  if (!slot?.queued) return { piece: current, hasCycle };
 
   // Both sides live in one pattern, so the hand-over is sample-exact however late the eval lands
   const at = fmtNum(slot.queued.at);
   const next = clipAt(slot.queued.clipId, slot.queued.at);
-  const parts: string[] = [];
-  if (current !== 'silence') parts.push(`(${current}).filterWhen((t) => t < ${at})`);
-  if (next !== 'silence') parts.push(`(${next}).filterWhen((t) => t >= ${at})`);
-  const expression = parts.length === 0 ? 'silence' : parts.length === 1 ? parts[0] : `stack(${parts.join(', ')})`;
-  return { expression, hasCycle };
+  const parts: CodePiece[] = [];
+  if (current !== silence) parts.push(wrap('(', current, `).filterWhen((t) => t < ${at})`));
+  if (next !== silence) parts.push(wrap('(', next, `).filterWhen((t) => t >= ${at})`));
+  const piece = parts.length === 0 ? silence : parts.length === 1 ? parts[0] : wrap('stack(', join(parts, ', '), ')');
+  return { piece, hasCycle };
 }
 
-function arrangeSegments(segments: ArrangementSegment[]): string {
-  if (segments.length === 1) return segments[0].expression;
-  const entries = segments.map((s) => `  [${fmtNum(s.lengthBars)}, ${s.expression}]`).join(',\n');
-  return `arrange(\n${entries}\n)`;
+function arrangeSegments(segments: ArrangementSegment[]): CodePiece {
+  if (segments.length === 1) return segments[0].piece;
+  const entries = segments.map((s) => wrap(`  [${fmtNum(s.lengthBars)}, `, s.piece, ']'));
+  return wrap('arrange(\n', join(entries, ',\n'), '\n)');
 }
 
 const JS_RESERVED = new Set([
@@ -230,19 +266,16 @@ function outputChain(track: Track): string {
   return `.midichan(${ch}).midi(${port ? `'${escapeStr(port)}'` : ''})`;
 }
 
-function wrapMixerChain(expr: string, track: Track, mode: CompileMode, ownsOrbit: boolean): string {
-  if (expr === 'silence') {
-    return 'silence';
-  }
-  return wrapMixerChainInner(expr, track, mode, ownsOrbit) + outputChain(track);
+function wrapMixerChain(piece: CodePiece, track: Track, mode: CompileMode, ownsOrbit: boolean): CodePiece {
+  return piece.code === 'silence' ? piece : wrap('', piece, mixerChain(track, mode, ownsOrbit) + outputChain(track));
 }
 
 /** `ownsOrbit`: the patch already put `.orbit(n)` on its branches, and an outer one would overwrite them. */
-function wrapMixerChainInner(expr: string, track: Track, mode: CompileMode, ownsOrbit: boolean): string {
+function mixerChain(track: Track, mode: CompileMode, ownsOrbit: boolean): string {
   const orbit = ownsOrbit ? '' : `.orbit(${track.orbit})`;
 
   if (mode === 'clean') {
-    let out = expr;
+    let out = '';
     if (Math.abs(track.mixer.gain - 1) > 0.005) {
       out += `.gain(${fmtNum(track.mixer.gain)})`;
     }
@@ -256,11 +289,11 @@ function wrapMixerChainInner(expr: string, track: Track, mode: CompileMode, owns
   // Runtime mode: always attach live ref()-backed gain & pan plus orbit & analyser ID
   // so mute/solo/fader/pan changes take effect instantaneously with zero re-evaluation.
   const safeId = escapeStr(track.id);
-  return `${expr}.gain(uiGain('${safeId}', ${fmtNum(track.mixer.gain)})).pan(uiPan('${safeId}', ${fmtNum(track.mixer.pan)}))${orbit}.analyze('${safeId}')`;
+  return `.gain(uiGain('${safeId}', ${fmtNum(track.mixer.gain)})).pan(uiPan('${safeId}', ${fmtNum(track.mixer.pan)}))${orbit}.analyze('${safeId}')`;
 }
 
 function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: Record<string, LiveSlot>): {
-  code: string;
+  piece: CodePiece;
   tracks: CompiledTrackResult[];
   warnings: string[];
   loopLength: number;
@@ -301,46 +334,46 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: R
   };
 
   const trackResults: CompiledTrackResult[] = [];
-  const activeTrackBlocks: string[] = [];
+  const activeTrackBlocks: CodePiece[] = [];
   const usedLabels = new Set<string>();
 
   for (const track of project.tracks) {
     const trackWarnings = duckWarnings(track);
     const orbits = orbitPlanFor(track);
-    let arrangedExpr: string;
+    let arranged: CodePiece;
     let hasCycle: boolean;
     if (live) {
-      ({ expression: arrangedExpr, hasCycle } = liveTrackExpression(track, live[track.id], mode, trackWarnings, orbits));
+      ({ piece: arranged, hasCycle } = liveTrackExpression(track, live[track.id], mode, trackWarnings, orbits));
       warnings.push(...trackWarnings);
     } else {
       const built = buildTrackSegments(track, windowStart, windowEnd, mode, trackWarnings, orbits);
       warnings.push(...trackWarnings);
       hasCycle = built.hasCycle;
-      arrangedExpr = arrangeSegments(built.segments);
+      arranged = arrangeSegments(built.segments);
     }
 
 
-    const withMixer = wrapMixerChain(arrangedExpr, track, mode, Boolean(orbits));
+    const withMixer = wrapMixerChain(arranged, track, mode, Boolean(orbits));
 
     trackResults.push({
       trackId: track.id,
       trackName: track.name,
-      expression: withMixer,
+      expression: withMixer.code,
       warnings: trackWarnings,
       hasCycle,
     });
 
-    if (withMixer !== 'silence') {
+    if (withMixer.code !== 'silence') {
       if (mode === 'clean') {
         const label = makeUniqueTrackLabel(track, usedLabels, hasAnySolo);
         const visual = project.exportVisuals ? '._punchcard()' : '';
-        activeTrackBlocks.push(`${label}: ${withMixer}${visual}`);
+        activeTrackBlocks.push(wrap(`${label}: `, withMixer, visual));
       } else {
         const label = track.name
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, '_')
           .replace(/^_+|_+$/g, '') || track.id.replace(/[^a-z0-9_]+/gi, '_');
-        activeTrackBlocks.push(`  // ${sanitizeComment(track.name)} (orbit ${track.orbit})\n  ${withMixer} /* ${label} */`);
+        activeTrackBlocks.push(wrap(`  // ${sanitizeComment(track.name)} (orbit ${track.orbit})\n  `, withMixer, ` /* ${label} */`));
       }
     }
   }
@@ -373,19 +406,17 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: R
   }
   headerLines.push('');
 
-  let body: string;
+  let body: CodePiece;
   if (activeTrackBlocks.length === 0) {
-    body = 'silence';
+    body = plain('silence');
   } else if (mode === 'clean') {
-    body = activeTrackBlocks.join('\n\n');
-  } else if (activeTrackBlocks.length === 1) {
-    body = `stack(\n${activeTrackBlocks[0]}\n)`;
+    body = join(activeTrackBlocks, '\n\n');
   } else {
-    body = `stack(\n${activeTrackBlocks.join(',\n\n')}\n)`;
+    body = wrap('stack(\n', join(activeTrackBlocks, ',\n\n'), '\n)');
   }
 
   return {
-    code: `${headerLines.join('\n')}${body}\n`,
+    piece: wrap(headerLines.join('\n'), body, '\n'),
     tracks: trackResults,
     warnings,
     loopLength,
@@ -397,8 +428,9 @@ export function compileProject(project: ProjectDocument): CompiledProjectResult 
   const runtime = compileSingleMode(project, 'runtime');
 
   return {
-    cleanCode: clean.code,
-    runtimeCode: runtime.code,
+    cleanCode: clean.piece.code,
+    clipRanges: clean.piece.clips,
+    runtimeCode: runtime.piece.code,
     tracks: runtime.tracks,
     cleanTracks: clean.tracks,
     warnings: runtime.warnings,
@@ -408,7 +440,7 @@ export function compileProject(project: ProjectDocument): CompiledProjectResult 
 
 /** Runtime code for live performance mode: each track loops its launched clip instead of the arrangement. */
 export function compileLiveRuntime(project: ProjectDocument, slots: Record<string, LiveSlot>): string {
-  return compileSingleMode(project, 'runtime', slots).code;
+  return compileSingleMode(project, 'runtime', slots).piece.code;
 }
 
 /**
