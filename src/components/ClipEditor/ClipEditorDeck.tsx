@@ -212,12 +212,13 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
     updateClip(track.id, clip.id, { mode: 'grid', grid: nextGrid });
   };
 
-  const handleEjectToPattern = () => {
+  const handleEjectToPattern = async () => {
     if (!grid) return;
+    // await: the desktop app's confirm() returns a promise
     if (
       grid.kind === 'drums' &&
       grid.drumLanes.some((l) => isTunedLane(l) || l.source) &&
-      !window.confirm(tr('A pattern plays everything through one source. Pitch, length and separate sources of the lanes are lost. Continue?'))
+      !(await window.confirm(tr('A pattern plays everything through one source. Pitch, length and separate sources of the lanes are lost. Continue?')))
     )
       return;
     updateClip(track.id, clip.id, {

@@ -165,8 +165,9 @@ export const ProjectsPopover: React.FC = () => {
                 <button
                   type="button"
                   aria-label={tr('Delete {0}', entry.name)}
-                  onClick={() => {
-                    if (confirm(tr('Delete "{0}" from this browser?', entry.name))) setSaved(deleteSavedProject(entry.name));
+                  onClick={async () => {
+                    // await: the desktop app's confirm() returns a promise
+                    if (await confirm(tr('Delete "{0}" from this browser?', entry.name))) setSaved(deleteSavedProject(entry.name));
                   }}
                   className="p-1 rounded text-zinc-500 hover:text-rose-400 cursor-pointer shrink-0"
                 >

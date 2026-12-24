@@ -7,8 +7,9 @@ import { useProjectStore } from '../store/useProjectStore';
 
 const BUTTON = 'studio-btn px-3 py-1.5 rounded text-xs font-medium text-zinc-100 cursor-pointer';
 
-function startEmpty() {
-  if (!confirm(tr('This replaces the current project. Download it first if you want to keep it. Continue?'))) return;
+async function startEmpty() {
+  // await: the desktop app's confirm() returns a promise
+  if (!(await confirm(tr('This replaces the current project. Download it first if you want to keep it. Continue?')))) return;
   useProjectStore.getState().newEmptyProject();
   writeAutosave(useProjectStore.getState().project);
   location.reload();
@@ -52,7 +53,7 @@ export class ErrorScreen extends React.Component<React.PropsWithChildren, { erro
             <button type="button" onClick={() => location.reload()} className={BUTTON}>
               {tr('Reload')}
             </button>
-            <button type="button" onClick={startEmpty} className={BUTTON}>
+            <button type="button" onClick={() => void startEmpty()} className={BUTTON}>
               {tr('Start with an empty project')}
             </button>
           </div>

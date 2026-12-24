@@ -87,7 +87,16 @@ for (const [part, damage] of [
     await startEmpty.click();
     await expect(screen).toBeVisible();
 
-    page.once('dialog', (dialog) => void dialog.accept());
+    // In the desktop app the answer arrives as a promise
+    await page.evaluate(() => {
+      window.confirm = (async () => false) as unknown as typeof window.confirm;
+    });
+    await startEmpty.click();
+    await page.waitForTimeout(300);
+    expect(await page.evaluate((key) => localStorage.getItem(key), AUTOSAVE_KEY)).toContain('"bpm":97');
+    await page.evaluate(() => {
+      window.confirm = (async () => true) as unknown as typeof window.confirm;
+    });
     await startEmpty.click();
     await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
     await expect(page.locator('#preset-select')).toHaveValue('custom');
