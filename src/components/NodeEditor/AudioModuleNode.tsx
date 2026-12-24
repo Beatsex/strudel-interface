@@ -5,29 +5,26 @@ import { strudelEngine } from '../../engine/strudelEngine';
 import { SOURCE_TYPES } from '../../compiler/compileGraph';
 import { formatMeterDb, meterUnit } from '../../engine/meterMath';
 import { useTrackActivity, useTrackLevel } from '../../engine/useTrackTelemetry';
-import { formatSeconds } from '../../engine/units';
 import { useProjectStore } from '../../store/useProjectStore';
-import { MODULE_PARAMS, PARAM_REST, type ParamName } from '../../types/moduleParams';
+import { MODULE_PARAMS, PARAM_REST } from '../../types/moduleParams';
 import { DELAY_SOUNDS, REVERB_SOUNDS, SYNTH_SOUNDS, firstToken, voiceControls, voiceLabel } from './instruments';
-import { useTooltips } from '../../tooltips';
-import { Knob } from '../ui/Knob';
+import { ChoiceRow, ModContext, SliderRow, type ModContextValue } from './controls';
+import { ModulatorBody } from './ModulatorBody';
+import { PARAM_ROWS, ParamRows } from './ParamRows';
+import { targetOf } from '../../compiler/modulators';
+import { carriesSound } from '../../store/patchGraph';
 import { FilterCurveDisplay } from './visuals/FilterCurveDisplay';
-import { LfoBadgeDisplay } from './visuals/LfoBadgeDisplay';
 import { OscillatorAdsrDisplay } from './visuals/OscillatorAdsrDisplay';
 import { SoftClipperDisplay } from './visuals/SoftClipperDisplay';
 import {
   DELAY_SYNCS,
-  LFO_SHAPES,
   MOD_SHAPES,
   SHAPER_TYPES,
   NODE_TEMPLATES,
   type DelaySync,
-  type LfoShape,
   type NodeCategory,
   type NodeParamValues,
-  type ParamMod,
   type PatchNode,
-  type PatchNodeType,
 } from '../../types/project';
 import { tr, trNodes } from '../../i18n';
 
@@ -46,6 +43,7 @@ const CATEGORY_ACCENTS: Record<NodeCategory, string> = {
   combine: '#94a3b8',
   transform: '#f59e0b',
   fx: '#34d399',
+  mod: '#a78bfa',
   output: '#fb923c',
 };
 
@@ -173,68 +171,6 @@ const PreviewButton: React.FC<{ onPreview: () => void }> = ({ onPreview }) => (
 
 const VOWELS = ['', 'a', 'e', 'i', 'o', 'u', '<a e i o>'];
 
-interface ModContextValue {
-  type: PatchNodeType;
-  /** Owning module, so its sliders get a stable MIDI learn id. */
-  nodeId: string;
-  mods: Record<string, ParamMod>;
-  /** The module's starting values: what a knob returns to on double-click. */
-  defaults: NodeParamValues;
-  setMod: (key: string, mod: ParamMod | undefined) => void;
-}
-
-/** Lets any knob in a module attach an LFO without threading props through every row. */
-const ModContext = React.createContext<ModContextValue | null>(null);
-
-const numInputClass =
-  'nodrag nowheel w-full studio-well border border-white/10 rounded px-1 py-0.5 font-mono text-[10px] text-zinc-200 focus:outline-none focus:border-amber-400/70';
-
-const LfoEditor: React.FC<{ mod: ParamMod; onChange: (mod: ParamMod) => void }> = ({ mod, onChange }) => (
-  <div className="flex flex-col gap-1 pl-2">
-    <LfoBadgeDisplay mod={mod} onChange={onChange} />
-    <div className="grid grid-cols-4 gap-1">
-    <select
-      aria-label={tr('LFO shape')}
-      value={mod.shape}
-      onChange={(e) => onChange({ ...mod, shape: e.target.value as LfoShape })}
-      className={numInputClass}
-    >
-      {LFO_SHAPES.map((sh) => (
-        <option key={sh} value={sh} className="bg-[var(--surface-2)]">
-          {sh}
-        </option>
-      ))}
-    </select>
-    <input
-      aria-label={tr('LFO period in cycles')}
-      title={tr('Period in cycles')}
-      type="number"
-      min={0.25}
-      step={0.25}
-      value={mod.rate}
-      onChange={(e) => onChange({ ...mod, rate: Number(e.target.value) || 1 })}
-      className={numInputClass}
-    />
-    <input
-      aria-label={tr('LFO minimum')}
-      title={tr('Minimum')}
-      type="number"
-      value={mod.min}
-      onChange={(e) => onChange({ ...mod, min: Number(e.target.value) })}
-      className={numInputClass}
-    />
-    <input
-      aria-label={tr('LFO maximum')}
-      title={tr('Maximum')}
-      type="number"
-      value={mod.max}
-      onChange={(e) => onChange({ ...mod, max: Number(e.target.value) })}
-      className={numInputClass}
-    />
-    </div>
-  </div>
-);
-
 const BANK_OPTIONS = [
   { label: 'Default / Built-in', value: '' },
   { label: 'Roland TR-909', value: 'RolandTR909' },
@@ -248,72 +184,6 @@ const SCALE_ROOTS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb',
 const SCALE_MODES = ['minor', 'major', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'locrian', 'pentatonic', 'minor pentatonic', 'harmonic minor', 'melodic minor', 'blues', 'phrygian dominant', 'hirajoshi', 'whole tone', 'chromatic'];
 const DELAY_SYNC_OPTIONS = ['free', ...Object.keys(DELAY_SYNCS)] as DelaySync[];
 
-
-interface SliderRowProps {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  unit?: string;
-  /** Param name; when set, the knob can be modulated by an LFO. */
-  modKey?: ParamName;
-  /** Param name of a control that no LFO can drive; its hint and reset value come from it. */
-  param?: ParamName;
-  /** Plain-language explanation shown on hover. */
-  hint?: string;
-  /** Show a rotary knob instead of the slider. */
-  knob?: boolean;
-  /** Knob only: even travel per octave, for frequencies. */
-  log?: boolean;
-  onChange: (next: number) => void;
-}
-
-/** A knob's value; click it to type an exact one. */
-const ValueField: React.FC<{ label: string; value: number; min: number; max: number; text: string; onChange: (next: number) => void }> = ({
-  label,
-  value,
-  min,
-  max,
-  text,
-  onChange,
-}) => {
-  const [draft, setDraft] = React.useState<string | null>(null);
-  const finish = (apply: boolean) => {
-    const n = parseFloat((draft ?? '').replace(',', '.'));
-    if (apply && Number.isFinite(n)) onChange(Math.min(max, Math.max(min, n)));
-    setDraft(null);
-  };
-  if (draft === null) {
-    return (
-      <button
-        type="button"
-        aria-label={tr('{0}: {1}. Type an exact value', label, text)}
-        title={tr('Click to type a value')}
-        onClick={() => setDraft(String(value))}
-        className="nodrag px-1 -my-0.5 py-0.5 rounded font-mono text-zinc-200 tabular-nums cursor-text hover:bg-white/10"
-      >
-        {text}
-      </button>
-    );
-  }
-  return (
-    <input
-      autoFocus
-      aria-label={tr('{0} exact value', label)}
-      value={draft}
-      onFocus={(e) => e.currentTarget.select()}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={() => finish(true)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') finish(true);
-        if (e.key === 'Escape') finish(false);
-        e.stopPropagation();
-      }}
-      className="nodrag w-14 -my-0.5 px-1 py-0.5 studio-well rounded font-mono text-right text-zinc-100 tabular-nums outline outline-1 outline-amber-400/70"
-    />
-  );
-};
 
 /** Menu that fills a module's values from a named starting point. */
 const StartFrom: React.FC<{ sounds: { label: string; params: Partial<NodeParamValues> }[]; onPick: (params: Partial<NodeParamValues>) => void }> = ({ sounds, onPick }) => (
@@ -337,143 +207,6 @@ const StartFrom: React.FC<{ sounds: { label: string; params: Partial<NodeParamVa
     </select>
   </div>
 );
-
-const SliderRow: React.FC<SliderRowProps> = ({
-  label,
-  value,
-  min,
-  max,
-  step,
-  unit = '',
-  modKey,
-  param = modKey,
-  hint,
-  knob,
-  log,
-  onChange,
-}) => {
-  const modCtx = React.useContext(ModContext);
-  const showTips = useTooltips();
-  const mod = modKey ? modCtx?.mods[modKey] : undefined;
-  const canMod = Boolean(modKey && modCtx);
-  const resetTo = param ? (modCtx?.defaults[param] as number | undefined) : undefined;
-  const help = hint ?? (param && modCtx ? tr(MODULE_PARAMS[modCtx.type][param]?.hint ?? '') : undefined);
-  const valueText = (v: number) =>
-    unit === 's' ? formatSeconds(v) : `${step < 1 ? v.toFixed(step < 0.05 ? 2 : 1) : Math.round(v)}${unit}`;
-
-  return (
-    <div
-      className={knob ? 'grid grid-cols-[26px_1fr] items-center gap-x-2 gap-y-0.5' : 'flex flex-col gap-0.5'}
-      title={showTips && help ? help.charAt(0).toUpperCase() + help.slice(1) : undefined}
-    >
-      <div className={`flex items-center justify-between text-[10px] ${knob ? 'col-start-2 row-start-1' : ''}`}>
-        <span className="text-zinc-400">{label}</span>
-        <span className="flex items-center gap-1">
-          {mod ? (
-            <span className="font-mono text-zinc-200 tabular-nums">
-              {`${mod.shape} ${mod.min}–${mod.max}${unit === 's' ? ' s' : ''}`}
-            </span>
-          ) : (
-            <ValueField label={label} value={value} min={min} max={max} text={valueText(value)} onChange={onChange} />
-          )}
-          {canMod && (
-            <button
-              type="button"
-              aria-pressed={Boolean(mod)}
-              aria-label={tr('Modulate {0} with an LFO', label)}
-              title={mod ? tr('Remove LFO') : tr('Modulate with an LFO')}
-              onClick={() =>
-                modCtx!.setMod(
-                  modKey!,
-                  mod ? undefined : { shape: 'sine', rate: 4, min, max: value > min ? value : max },
-                )
-              }
-              className={`nodrag relative after:absolute after:-inset-x-1.5 after:-top-1.5 after:-bottom-0.5 px-1 rounded font-mono text-[10px] leading-none py-0.5 cursor-pointer border ${
-                mod
-                  ? 'bg-amber-500/20 text-amber-200 border-amber-400/40'
-                  : 'text-zinc-500 border-transparent hover:text-zinc-200'
-              }`}
-            >
-              ~
-            </button>
-          )}
-        </span>
-      </div>
-      {knob ? (
-        <div className="col-start-1 row-start-1">
-        <Knob
-          label={label}
-          value={value}
-          min={min}
-          max={max}
-          step={step}
-          size={26}
-          disabled={Boolean(mod)}
-          log={log}
-          defaultValue={resetTo}
-          format={valueText}
-          midiId={modCtx ? `node:${modCtx.nodeId}:${modKey ?? label}` : undefined}
-          onChange={(v) => onChange(Math.round(v * 1e4) / 1e4)}
-        />
-        </div>
-      ) : (
-        <input
-          type="range"
-          data-midi-id={modCtx ? `node:${modCtx.nodeId}:${modKey ?? label}` : undefined}
-          min={min}
-          max={max}
-          step={step}
-          value={value}
-          disabled={Boolean(mod)}
-          onChange={(e) => onChange(Number(e.target.value))}
-          onDoubleClick={() => resetTo !== undefined && onChange(resetTo)}
-          aria-label={label}
-          aria-valuetext={valueText(value)}
-          className={`nodrag nowheel studio-slider w-full ${mod ? 'opacity-40' : ''}`}
-        />
-      )}
-      {mod && modKey && (
-        <div className={knob ? 'col-span-2' : undefined}>
-          <LfoEditor mod={mod} onChange={(next) => modCtx!.setMod(modKey, next)} />
-        </div>
-      )}
-    </div>
-  );
-};
-
-function ChoiceRow<T extends string>({
-  label,
-  hint,
-  value,
-  options,
-  names,
-  onChange,
-}: {
-  label: string;
-  hint?: string;
-  value: T;
-  options: readonly T[];
-  names?: Partial<Record<T, string>>;
-  onChange: (next: T) => void;
-}) {
-  const showTips = useTooltips();
-  return (
-    <label className="flex items-center justify-between gap-2" title={showTips ? hint : undefined}>
-      <span className="text-[10px] text-zinc-400">{label}</span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value as T)}
-        className="nodrag nowheel studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70"
-      >
-        {options.map((o) => (
-          <option key={o} value={o} className="bg-[var(--surface-2)]">
-            {names?.[o] ?? o}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
 
 /** Its own component, so the moving level re-renders the meter and not every module in the patch. */
 const TrackOutMeter: React.FC<{ trackId: string; color: string }> = ({ trackId, color }) => {
@@ -512,6 +245,17 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
   const toggleNodeBypass = useProjectStore((s) => s.toggleNodeBypass);
   const deleteNode = useProjectStore((s) => s.deleteNode);
 
+  const toggleLfo = useProjectStore((s) => s.toggleLfo);
+  // Joined to a string, so the module re-renders only when its own cables change
+  const wired = useProjectStore((s) => {
+    const track = s.project.tracks.find((t) => t.id === trackId);
+    if (!track) return '';
+    return track.edges
+      .filter((e) => e.target === patchNode.id && !carriesSound(track.nodes, e))
+      .map((e) => targetOf(patchNode, track.nodes.find((n) => n.id === e.source)!.type, e.param))
+      .join('|');
+  });
+
   const tpl = NODE_TEMPLATES[patchNode.type];
   const accent = patchNode.type === 'trackOut' ? trackColor : CATEGORY_ACCENTS[tpl.category];
   const p = patchNode.params;
@@ -543,6 +287,8 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
     nodeId: patchNode.id,
     mods: p.mods ?? {},
     defaults: { ...PARAM_REST, ...tpl.defaultParams },
+    wired: wired.split('|'),
+    toggleLfo: (key) => toggleLfo(trackId, patchNode.id, key),
     setMod: (key, mod) => {
       const next = { ...(p.mods ?? {}) };
       if (mod) next[key] = mod;
@@ -1111,6 +857,8 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 names={{ '12db': '12 dB', '24db': '24 dB', ladder: 'Ladder (acid)' }}
                 onChange={(v) => setParam({ ftype: v, ladder: undefined }, true)}
               />
+              {(Math.abs(p.envDepth ?? 0) > 0.05 || Boolean(p.mods?.envDepth)) && <ParamRows params={p} set={setParam} names={['fltAttack', 'fltDecay', 'fltSustain', 'fltRelease', 'fltAnchor']} />}
+              {(p.ftype === 'ladder' || (p.ladder && !p.ftype)) && (p.filterType ?? 'lpf') === 'lpf' && <ParamRows params={p} set={setParam} names={['fltDrive']} />}
             </>
           )}
 
@@ -1438,6 +1186,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                   className="nodrag nowheel min-w-0 flex-1 studio-well border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-amber-400/70"
                 />
               </label>
+              <ParamRows params={p} set={setParam} names={['reverbDry']} />
             </>
           )}
 
@@ -1758,6 +1507,8 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               >
                 {tr('Loop sample')}
               </button>
+              {p.loop && <ParamRows params={p} set={setParam} names={['loopBegin', 'loopEnd']} />}
+              <ParamRows params={p} set={setParam} names={['striate', 'sampleFit', 'sliceMode']} />
             </>
           )}
 
@@ -1946,6 +1697,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 hint={tr('How long each pulse stays open; square and tri only')}
                 onChange={(v) => setParam({ gateSkew: v }, false)}
               />
+              <ParamRows params={p} set={setParam} names={['gatePhase']} />
             </>
           )}
 
@@ -2020,6 +1772,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 onChange={(v) => setParam({ wobbleResonance: v }, false)}
               />
               <ChoiceRow label={tr('Shape')} value={p.wobbleShape ?? 'tri'} options={MOD_SHAPES} onChange={(v) => setParam({ wobbleShape: v }, true)} />
+              <ParamRows params={p} set={setParam} names={['wobbleFilter']} />
             </>
           )}
 
@@ -2114,8 +1867,13 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <span className="text-[10px] text-zinc-400 leading-snug">
                 {tr('Every hit on this track pulls down the level of everything on that orbit.')}
               </span>
+              <ParamRows params={p} set={setParam} names={['duckOnset']} />
             </>
           )}
+
+          {PARAM_ROWS[patchNode.type] && <ParamRows params={p} set={setParam} type={patchNode.type} names={PARAM_ROWS[patchNode.type]!} />}
+
+          {(patchNode.type === 'lfo' || patchNode.type === 'modEnv') && <ModulatorBody trackId={trackId} node={patchNode} set={(patch) => setParam(patch, true)} />}
 
           {patchNode.type === 'trackOut' && (
             <div className="flex flex-col gap-1.5">

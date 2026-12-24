@@ -40,6 +40,10 @@ _Avoid_: Sequence data, MIDI clip
 One sound row of a drum **Grid**: the steps where that sound plays, with optional per-step chance, pitch and length. A **Lane** on a pitched instrument (oscillator, soundfont, wavetable) can hold chords.
 _Avoid_: Channel, row, Track
 
+**Modulator**:
+A **Module** that carries no sound but moves a parameter of the modules it is wired to: an LFO or a Mod Envelope.
+_Avoid_: Automation, controller
+
 **Step Sequencer**:
 The drum-oriented editor view for a **Grid**, arranged as **Lanes** across quantized steps, from 1/64 to one bar, straight, dotted or triplet.
 _Avoid_: Drum machine, beat grid

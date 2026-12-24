@@ -107,7 +107,7 @@ export function voiceControls(sound: string): VoiceControl[] {
 }
 
 /** Effects superdough applies once per note, so a second one in the same chain overwrites the first. */
-const SINGLE_USE_FX: PatchNodeType[] = ['filter', 'envelope', 'delay', 'reverb', 'drive', 'color', 'ott', 'phaser', 'gate', 'shaper', 'wobble', 'transient', 'pitchShift', 'djFilter'];
+const SINGLE_USE_FX: PatchNodeType[] = ['filter', 'envelope', 'delay', 'reverb', 'drive', 'color', 'ott', 'phaser', 'gate', 'shaper', 'wobble', 'transient', 'pitchShift', 'djFilter', 'compressor', 'pitchMotion', 'fmStack', 'wavetable', 'zzfx'];
 
 /** The active module that a new `type` would duplicate (a high-pass next to a low-pass does not), if any. */
 export function duplicateFx(nodes: PatchNode[], type: PatchNodeType): PatchNode | undefined {

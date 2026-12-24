@@ -297,6 +297,22 @@ function mixerChain(track: Track, mode: CompileMode, ownsOrbit: boolean, ownsPan
   return `.gain(uiGain('${safeId}', ${fmtNum(track.mixer.gain)}))${ownsPan ? `.keep(pan(0.5)).add(pan(-0.5)).add(pan(${pan}))` : `.pan(${pan})`}${orbit}.analyze('${safeId}')`;
 }
 
+const SYNTH_NAMES = /^(sbd|sine|sawtooth|saw|square|sqr|triangle|tri|supersaw|pulse|user|one|white|pink|brown|crackle|bytebeat|z_\w+)$/;
+
+/**
+ * A bank prefixes every sound, so a synth in a banked pattern (`sbd` with `RolandTR909`) names a sound that
+ * does not exist. The app falls back to the plain synth (bankFallback.ts); elsewhere an alias does the same.
+ */
+function synthsInBanks(blocks: string[]): string[] {
+  const aliases = new Set<string>();
+  for (const code of blocks) {
+    const banks = [...code.matchAll(/\.bank\('(\w+)'\)/g)].map((m) => m[1]);
+    const words = [...code.matchAll(/\bs\("([^"]*)"\)/g)].flatMap((m) => m[1].split(/\W+/));
+    for (const name of words) if (SYNTH_NAMES.test(name)) for (const bank of banks) aliases.add(`soundAlias('${name}', '${`${bank}_${name}`.toLowerCase()}')`);
+  }
+  return [...aliases];
+}
+
 function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: Record<string, LiveSlot>): {
   piece: CodePiece;
   tracks: CompiledTrackResult[];
@@ -401,6 +417,8 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: R
     `setcpm(${fmtNum(cpm)})`,
     ...customSampleLines,
   ];
+
+  if (mode === 'clean') headerLines.push(...synthsInBanks(activeTrackBlocks.map((b) => b.code)));
 
   const hydra = project.hydraCode?.trim();
   // The app shows the sketch itself (hydraView.ts), so a mistake in it cannot stop the music

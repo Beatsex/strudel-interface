@@ -59,7 +59,7 @@ Noten leuchten im Code auf, während sie klingen. Du kannst das Programm kopiere
 | --- | --- |
 | **Arrangieren** | Clips auf einer Taktleiste mit Loop-Bereich, in denen du Noten und Schläge siehst |
 | **Live spielen** | Clips und Szenen zum nächsten Takt starten und den Auftritt ins Arrangement aufnehmen |
-| **Patchen** | 30 Module: Synths, Samples, Pattern-Werkzeuge und Effekte, mit einem LFO für jeden Regler |
+| **Patchen** | 42 Module: Synths, Samples, Pattern-Werkzeuge und Effekte, mit einem LFO für jeden Regler |
 | **Sequenzen** | Step Sequencer und Piano Roll, von 1/64 bis zu einem ganzen Takt, gerade, punktiert oder triolisch |
 | **Variieren und vergleichen** | Eine dichtere, sparsamere oder halb so schnelle Fassung eines Clips ausprobieren, während er läuft; zwei Fassungen des Projekts als A und B behalten |
 | **Mischen** | Fader in dB, Stereo-Spitzenpegel in dBFS, Sidechain, MIDI Learn und ein Master-Zug mit Soft-Clipper, Stereobreite und Limiter |

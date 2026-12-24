@@ -1,7 +1,10 @@
 import { nodeParamKey } from '../engine/liveParams';
 import { compileGridLayers, type GridLayer } from './compileGrid';
 import { orderDspChain } from './dspOrder';
-import { DELAY_SYNCS, LFO_SHAPES, type ClipGrid, type DrumLane, type ParamMod, type PatchEdge, type PatchNode, type Track } from '../types/project';
+import { liveCalls, wireModulators, type WiredMod } from './modulators';
+import { SIMPLE_MODULES } from './simpleModules';
+import { PARAM_REST } from '../types/moduleParams';
+import { DELAY_SYNCS, LFO_SHAPES, NODE_TEMPLATES, type ClipGrid, type DrumLane, type NodeParamValues, type ParamMod, type PatchEdge, type PatchNode, type Track } from '../types/project';
 
 export type CompileMode = 'clean' | 'runtime';
 
@@ -189,6 +192,8 @@ function paramExpr(
   if (mod?.signal) return mod.signal;
   // A live LFO moves around the knob, which keeps its value
   if (mod && !mod.live) return modExpr(mod);
+  // At exactly 0 superdough leaves the effect out, and there would be nothing to move
+  if (mod && value === 0) return '0.001';
   const clean = fmtNum(value);
   if (mode === 'runtime') {
     // Single quotes: the Strudel transpiler turns double-quoted strings into mini-notation patterns,

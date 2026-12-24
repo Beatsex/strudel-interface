@@ -57,6 +57,8 @@ function liveControl(node: Pick<PatchNode, 'type' | 'params'>, target: ModTarget
       return { name: 'tremolo' };
     case 'phaser.phaserRate':
       return { name: 'phaserrate' };
+    case 'stereo.panPos':
+      return { name: 'pan', scale: 2 };
     case 'compressor.compThreshold':
       return { name: 'compressor' };
     case 'synthVoice.detune':
@@ -144,7 +146,9 @@ function lfoMod(lfo: PatchNode, node: PatchNode, target: ModTarget): Pick<WiredM
     // One random value per sweep, not a new one for every note
     const stepped = shape === 'random' ? '.segment(1)' : '';
     const shifted = phase > 0.001 ? `.early(${num(phase)})` : '';
-    const signal = `${SIGNALS[shape]}${stepped}${shifted}${speed}.range(${num(low)}, ${num(high)})`;
+    // Strudel's square starts low, superdough's and the drawn one high
+    const range = shape === 'square' ? `${num(high)}, ${num(low)}` : `${num(low)}, ${num(high)}`;
+    const signal = `${SIGNALS[shape]}${stepped}${shifted}${speed}.range(${range})`;
     if (target === 'pan') return { live: `.pan(${signal})` };
     if (target === 'volume') return { live: `.mul(velocity(${signal}))` };
     return { signal };
@@ -162,7 +166,7 @@ function lfoMod(lfo: PatchNode, node: PatchNode, target: ModTarget): Pick<WiredM
   return { live: `${target === 'pan' ? '.keep(pan(0.5))' : ''}.lfo({ ${parts.join(', ')} })` };
 }
 
-function envMod(env: PatchNode, node: PatchNode, target: ModTarget): Pick<WiredMod, 'live'> | undefined {
+function envMod(env: PatchNode, node: PatchNode, target: ModTarget): Pick<WiredMod, 'live' | 'signal'> | undefined {
   const p = env.params;
   const control = liveControl(node, target);
   const amount = Math.min(1, Math.max(-1, p.envAmount ?? 0.5));

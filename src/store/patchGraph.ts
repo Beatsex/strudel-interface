@@ -24,5 +24,8 @@ export const isModulator = (node: Pick<PatchNode, 'type'>): boolean => NODE_TEMP
 
 export const carriesSound = (nodes: PatchNode[], edge: PatchEdge): boolean => !nodes.some((n) => n.id === edge.source && isModulator(n));
 
+/** Whether a cable from an LFO or Mod Envelope reaches this module, so its code depends on every value. */
+export const isModulated = (nodes: PatchNode[], edges: PatchEdge[], id: string): boolean => edges.some((e) => e.target === id && !carriesSound(nodes, e));
+
 export const takesSeveralInputs = (node: PatchNode): boolean =>
   Boolean(NODE_TEMPLATES[node.type].multiInput) || node.type === 'trackOut';

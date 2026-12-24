@@ -59,7 +59,7 @@ Las notas se iluminan en el código mientras suenan. Puedes copiar el programa, 
 | --- | --- |
 | **Arreglo** | Clips en una línea de tiempo por compases con rango de loop, dibujados con sus notas y golpes |
 | **En vivo** | Lanza clips y escenas en el siguiente compás y graba la actuación en el arreglo |
-| **Patch** | 30 módulos: sintetizadores, samples, herramientas de patterns y efectos, con un LFO para cada control |
+| **Patch** | 42 módulos: sintetizadores, samples, herramientas de patterns y efectos, con un LFO para cada control |
 | **Secuencias** | Secuenciador por pasos y piano roll, de 1/64 a un compás entero, recto, con puntillo o en tresillos |
 | **Variar y comparar** | Prueba una versión más densa, más ligera o a medio tiempo de un clip mientras suena; guarda dos versiones del proyecto como A y B |
 | **Mezcla** | Faders en dB, medidores de pico estéreo en dBFS, sidechain, MIDI learn y un canal máster con soft clipper, anchura estéreo y limitador |
