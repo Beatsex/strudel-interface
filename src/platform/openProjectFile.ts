@@ -25,10 +25,10 @@ async function readSet(blob: Blob, folder?: LiveFolder): Promise<ReadProjectResu
   }
 }
 
-/** Whether this browser can play the file; tried by decoding it, as browsers differ (AIFF). */
-async function decodes(file: Blob): Promise<boolean> {
-  if (typeof OfflineAudioContext === 'undefined') return true;
-  return new OfflineAudioContext(1, 1, 44100).decodeAudioData(await file.arrayBuffer()).then(() => true, () => false);
+/** How long the file plays, or undefined when this browser cannot: tried by decoding it, as browsers differ (AIFF). */
+async function seconds(file: Blob): Promise<number | undefined> {
+  if (typeof OfflineAudioContext === 'undefined') return 0;
+  return new OfflineAudioContext(1, 1, 44100).decodeAudioData(await file.arrayBuffer()).then((audio) => audio.duration, () => undefined);
 }
 
 /** Reads the audio of the samples the song plays. What cannot be read is named and keeps its stand-in sound. */
@@ -36,7 +36,8 @@ async function loadSamples(song: MidiSong, files: PickedFile[]): Promise<void> {
   const broken: string[] = [];
   for (const sample of song.samples ?? []) {
     const blob = await files.find((f) => f.path === sample.path)?.read().catch(() => undefined);
-    if (blob && (await decodes(blob))) sample.file = blob;
+    const length = blob && (await seconds(blob));
+    if (length !== undefined) Object.assign(sample, { file: blob, seconds: length });
     else if (!broken.includes(sample.fileName)) broken.push(sample.fileName);
   }
   if (broken.length) song.lost = [`Sound files this browser cannot play. Convert them to WAV, then import again: ${broken.join(', ')}`, ...(song.lost ?? [])];

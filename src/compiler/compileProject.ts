@@ -1,5 +1,6 @@
 import { detectTrackGridKind, masterOf, type ProjectDocument, type TimelineClip, type Track } from '../types/project';
 import { compileTrackGraph, controlsInCode, escapeStr, type CompileMode, type OrbitPlan } from './compileGraph';
+import { compileRegions } from './compileAudio';
 import { compileGridLayers, compileGridToMini } from './compileGrid';
 import { barQuarters, signatureLabel } from './timeSignature';
 
@@ -79,8 +80,18 @@ function compileClipExpression(
   clip: TimelineClip,
   mode: CompileMode,
   warnings: string[],
+  secondsPerBar: number,
   orbits?: OrbitPlan,
 ): { expression: string; hasCycle: boolean } {
+  if (clip.mode === 'audio') {
+    const expression = compileRegions(Array.isArray(clip.regions) ? clip.regions : [], clip.lengthBars, secondsPerBar);
+    if (expression === 'silence') return { expression, hasCycle: false };
+    const res = compileTrackGraph(track, mode, undefined, { kind: 'drums', mini: '', expression }, orbits);
+    for (const w of res.warnings) {
+      if (!warnings.includes(w)) warnings.push(w);
+    }
+    return { expression: res.expression, hasCycle: res.hasCycle };
+  }
   if (clip.mode === 'code') {
     const raw = clip.rawCode.trim();
     if (raw) warnMixerOverride(track, controlsInCode(raw), warnings);
@@ -122,6 +133,7 @@ function buildTrackSegments(
   windowEnd: number,
   mode: CompileMode,
   warnings: string[],
+  secondsPerBar: number,
   orbits?: OrbitPlan,
 ): { segments: ArrangementSegment[]; hasCycle: boolean } {
   const windowLength = Math.max(1, windowEnd - windowStart);
@@ -139,7 +151,7 @@ function buildTrackSegments(
   let cursor = windowStart;
 
   const compileClipExpr = (clip: TimelineClip): CodePiece => {
-    const res = compileClipExpression(track, clip, mode, warnings, orbits);
+    const res = compileClipExpression(track, clip, mode, warnings, secondsPerBar, orbits);
     if (res.hasCycle) hasCycle = true;
     return clipPiece(track, clip, res.expression);
   };
@@ -187,6 +199,7 @@ function liveTrackExpression(
   slot: LiveSlot | undefined,
   mode: CompileMode,
   warnings: string[],
+  secondsPerBar: number,
   orbits?: OrbitPlan,
 ): { piece: CodePiece; hasCycle: boolean } {
   let hasCycle = false;
@@ -194,7 +207,7 @@ function liveTrackExpression(
   const clipAt = (clipId: string | null, from: number): CodePiece => {
     const clip = clipId ? track.clips.find((c) => c.id === clipId) : undefined;
     if (!clip) return silence;
-    const res = compileClipExpression(track, clip, mode, warnings, orbits);
+    const res = compileClipExpression(track, clip, mode, warnings, secondsPerBar, orbits);
     if (res.hasCycle) hasCycle = true;
     if (res.expression === 'silence') return silence;
     const piece = clipPiece(track, clip, res.expression);
@@ -364,10 +377,10 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: R
     let arranged: CodePiece;
     let hasCycle: boolean;
     if (live) {
-      ({ piece: arranged, hasCycle } = liveTrackExpression(track, live[track.id], mode, trackWarnings, orbits));
+      ({ piece: arranged, hasCycle } = liveTrackExpression(track, live[track.id], mode, trackWarnings, 60 / cpm, orbits));
       warnings.push(...trackWarnings);
     } else {
-      const built = buildTrackSegments(track, windowStart, windowEnd, mode, trackWarnings, orbits);
+      const built = buildTrackSegments(track, windowStart, windowEnd, mode, trackWarnings, 60 / cpm, orbits);
       warnings.push(...trackWarnings);
       hasCycle = built.hasCycle;
       arranged = arrangeSegments(built.segments);

@@ -35,6 +35,7 @@ export function clipPreview(
   track: Pick<Track, 'nodes' | 'edges'>,
   clip: Pick<TimelineClip, 'mode' | 'patternOverride' | 'rawCode' | 'grid' | 'lengthBars' | 'offsetBars'>,
 ): PreviewEvent[] {
+  if (clip.mode === 'audio') return [];
   const source = clip.mode === 'grid' && clip.grid ? compileGridToMini(clip.grid) : extractClipSourcePattern(track, clip, detectTrackGridKind(track));
   if (!source.trim()) return [];
   const offset = clip.offsetBars ?? 0;

@@ -1,4 +1,4 @@
-import { LANE_SYNTHS, NODE_TEMPLATES, sanitizeSampleName, type ClipGrid, type CustomSampleSource, type DrumLane, type MelodicNote, type PatchNode, type ProjectDocument, type TimelineClip, type Track } from '../types/project';
+import { LANE_SYNTHS, NODE_TEMPLATES, sanitizeSampleName, type AudioRegion, type ClipGrid, type CustomSampleSource, type DrumLane, type MelodicNote, type PatchNode, type ProjectDocument, type TimelineClip, type Track } from '../types/project';
 import { createTrack } from '../store/newTrack';
 import { roundStep } from './resolution';
 
@@ -20,8 +20,26 @@ export interface MidiPart {
   play?: SamplePlay;
   /** Drum parts: the sample each key plays. */
   pads?: Record<number, SamplePlay>;
+  /** An audio track's clips. */
+  audio?: AudioHit[];
   /** Level, place and mute, where the file knows them. */
   mixer?: { gain: number; pan: number; muted: boolean };
+}
+
+/** An `AudioRegion` as the Set places it: in quarter notes from the song's start, not yet tied to bars or a sample name. */
+export interface AudioHit {
+  sample: number;
+  /** The Live clip it comes from: the repeats of its loop stay in one Clip. */
+  group: number;
+  beat: number;
+  beats: number;
+  start: number;
+  seconds?: number;
+  /** Warped: seconds of the file per quarter note. */
+  beatSeconds?: number;
+  repitch?: boolean;
+  pitch?: number;
+  gain?: number;
 }
 
 /** A sound file of the project folder that becomes a local sample of the Project. */
@@ -30,6 +48,8 @@ export interface SongSample {
   fileName: string;
   /** MIDI note at which the file plays untouched; without one that is C2. */
   root?: number;
+  /** Length of the audio, known once it was decoded. */
+  seconds?: number;
   /** The audio and the id it is stored under; the pure reader has neither. */
   file?: Blob;
   id?: string;
@@ -221,6 +241,40 @@ function clipGrid(kind: ClipGrid['kind'], notes: PlacedNote[], firstBar: number,
   return { kind, bars, stepsPerBar: 16, drumLanes: [], notes: [...placed.values()] };
 }
 
+/** An audio part as a Track; clips that share a bar become Regions of one Clip, as Clips are bounded by bars. */
+function audioTrack(
+  project: ProjectDocument,
+  part: MidiPart,
+  hits: AudioHit[],
+  names: Array<string | undefined>,
+  samples: SongSample[],
+  beatsPerBar: number,
+  makeId: (prefix: string) => string,
+): Track | undefined {
+  const clips: Array<TimelineClip & { regions: AudioRegion[] }> = [];
+  let group = -1;
+  for (const { sample, group: from, beat, beats, beatSeconds, ...hit } of [...hits].sort((a, b) => a.beat - b.beat)) {
+    const name = names[sample];
+    const duration = samples[sample]?.seconds;
+    if (!name || !duration) continue;
+    const at = Math.max(0, beat / beatsPerBar);
+    const startBar = Math.floor(at + 1e-6);
+    const endBar = Math.max(startBar + 1, Math.ceil((beat + beats) / beatsPerBar - 1e-6));
+    let clip = clips[clips.length - 1];
+    if (!clip || (from !== group && startBar >= clip.startBar + clip.lengthBars)) {
+      clip = { id: makeId('clip'), name: samples[sample].fileName.replace(/\.[^.]+$/, ''), startBar, lengthBars: endBar - startBar, mode: 'audio', patternOverride: '', rawCode: '', regions: [] };
+      clips.push(clip);
+    } else clip.lengthBars = Math.max(clip.lengthBars, endBar - clip.startBar);
+    group = from;
+    clip.regions.push({ sample: name, at: at - clip.startBar, duration, ...hit, ...(beatSeconds ? { bars: beats / beatsPerBar, barSeconds: beatSeconds * beatsPerBar } : {}) });
+  }
+  if (!clips.length) return undefined;
+  const base = createTrack(project, 'drums', makeId);
+  const source: PatchNode = { ...base.nodes[0], params: { pattern: clips[0].regions[0].sample, bank: '' } };
+  const out = { ...base.nodes.find((n) => n.type === 'trackOut')!, position: { x: 420, y: 130 } };
+  return { ...base, name: part.name, nodes: [source, out], edges: [{ id: makeId('e'), source: source.id, target: out.id }], clips, mixer: { ...base.mixer, ...part.mixer } };
+}
+
 /**
  * Adds a MIDI song to the Project, one Track per part, as Clips the piano roll and step sequencer can edit.
  * An empty Project also takes over the song's tempo, time signature and length.
@@ -251,6 +305,13 @@ export function addMidiToProject(project: ProjectDocument, song: MidiSong, makeI
   if (added.length) next = { ...next, customSamples: [...(next.customSamples ?? []), ...added] };
 
   for (const part of song.parts) {
+    if (part.audio) {
+      const track = audioTrack(next, part, part.audio, names, song.samples ?? [], beatsPerCycle, makeId);
+      if (!track) continue;
+      end = Math.max(end, ...track.clips.map((c) => c.startBar + c.lengthBars));
+      next = { ...next, tracks: [...next.tracks, track] };
+      continue;
+    }
     const isDrums = part.channel === DRUM_CHANNEL;
     const kind = isDrums ? 'drums' : 'melodic';
     const steps = gridSteps(part.notes.map((n) => n.start / beatsPerCycle));

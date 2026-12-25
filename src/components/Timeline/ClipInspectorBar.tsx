@@ -46,8 +46,9 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
             ['pattern', 'Plays its own mini-notation through the Patch\'s sound and effects.'],
             ['grid', 'Plays its own steps or notes through the Patch\'s sound and effects. Starts as a copy of what the clip plays now.'],
             ['code', 'Plays its own Strudel code and skips the Patch.'],
+            ['audio', 'Plays its sound files through the Patch\'s sound and effects.'],
           ] as Array<[ClipMode, string]>
-        ).map(([modeKey, about]) => (
+        ).filter(([modeKey]) => modeKey !== 'audio' || clip.regions).map(([modeKey, about]) => (
           <button
             key={modeKey}
             type="button"

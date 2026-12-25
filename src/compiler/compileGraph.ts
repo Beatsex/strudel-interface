@@ -729,6 +729,8 @@ export interface GraphSourceReplacement {
   mini: string;
   /** Velocity layers from compileGridLayers; when given they replace `mini` as the source. */
   layers?: GridLayer[];
+  /** Code that takes the source's place as it is: an audio Clip's Regions. */
+  expression?: string;
   /** The clip's drum grid, so lanes that name a source play through that source's bank and modules. */
   grid?: ClipGrid;
 }
@@ -776,6 +778,7 @@ export function compileTrackGraph(
     layers = sourceReplacement?.layers,
     primaryDrum = primary('drumPattern'),
   ): string => {
+    if (sourceReplacement?.expression) return sourceReplacement.expression;
     if (!sourceReplacement || !sourceReplacement.mini.trim()) return 'silence';
     const fn = sourceReplacement.kind === 'drums' ? 's' : 'note';
     const layerExpr = (l: GridLayer) =>

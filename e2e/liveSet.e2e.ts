@@ -143,3 +143,36 @@ test('a Simpler plays the folder’s own sample, also after a reload, and one Un
   await page.keyboard.press('Control+z');
   await expect(page.locator('body')).not.toContainText(".s('my_tone_2')");
 });
+
+test('an audio clip from the folder sounds, also when Play starts in its middle, and is in the Clip Editor', async ({ page }) => {
+  // Ten seconds of square wave, so that the clip is a long recording
+  const short = wavFile(true);
+  const tone = Buffer.concat([short.subarray(0, 44), ...Array.from({ length: 100 }, () => short.subarray(44))]);
+  tone.writeUInt32LE(tone.length - 8, 4);
+  tone.writeUInt32LE(tone.length - 44, 40);
+  const als = gzipSync(
+    '<Ableton><LiveSet><Tracks><AudioTrack Id="2"><Name><EffectiveName Value="1-Vocals" /></Name><DeviceChain><MainSequencer><Sample><ArrangerAutomation><Events>' +
+      '<AudioClip Id="0"><CurrentStart Value="0" /><CurrentEnd Value="16" /><Loop><LoopStart Value="0" /><LoopEnd Value="10" /></Loop><IsWarped Value="false" />' +
+      `<SampleRef><FileRef><RelativePath Value="Samples/vox.wav" /><OriginalFileSize Value="${tone.length}" /></FileRef></SampleRef></AudioClip>` +
+      '</Events></ArrangerAutomation></Sample></MainSequencer></DeviceChain></AudioTrack></Tracks></LiveSet></Ableton>',
+  );
+  const dir = tmpFolder({ 'night.als': als, 'Samples/vox.wav': tone });
+  await stubNetwork(page);
+  await page.goto('/');
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('#projects-toggle-btn').click();
+  await page.getByRole('button', { name: 'Open Live project folder…' }).click();
+  await (await chooser).setFiles(dir);
+  await expect(page.getByText('Vocals', { exact: true }).first()).toBeVisible();
+
+  // Bar 3 of 4 at 124 BPM: well inside the recording
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Vocals.*highest peak −?\d/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+
+  await page.getByText('Audio', { exact: true }).first().click();
+  await page.getByRole('button', { name: 'Clip Editor' }).click();
+  await expect(page.getByRole('cell', { name: 'vox', exact: true })).toBeVisible();
+});

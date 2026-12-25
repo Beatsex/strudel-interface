@@ -443,7 +443,9 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                     : 'bg-black/35 text-zinc-400'
             }`}
           >
-            {clip.mode === 'code'
+            {clip.mode === 'audio'
+              ? tr('Audio')
+              : clip.mode === 'code'
               ? tr('Code')
               : clip.mode === 'grid'
                 ? tr('Grid')
@@ -456,7 +458,9 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
         {/* Bottom: drawn notes, or a text summary when there is nothing to draw */}
         <ClipPreview track={track} clip={clip} barWidth={barWidth}>
         <div className="text-[10px] font-mono text-zinc-400 truncate">
-          {clip.mode === 'code'
+          {clip.mode === 'audio'
+            ? [...new Set(clip.regions?.map((r) => r.sample))].join(', ')
+            : clip.mode === 'code'
             ? clip.rawCode || tr('raw strudel...')
             : clip.mode === 'grid'
               ? `${gridHits} ${clip.grid?.kind === 'melodic' ? 'notes' : 'hits'}, ${clip.grid?.bars ?? 1}B`

@@ -63,7 +63,7 @@ Notes light up in the code as they sound. Copy the program, download it, or open
 | **Mix** | Faders in dB, stereo peak meters in dBFS, sidechain, MIDI learn, and a master strip with soft clipper, stereo width and limiter |
 | **Sounds** | More than 1,300 sounds to browse, plus your own audio files and Strudel sample packs |
 | **Visuals** | [Hydra](https://hydra.ojack.xyz) sketches that react to the music |
-| **Import and export** | MIDI files and Ableton Live Sets or whole project folders (notes and mixer; a folder also brings Simpler and Drum Rack samples; missing sound files are listed) in; WAV, share links, project files and Strudel code out |
+| **Import and export** | MIDI files and Ableton Live Sets or whole project folders (notes and mixer; a folder also brings Simpler and Drum Rack samples and audio clips; missing sound files are listed) in; WAV, share links, project files and Strudel code out |
 | **Languages** | English, German, Spanish and French |
 
 ### Perform it, then keep it
