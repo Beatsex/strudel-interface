@@ -1,3 +1,17 @@
+## Principles
+
+Read the one that covers your change before making it:
+
+- [Product](docs/principles/product.md): new features, saved Projects, the compiler.
+- [Design](docs/principles/design.md): anything visible, including interface texts.
+- [Security](docs/principles/security.md): anything that reads files or links, runs code, loads from a host or writes files; and before publishing anything about a weakness.
+
+## Done means checked
+
+Before a pull request, `npm test` and `npm run build` pass, and `npm run test:e2e` too when the interface changed. See the change work in the running app ([verify skill](.claude/skills/verify/SKILL.md)) and report what you checked. One pull request per topic; the maintainer merges.
+
+When a mistake happens twice, write the rule that prevents it into the matching document above.
+
 ## Agent skills
 
 ### Issue tracker
