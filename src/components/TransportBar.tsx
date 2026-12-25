@@ -23,6 +23,7 @@ import { useProjectStore } from '../store/useProjectStore';
 import { ProjectsPopover } from './ProjectsPopover';
 import { MidiLearnButton } from './MidiLearnButton';
 import { SamplesPopover } from './SamplesPopover';
+import { confirmCode } from '../platform/confirmCode';
 import { tr, trMessage } from '../i18n';
 
 const LOGO = new URL('../../docs/logo.svg', import.meta.url).href;
@@ -139,7 +140,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
 
   const handleImportJson = () => {
     openProjectFile()
-      .then((result) => {
+      .then(async (result) => {
         if (!result) return;
         if ('error' in result) {
           setFileError(trMessage(result.error));
@@ -147,7 +148,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
         }
         setFileError(null);
         if ('midi' in result) importMidi(result.midi);
-        else importProject(result.doc);
+        else if (await confirmCode(result.doc)) importProject(result.doc);
       })
       .catch(() => setFileError(tr('Could not open project file')));
   };

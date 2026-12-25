@@ -14,6 +14,7 @@ import { useViewStore } from '../store/useViewStore';
 import { NODE_TEMPLATES, type PatchNodeType } from '../types/project';
 import { TIMELINE_ZOOM_EVENT, type TimelineZoomAction } from './Timeline/timelineZoom';
 import { tr, trMessage } from '../i18n';
+import { confirmCode } from '../platform/confirmCode';
 
 interface CommandPaletteProps {
   isPlaying: boolean;
@@ -92,11 +93,11 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
       shortcut: 'Mod+O',
       run: () =>
         void openProjectFile()
-          .then((result) => {
+          .then(async (result) => {
             if (!result) return;
             if ('error' in result) alert(trMessage(result.error));
             else if ('midi' in result) s().importMidi(result.midi);
-            else s().importProject(result.doc);
+            else if (await confirmCode(result.doc)) s().importProject(result.doc);
           })
           .catch((err) => console.error('[openFile] could not open project', err)),
     },

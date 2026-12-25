@@ -840,5 +840,6 @@
   "Turn Live mode on to record": "Active le mode live pour enregistrer",
   "You left the project while recording. The recording is kept there: Undo takes you back to it.": "Tu as quitté le projet pendant l'enregistrement. L'enregistrement y est conservé : Annuler t'y ramène.",
   "Recorded to bars {0}–{1}, behind your existing Clips. The loop is set to them.": "Enregistré aux mesures {0}–{1}, après tes clips existants. La boucle est placée dessus.",
-  "Recorded to bars {0}–{1}. The loop is set to them.": "Enregistré aux mesures {0}–{1}. La boucle est placée dessus."
+  "Recorded to bars {0}–{1}. The loop is set to them.": "Enregistré aux mesures {0}–{1}. La boucle est placée dessus.",
+  "This project contains code that runs when you play it or show its visuals. The code can read your saved projects. Open it only if you trust where it comes from.": "Ce projet contient du code qui s’exécute à la lecture ou à l’affichage de ses visuels. Ce code peut lire vos projets enregistrés. Ne l’ouvrez que si vous faites confiance à sa provenance."
 }

@@ -27,8 +27,9 @@ let hydra: Promise<{ instance: HydraInstance; canvas: HTMLCanvasElement }> | nul
 /** One Hydra for the whole session: small canvas, no loop of its own, no microphone and no globals. */
 function loadHydra() {
   hydra ??= (async () => {
+    // A fixed version: unpkg would otherwise serve whatever was published last
     // A variable keeps the bundler and TypeScript from resolving the URL
-    const url = 'https://unpkg.com/hydra-synth';
+    const url = 'https://unpkg.com/hydra-synth@1.4.0/dist/hydra-synth.js';
     await import(/* @vite-ignore */ url);
     const canvas = document.createElement('canvas');
     canvas.width = 640;

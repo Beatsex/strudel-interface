@@ -834,5 +834,6 @@
   "Turn Live mode on to record": "Schalte den Live-Modus ein, um aufzunehmen",
   "You left the project while recording. The recording is kept there: Undo takes you back to it.": "Du hast das Projekt während der Aufnahme verlassen. Die Aufnahme liegt dort: Mit Rückgängig kommst du zurück.",
   "Recorded to bars {0}–{1}, behind your existing Clips. The loop is set to them.": "In Takt {0}–{1} aufgenommen, hinter deinen vorhandenen Clips. Der Loop liegt darauf.",
-  "Recorded to bars {0}–{1}. The loop is set to them.": "In Takt {0}–{1} aufgenommen. Der Loop liegt darauf."
+  "Recorded to bars {0}–{1}. The loop is set to them.": "In Takt {0}–{1} aufgenommen. Der Loop liegt darauf.",
+  "This project contains code that runs when you play it or show its visuals. The code can read your saved projects. Open it only if you trust where it comes from.": "Dieses Projekt enthält Code, der beim Abspielen oder beim Anzeigen der Visuals ausgeführt wird. Der Code kann deine gespeicherten Projekte lesen. Öffne es nur, wenn du der Quelle vertraust."
 }

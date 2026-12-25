@@ -852,5 +852,6 @@
   "Turn Live mode on to record": "Activa el modo en vivo para grabar",
   "You left the project while recording. The recording is kept there: Undo takes you back to it.": "Saliste del proyecto mientras grababas. La grabación está allí: con Deshacer vuelves a él.",
   "Recorded to bars {0}–{1}, behind your existing Clips. The loop is set to them.": "Grabado en los compases {0}–{1}, después de tus clips existentes. El loop abarca esos compases.",
-  "Recorded to bars {0}–{1}. The loop is set to them.": "Grabado en los compases {0}–{1}. El loop abarca esos compases."
+  "Recorded to bars {0}–{1}. The loop is set to them.": "Grabado en los compases {0}–{1}. El loop abarca esos compases.",
+  "This project contains code that runs when you play it or show its visuals. The code can read your saved projects. Open it only if you trust where it comes from.": "Este proyecto contiene código que se ejecuta al reproducirlo o al mostrar sus visuales. El código puede leer tus proyectos guardados. Ábrelo solo si confías en su origen."
 }

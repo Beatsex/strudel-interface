@@ -57,11 +57,17 @@ export function controlsInCode(code: string): string[] {
 
 const ENV_FN = { lpf: 'lpenv', hpf: 'hpenv', bpf: 'bpenv' } as const;
 
+/** The filter method a module calls; anything else in a project file would end up in the code as it stands. */
+function filterKind(value: unknown): 'lpf' | 'hpf' | 'bpf' {
+  return value === 'hpf' || value === 'bpf' ? value : 'lpf';
+}
+
 /** Filter model to emit: an explicit `ftype`, else 'ladder' from the older boolean; the 12db default is left out. */
 function filterModel(p: PatchNode['params'], ft: 'lpf' | 'hpf' | 'bpf'): '24db' | 'ladder' | undefined {
   const model = p.ftype ?? (p.ladder ? 'ladder' : '12db');
   // The ladder only exists as a low-pass
-  return model === '12db' || (model === 'ladder' && ft !== 'lpf') ? undefined : model;
+  if (model === '24db') return model;
+  return model === 'ladder' && ft === 'lpf' ? model : undefined;
 }
 
 /** Controls a module sets itself, mirroring what `applyNodeTransform` emits. */
@@ -70,7 +76,7 @@ function nodeControls(node: PatchNode): string[] {
   const p = node.params;
   switch (node.type) {
     case 'filter': {
-      const ft = p.filterType ?? 'lpf';
+      const ft = filterKind(p.filterType);
       const qFn = ft === 'hpf' ? 'hpq' : ft === 'bpf' ? 'bpq' : 'lpq';
       const out = [ft, qFn];
       if (Math.abs(p.envDepth ?? 0) > 0.05) out.push(ENV_FN[ft]);
@@ -355,7 +361,7 @@ function applyNodeTransform(
     }
 
     case 'filter': {
-      const ft = p.filterType ?? 'lpf';
+      const ft = filterKind(p.filterType);
       const cutoff = Math.max(40, p.cutoff ?? 1400);
       const res = Math.max(0, p.resonance ?? 1);
       const envDepth = p.envDepth ?? 0;
