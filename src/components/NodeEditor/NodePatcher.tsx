@@ -259,7 +259,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
           <span className="text-xs font-semibold text-zinc-100 truncate min-w-12">
             {track.name} {tr('Patch')}
           </span>
-          <span className="text-[10px] font-mono text-zinc-500 tabular-nums shrink-0">
+          <span className="text-[11px] font-mono text-zinc-500 tabular-nums shrink-0">
             {track.nodes.length} {tr('modules')}
           </span>
 
@@ -267,7 +267,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
             <button
               type="button"
               onClick={() => addClip(track.id, project.loopStart, Math.min(4, project.loopEnd - project.loopStart))}
-              className="studio-btn flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium text-amber-300 hover:text-amber-200 cursor-pointer shrink-0"
+              className="studio-btn flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium text-amber-300 hover:text-amber-200 cursor-pointer shrink-0"
             >
               <Plus className="w-3 h-3" />
               {tr('Add Clip in Loop')}
@@ -277,7 +277,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
           {trackWarnings.length > 0 && (
             <span
               title={trackWarnings.map(trMessage).join('\n')}
-              className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] bg-rose-500/15 text-rose-300 border border-rose-500/30 shrink-0 cursor-help"
+              className="flex items-center gap-1 px-2 py-0.5 rounded text-[11px] bg-rose-500/15 text-rose-300 border border-rose-500/30 shrink-0 cursor-help"
             >
               <AlertTriangle className="w-3 h-3 shrink-0" />
               <span>{trackWarnings.length === 1 ? tr('1 warning') : tr('{0} warnings', trackWarnings.length)}</span>
@@ -295,7 +295,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
                 type="button"
                 onClick={() => addChecked(t)}
                 title={tr('Add {0}: {1}', tr(NODE_TEMPLATES[t].label), tr(NODE_TEMPLATES[t].shortDesc))}
-                className="studio-btn px-2 py-1 rounded text-[10px] font-medium text-zinc-300 hover:text-white cursor-pointer"
+                className="studio-btn px-2 py-1 rounded text-[11px] font-medium text-zinc-300 hover:text-white cursor-pointer"
               >
                 +{tr(NODE_TEMPLATES[t].label).split(' ')[0]}
               </button>
@@ -328,7 +328,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
               <div style={{ maxHeight: roomBelow(menuRef.current) }} className="absolute right-0 top-8 z-50 w-[360px] overflow-y-auto rounded-lg studio-module border border-white/10 p-2.5 grid grid-cols-2 gap-2.5 text-xs">
                 {PALETTE_GROUPS.map((group) => (
                   <div key={group.title} className="flex flex-col gap-1">
-                    <div className="flex items-center gap-1.5 px-1 text-[10px] font-semibold text-zinc-400">
+                    <div className="flex items-center gap-1.5 px-1 text-[11px] font-semibold text-zinc-400">
                       <span
                         className="w-1.5 h-1.5 rounded-full"
                         style={{ backgroundColor: group.dotColor }}
@@ -349,7 +349,7 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
                         >
                           <span className="truncate">{tr(NODE_TEMPLATES[t].label)}</span>
                           {duplicateFx(track.nodes, t) ? (
-                            <span className="text-[9px] text-amber-300 shrink-0">{tr('in patch')}</span>
+                            <span className="text-[11px] text-amber-300 shrink-0">{tr('in patch')}</span>
                           ) : (
                             <Plus className="w-3 h-3 text-zinc-500 shrink-0" />
                           )}

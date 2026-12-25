@@ -100,7 +100,7 @@ export const ParamRows: React.FC<{
             />
           );
         return (
-          <label key={name} className="nodrag flex items-center justify-between text-[10px] text-zinc-400" title={spec?.hint && tr(spec.hint)}>
+          <label key={name} className="nodrag flex items-center justify-between text-[11px] text-zinc-400" title={spec?.hint && tr(spec.hint)}>
             {label}
             <input type="checkbox" checked={Boolean(value)} onChange={(e) => change(e.target.checked)} />
           </label>

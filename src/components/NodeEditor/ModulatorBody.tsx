@@ -15,7 +15,7 @@ import { OscillatorAdsrDisplay } from './visuals/OscillatorAdsrDisplay';
 const SHAPE_NAMES: Record<LfoNodeShape, string> = { sine: 'Sine', tri: 'Triangle', ramp: 'Ramp up', saw: 'Ramp down', square: 'Square', random: 'Random steps', drift: 'Random drift' };
 const SYNCS = ['free', ...Object.keys(LFO_SYNCS)] as LfoSync[];
 const selectClass =
-  'nodrag nowheel min-w-0 flex-1 studio-well border border-white/10 rounded px-1 py-0.5 text-[10px] text-zinc-200 focus:outline-none focus:border-amber-400/70';
+  'nodrag nowheel min-w-0 flex-1 studio-well border border-white/10 rounded px-1 py-0.5 text-[11px] text-zinc-200 focus:outline-none focus:border-amber-400/70';
 
 const short = (v: number) => (Math.abs(v) >= 100 ? String(Math.round(v)) : String(Math.round(v * 100) / 100));
 
@@ -31,7 +31,7 @@ const Targets: React.FC<{ trackId: string; node: PatchNode }> = ({ trackId, node
   const p = node.params;
   return (
     <div className="flex flex-col gap-1 border-t border-white/10 pt-1.5">
-      <span className="text-[10px] text-zinc-400">{tr('Moves')}</span>
+      <span className="text-[11px] text-zinc-400">{tr('Moves')}</span>
       {cables.map((e) => {
         const target = track.nodes.find((n) => n.id === e.target);
         const param = target && targetOf(target, node.type, e.param);
@@ -42,7 +42,7 @@ const Targets: React.FC<{ trackId: string; node: PatchNode }> = ({ trackId, node
         return (
           <div key={e.id} className="flex flex-col gap-0.5">
             <div className="flex items-center gap-1">
-              <span className="w-16 truncate text-[10px] text-zinc-200" title={tr(target.label)}>{tr(target.label)}</span>
+              <span className="w-16 truncate text-[11px] text-zinc-200" title={tr(target.label)}>{tr(target.label)}</span>
               <select aria-label={tr('What it moves on {0}', tr(target.label))} value={param} onChange={(ev) => setEdgeParam(trackId, e.id, ev.target.value)} className={selectClass}>
                 {modTargets(target, node.type).map((t) => (
                   <option key={t} value={t} className="bg-[var(--surface-2)]">{paramLabel(t)}</option>
@@ -52,7 +52,7 @@ const Targets: React.FC<{ trackId: string; node: PatchNode }> = ({ trackId, node
                 <X className="w-3 h-3" />
               </button>
             </div>
-            <span className="text-[9px] font-mono text-zinc-500 tabular-nums">
+            <span className="text-[11px] font-mono text-zinc-500 tabular-nums">
               {short(low)} – {short(high)}
               {node.type === 'lfo' && readsPerNote(p, target, param) && (
                 <span title={tr('Read once at the start of each note, because this shape or knob cannot move while a note sounds')}> · {tr('per note')}</span>
@@ -114,7 +114,7 @@ export const ModulatorBody: React.FC<{ trackId: string; node: PatchNode; set: (p
       {shape !== 'random' && shape !== 'drift' && (
         <ChoiceRow label={tr('Follows')} value={p.lfoMode ?? 'smooth'} options={['smooth', 'note']} names={{ smooth: tr('smoothly'), note: tr('once per note') }} onChange={(lfoMode) => set({ lfoMode })} />
       )}
-      <label className="nodrag flex items-center justify-between text-[10px] text-zinc-400">
+      <label className="nodrag flex items-center justify-between text-[11px] text-zinc-400">
         {tr('Restart with every note')}
         <input type="checkbox" checked={Boolean(p.lfoRetrig)} onChange={(e) => set({ lfoRetrig: e.target.checked })} />
       </label>

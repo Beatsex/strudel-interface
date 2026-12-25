@@ -87,7 +87,7 @@ export function useContextMenu(): {
             }`}
           >
             <span>{item.label}</span>
-            {item.shortcut && <span className="text-[10px] font-mono text-zinc-500">{item.shortcut}</span>}
+            {item.shortcut && <span className="text-[11px] font-mono text-zinc-500">{item.shortcut}</span>}
           </button>
         ))}
       </div>

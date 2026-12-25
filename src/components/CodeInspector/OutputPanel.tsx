@@ -23,7 +23,7 @@ const Toggle: React.FC<{ label: string; hint: string; checked: boolean; onChange
     <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5" />
     <span className="flex flex-col">
       <span>{label}</span>
-      <span className="text-[10px] text-zinc-500 leading-snug">{hint}</span>
+      <span className="text-[11px] text-zinc-500 leading-snug">{hint}</span>
     </span>
   </label>
 );
@@ -102,12 +102,12 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({ isPlaying }) => {
           );
         })}
         {hasMidi && (
-          <span className="text-[10px] text-zinc-500 leading-snug">
+          <span className="text-[11px] text-zinc-500 leading-snug">
             {tr('WebMIDI works in Chrome and Edge, not in Safari or on iOS. The browser asks for MIDI access on Play.')}
           </span>
         )}
         {hasOsc && (
-          <span className="text-[10px] text-zinc-500 leading-snug">
+          <span className="text-[11px] text-zinc-500 leading-snug">
             {tr('OSC needs SuperCollider with SuperDirt and Strudel\'s local OSC bridge (`pnpm run osc` in the Strudel repo).')}
           </span>
         )}
@@ -158,9 +158,9 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({ isPlaying }) => {
           onChange={(e) => updateProjectOptions({ hydraCode: e.target.value })}
           spellCheck={false}
           placeholder={tr('osc(10, 0.1, () => a.fft[0] * 4).kaleid(4).out()')}
-          className="w-full studio-well border border-white/12 rounded p-1.5 font-mono text-[10px] leading-relaxed text-amber-200 focus:outline-none focus:border-amber-400/70 resize-y"
+          className="w-full studio-well border border-white/12 rounded p-1.5 font-mono text-[11px] leading-relaxed text-amber-200 focus:outline-none focus:border-amber-400/70 resize-y"
         />
-        <span className="text-[10px] text-zinc-500 leading-snug">
+        <span className="text-[11px] text-zinc-500 leading-snug">
           {trNodes(
             'Pick Hydra under Visuals to watch it. {0} steps through values in time with the music; {1} to {2} follow the music from bass to highs. On strudel.cc they listen through the microphone. Hydra loads from unpkg.com.',
             <code>H(&quot;1 2 4&quot;)</code>,

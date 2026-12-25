@@ -152,7 +152,7 @@ export const ProjectsPopover: React.FC = () => {
             <FolderInput className="w-3 h-3 text-amber-400" />
             {tr('Open Live project folder…')}
           </button>
-          <LocalFilesNote className="text-[10px] text-zinc-400" />
+          <LocalFilesNote className="text-[11px] text-zinc-400" />
 
           {status && (
             <div
@@ -184,7 +184,7 @@ export const ProjectsPopover: React.FC = () => {
                   className="min-w-0 text-left cursor-pointer"
                 >
                   <div className="text-[11px] text-zinc-100 truncate hover:text-amber-300">{entry.name}</div>
-                  <div className="text-[10px] text-zinc-500">{new Date(entry.savedAt).toLocaleString()}</div>
+                  <div className="text-[11px] text-zinc-500">{new Date(entry.savedAt).toLocaleString()}</div>
                 </button>
                 <button
                   type="button"

@@ -23,7 +23,7 @@ const ChannelMeter: React.FC<{ trackId: string; trackName: string; color: string
           e.stopPropagation();
           strudelEngine.resetPeak(trackId);
         }}
-        className={`w-8 rounded-sm text-[10px] font-mono tabular-nums cursor-pointer ${
+        className={`w-8 rounded-sm text-[11px] font-mono tabular-nums cursor-pointer ${
           peak >= 0 ? 'bg-red-500 text-white' : 'studio-well text-zinc-300'
         }`}
       >
@@ -54,7 +54,7 @@ const FaderScale: React.FC = () => (
         <span
           key={db}
           data-db={db}
-          className={`absolute right-0 -translate-y-1/2 text-[8px] leading-none font-mono ${db === 0 ? 'font-bold text-zinc-100' : 'text-zinc-400'}`}
+          className={`absolute right-0 -translate-y-1/2 text-[11px] leading-none font-mono ${db === 0 ? 'font-bold text-zinc-100' : 'text-zinc-400'}`}
           style={{ top: `${(1 - gainToFader(10 ** (db / 20))) * 100}%` }}
         >
           {db > 0 ? `+${db}` : String(db).replace('-', '−')}
@@ -73,7 +73,7 @@ const LimiterMeter: React.FC = () => {
       <div className="h-1.5 studio-well rounded-sm overflow-hidden" aria-hidden="true">
         <div className="h-full bg-amber-400" style={{ width: `${Math.min(1, -db / 12) * 100}%` }} />
       </div>
-      <span className="text-[10px] font-mono text-zinc-300 tabular-nums text-center">{formatDb(10 ** (db / 20))}</span>
+      <span className="text-[11px] font-mono text-zinc-300 tabular-nums text-center">{formatDb(10 ** (db / 20))}</span>
     </div>
   );
 };
@@ -115,8 +115,8 @@ const MasterStrip: React.FC = () => {
         midiId={`master:${key}`}
         onChange={(v) => updateMaster({ [key]: v })}
       />
-      <span className="text-[10px] text-zinc-400 leading-tight">{label}</span>
-      <span className="text-[10px] font-mono text-zinc-300 tabular-nums leading-tight">{format(master[key])}</span>
+      <span className="text-[11px] text-zinc-400 leading-tight">{label}</span>
+      <span className="text-[11px] font-mono text-zinc-300 tabular-nums leading-tight">{format(master[key])}</span>
     </div>
   );
   const toggle = (key: 'clip' | 'limit', label: string, title: string) => (
@@ -126,7 +126,7 @@ const MasterStrip: React.FC = () => {
       title={title}
       disabled={off}
       onClick={() => updateMaster({ [key]: !master[key] } as Partial<MasterSettings>)}
-      className={`col-span-2 w-full py-0.5 rounded text-[10px] font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-default ${
+      className={`col-span-2 w-full py-0.5 rounded text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-default ${
         master[key] ? 'bg-amber-500 text-zinc-950 border border-amber-300/60' : 'studio-btn text-zinc-400 hover:text-zinc-100'
       }`}
     >
@@ -149,14 +149,14 @@ const MasterStrip: React.FC = () => {
         {knob('release', tr('Release'), formatSeconds, 0.01, off || !master.limit)}
       </div>
       <div className="w-[72px] shrink-0 flex flex-col items-center gap-1">
-        <span className="text-[10px] font-semibold text-zinc-100">{tr('Master')}</span>
+        <span className="text-[11px] font-semibold text-zinc-100">{tr('Master')}</span>
         <button
           type="button"
           aria-expanded={open}
           aria-controls="master-knobs"
           title={tr('Show or hide soft clipper, stereo width and limiter settings')}
           onClick={toggleOpen}
-          className={`w-full py-0.5 rounded text-[10px] font-semibold cursor-pointer studio-btn ${shaped ? 'text-amber-400' : 'text-zinc-400 hover:text-zinc-100'}`}
+          className={`w-full py-0.5 rounded text-[11px] font-semibold cursor-pointer studio-btn ${shaped ? 'text-amber-400' : 'text-zinc-400 hover:text-zinc-100'}`}
         >
           {open ? tr('Less') : tr('More')}
         </button>
@@ -179,7 +179,7 @@ const MasterStrip: React.FC = () => {
           </div>
           <ChannelMeter trackId={MASTER_ID} trackName={tr('Master')} color="#fbbf24" />
         </div>
-        <span className="text-[10px] font-mono text-zinc-300 tabular-nums">{formatDb(master.gain)}</span>
+        <span className="text-[11px] font-mono text-zinc-300 tabular-nums">{formatDb(master.gain)}</span>
         <div className="w-full flex flex-col gap-1">
           {toggle('limit', tr('Limiter'), tr('Limiter: nothing gets louder than the ceiling'))}
           <LimiterMeter />
@@ -236,17 +236,17 @@ export const TrackMixerDock: React.FC = () => {
                   className="w-full h-[3px] rounded-full"
                   style={{ backgroundColor: track.color }}
                 />
-                <div className="text-[10px] font-semibold text-zinc-100 truncate w-full text-center">
+                <div className="text-[11px] font-semibold text-zinc-100 truncate w-full text-center">
                   {track.name}
                 </div>
-                <span className="text-[10px] font-mono text-zinc-400 tabular-nums">
+                <span className="text-[11px] font-mono text-zinc-400 tabular-nums">
                   {tr('Orbit')} {track.orbit}
                 </span>
               </div>
 
               {/* Pan control */}
               <div className="flex flex-col items-center gap-0.5 my-1">
-                <span className="text-[10px] font-mono text-zinc-400 tabular-nums">{panLabel}</span>
+                <span className="text-[11px] font-mono text-zinc-400 tabular-nums">{panLabel}</span>
                 <input
                   aria-label={tr('{0} pan', track.name)}
                   data-midi-id={`mixer:${track.id}:pan`}
@@ -289,7 +289,7 @@ export const TrackMixerDock: React.FC = () => {
 
               {/* Gain readout & Mute/Solo */}
               <div className="flex flex-col gap-1 items-center">
-                <span className="text-[10px] font-mono text-zinc-300 tabular-nums">
+                <span className="text-[11px] font-mono text-zinc-300 tabular-nums">
                   {formatDb(track.mixer.gain)}
                 </span>
                 <div className="grid grid-cols-2 gap-1 w-full">
@@ -302,7 +302,7 @@ export const TrackMixerDock: React.FC = () => {
                     title={tr('Mute track')}
                     aria-label={`${tr('Mute track')}: ${track.name}`}
                     aria-pressed={track.mixer.muted}
-                    className={`py-0.5 rounded text-[10px] font-bold transition-colors cursor-pointer ${
+                    className={`py-0.5 rounded text-[11px] font-bold transition-colors cursor-pointer ${
                       track.mixer.muted
                         ? 'bg-amber-500 text-zinc-950 border border-amber-300/60'
                         : 'studio-btn text-zinc-400 hover:text-zinc-100'
@@ -319,7 +319,7 @@ export const TrackMixerDock: React.FC = () => {
                     title={tr('Solo track')}
                     aria-label={`${tr('Solo track')}: ${track.name}`}
                     aria-pressed={track.mixer.solo}
-                    className={`py-0.5 rounded text-[10px] font-bold transition-colors cursor-pointer ${
+                    className={`py-0.5 rounded text-[11px] font-bold transition-colors cursor-pointer ${
                       track.mixer.solo
                         ? 'bg-sky-400 text-zinc-950 border border-sky-200/60'
                         : 'studio-btn text-zinc-400 hover:text-zinc-100'

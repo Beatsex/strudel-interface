@@ -27,7 +27,7 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
           className="w-2.5 h-2.5 rounded-sm shrink-0"
           style={{ backgroundColor: track.color }}
         />
-        <span className="text-[10px] text-zinc-400 font-semibold">
+        <span className="text-[11px] text-zinc-400 font-semibold">
           {tr('Clip')}
         </span>
         <input
@@ -96,7 +96,7 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
       )}
       {clip.mode === 'pattern' && (
         <div className="flex items-center gap-1.5 flex-1 min-w-[220px]">
-          <span className="text-[10px] font-mono text-zinc-400">{tr('mini:')}</span>
+          <span className="text-[11px] font-mono text-zinc-400">{tr('mini:')}</span>
           <input
             type="text"
             value={clip.patternOverride}
@@ -109,7 +109,7 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
 
       {clip.mode === 'code' && (
         <div className="flex items-center gap-1.5 flex-1 min-w-[280px]">
-          <span className="text-[10px] font-mono text-amber-300">{tr('strudel:')}</span>
+          <span className="text-[11px] font-mono text-amber-300">{tr('strudel:')}</span>
           <input
             type="text"
             value={clip.rawCode}

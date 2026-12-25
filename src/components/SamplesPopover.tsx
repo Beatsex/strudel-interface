@@ -83,7 +83,7 @@ export const SampleBrowser: React.FC<{ dock?: boolean }> = ({ dock = false }) =>
   return (
     <div className={`flex flex-col gap-1.5 ${dock ? 'flex-1 min-h-0' : ''}`}>
       {sounds.every((s) => s.pack === 'local') && loader}
-      <label htmlFor="sample-search-input" className="text-[10px] font-semibold text-zinc-400">
+      <label htmlFor="sample-search-input" className="text-[11px] font-semibold text-zinc-400">
         {tr('Browse')} {sounds.length.toLocaleString()} {tr('sounds')}
       </label>
       <div className="relative">
@@ -121,7 +121,7 @@ export const SampleBrowser: React.FC<{ dock?: boolean }> = ({ dock = false }) =>
             </button>
             <div className="min-w-0 flex-1">
               <div className="font-mono text-[11px] text-zinc-100 truncate">{snd.name}</div>
-              <div className="text-[10px] text-zinc-400 truncate">
+              <div className="text-[11px] text-zinc-400 truncate">
                 {snd.count} {snd.count === 1 ? tr('sample') : tr('samples')}, {snd.pack}
               </div>
             </div>
@@ -141,7 +141,7 @@ export const SampleBrowser: React.FC<{ dock?: boolean }> = ({ dock = false }) =>
         ))}
         {matches.length === 0 && <li className="px-1 py-2 text-[11px] text-zinc-400">{tr('No sound matches “{0}”.', query)}</li>}
       </ul>
-      <div className="flex justify-between text-[10px] text-zinc-400">
+      <div className="flex justify-between text-[11px] text-zinc-400">
         <span>{matches.length > MAX_RESULTS ? tr('Showing {0} of {1}, refine the search', MAX_RESULTS, matches.length.toLocaleString()) : tr('{0} shown', matches.length.toLocaleString())}</span>
         <span role="status" aria-live="polite">{copied}</span>
       </div>
@@ -242,7 +242,7 @@ export const SamplesPopover: React.FC = () => {
         <FileAudio className="w-3.5 h-3.5" />
         <span className="hidden min-[1500px]:inline">{tr('Samples')}</span>
         {customSamples.length > 0 && (
-          <span className="hidden min-[1500px]:inline px-1 rounded bg-amber-500/20 text-[10px] font-mono text-amber-200 tabular-nums">
+          <span className="hidden min-[1500px]:inline px-1 rounded bg-amber-500/20 text-[11px] font-mono text-amber-200 tabular-nums">
             {customSamples.length}
           </span>
         )}
@@ -268,7 +268,7 @@ export const SamplesPopover: React.FC = () => {
           <form onSubmit={(e) => void handleAddUrl(e)} className="flex flex-col gap-1.5 pt-2.5">
             <label
               htmlFor="sample-pack-url-input"
-              className="text-[10px] font-semibold text-zinc-400"
+              className="text-[11px] font-semibold text-zinc-400"
             >
               {tr('Add a sample pack (GitHub repo or strudel.json URL)')}
             </label>
@@ -296,7 +296,7 @@ export const SamplesPopover: React.FC = () => {
           <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-transparent">
             <div>
               <div className="text-[11px] font-medium text-zinc-200">{tr('Your audio files')}</div>
-              <div className="text-[10px] text-zinc-400">
+              <div className="text-[11px] text-zinc-400">
                 {tr('Plays immediately here as a Strudel sound name')}
               </div>
             </div>
@@ -328,7 +328,7 @@ export const SamplesPopover: React.FC = () => {
                   {s.kind === 'url' ? (
                     <div className="flex items-center gap-1.5 min-w-0">
                       <Link2 className="w-3 h-3 text-amber-400 shrink-0" />
-                      <span className="font-mono text-[10px] text-amber-200 truncate" title={s.url}>
+                      <span className="font-mono text-[11px] text-amber-200 truncate" title={s.url}>
                         {s.url}
                       </span>
                     </div>
@@ -347,9 +347,9 @@ export const SamplesPopover: React.FC = () => {
                         <div className="font-mono text-[11px] text-emerald-300 truncate">
                           {s.name}
                         </div>
-                        <div className="text-[10px] text-zinc-500 truncate">{s.fileName}</div>
+                        <div className="text-[11px] text-zinc-500 truncate">{s.fileName}</div>
                         {missing.includes(s.id) && (
-                          <div className="text-[10px] text-rose-300">{tr('Audio missing. Add the file again.')}</div>
+                          <div className="text-[11px] text-rose-300">{tr('Audio missing. Add the file again.')}</div>
                         )}
                       </div>
                     </div>
@@ -366,7 +366,7 @@ export const SamplesPopover: React.FC = () => {
               ))}
             </div>
           ) : (
-            <div className="text-[10px] text-zinc-500 leading-relaxed pt-2 border-t border-transparent">
+            <div className="text-[11px] text-zinc-500 leading-relaxed pt-2 border-t border-transparent">
               {trNodes(
                 'Use any loaded sample name directly in a Step Sequencer lane, Drum Pattern, or Note Pattern (e.g. {0}).',
                 <code className="text-zinc-300">s(&quot;my_kick&quot;)</code>,

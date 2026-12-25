@@ -316,7 +316,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
             <>
               <div className="h-4 w-px bg-white/10" />
               <div inert={Boolean(variation)} className="flex items-center gap-1 inert:opacity-40">
-                <span className="text-[10px] font-semibold text-zinc-500">
+                <span className="text-[11px] font-semibold text-zinc-500">
                   {tr('Bars')}
                 </span>
                 <div className="flex items-center studio-well border border-transparent rounded p-0.5">
@@ -325,7 +325,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
                       key={b}
                       type="button"
                       onClick={() => handleSetGridBars(b)}
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold cursor-pointer ${
+                      className={`px-1.5 py-0.5 rounded text-[11px] font-mono font-semibold cursor-pointer ${
                         grid.bars === b
                           ? 'bg-white/12 text-amber-300'
                           : 'text-zinc-400 hover:text-zinc-200'
@@ -348,7 +348,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
                         key={barIdx}
                         type="button"
                         onClick={() => setActiveBar(barIdx)}
-                        className={`flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-semibold cursor-pointer transition-colors ${
+                        className={`flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono font-semibold cursor-pointer transition-colors ${
                           isViewing
                             ? 'bg-white/14 text-white border border-white/20'
                             : isPlayingBar
@@ -378,7 +378,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
                 title={tr('Try a variation of this Grid; it only stays when you keep it')}
                 value={variation?.kind ?? ''}
                 onChange={(e) => handlePickVariation(e.target.value)}
-                className={`studio-well border rounded px-1.5 py-0.5 text-[10px] font-medium cursor-pointer focus:outline-none focus:border-amber-400/70 ${
+                className={`studio-well border rounded px-1.5 py-0.5 text-[11px] font-medium cursor-pointer focus:outline-none focus:border-amber-400/70 ${
                   variation ? 'border-amber-400/70 text-amber-300' : 'border-white/12 text-zinc-200'
                 }`}
               >
@@ -392,11 +392,11 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
                   <button
                     type="button"
                     onClick={() => handleDecideVariation(true)}
-                    className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 cursor-pointer"
+                    className="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 cursor-pointer"
                   >
                     {tr('Keep')}
                   </button>
-                  <button type="button" onClick={() => handleDecideVariation(false)} className="studio-btn px-2 py-0.5 rounded text-[10px] font-medium text-zinc-200 cursor-pointer">
+                  <button type="button" onClick={() => handleDecideVariation(false)} className="studio-btn px-2 py-0.5 rounded text-[11px] font-medium text-zinc-200 cursor-pointer">
                     {tr('Cancel')}
                   </button>
                 </>
@@ -406,7 +406,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
                   disabled={safeActiveBar >= 3}
                   onClick={handleDuplicateBar}
                   title={tr('Copy current bar into next bar (expands Grid up to 4 bars)')}
-                  className="studio-btn flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium text-zinc-200 disabled:opacity-40 cursor-pointer"
+                  className="studio-btn flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium text-zinc-200 disabled:opacity-40 cursor-pointer"
                 >
                   <CopyPlus className="w-3 h-3 text-amber-400" />
                   <span>{tr('Duplicate Bar')}</span>
@@ -424,7 +424,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
                 aria-pressed={showGhostNotes}
                 onClick={toggleGhostNotes}
                 {...hintProps(tr('Ghost notes: the other tracks behind this clip'), { value: showGhostNotes ? tr('on') : tr('off'), shortcut: tr('Alt+V') })}
-                className={`studio-btn flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium cursor-pointer ${showGhostNotes ? 'text-amber-300' : 'text-zinc-400 hover:text-zinc-200'}`}
+                className={`studio-btn flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer ${showGhostNotes ? 'text-amber-300' : 'text-zinc-400 hover:text-zinc-200'}`}
               >
                 <Ghost className="w-3 h-3" />
                 <span>{tr('Ghost')}</span>
@@ -434,7 +434,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
               type="button"
               onClick={handleEjectToPattern}
               title={tr('One-way convert this Grid into editable Strudel mini-notation (ADR-0001)')}
-              className="studio-btn flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium text-amber-300 hover:text-amber-200 cursor-pointer"
+              className="studio-btn flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium text-amber-300 hover:text-amber-200 cursor-pointer"
             >
               <FileCode2 className="w-3 h-3" />
               <span>{tr('Eject to Pattern')}</span>
@@ -450,7 +450,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
                   key={k}
                   type="button"
                   onClick={() => handleSetGridKind(k)}
-                  className={`px-2 py-0.5 rounded text-[10px] font-semibold cursor-pointer transition-colors ${
+                  className={`px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer transition-colors ${
                     grid.kind === k
                       ? 'bg-white/12 text-emerald-300'
                       : 'text-zinc-400 hover:text-zinc-200'
@@ -462,7 +462,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
             </div>
           </div>
         ) : (
-          <span className="text-[10px] text-zinc-500">
+          <span className="text-[11px] text-zinc-500">
             {tr('Mode:')} {modeLabel}
           </span>
         )}

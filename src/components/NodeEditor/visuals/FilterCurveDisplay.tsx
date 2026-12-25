@@ -86,7 +86,7 @@ export const FilterCurveDisplay: React.FC<Props> = ({ kind, cutoff, resonance, m
         )}
         <circle cx={cx} cy={cy} r={3.5} fill="var(--text-primary)" stroke="var(--accent-amber)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
       </svg>
-      <div className="absolute top-1 right-1.5 flex gap-1 pointer-events-none text-[9px] font-mono">
+      <div className="absolute top-1 right-1.5 flex gap-1 pointer-events-none text-[11px] font-mono">
         <span className="px-1 rounded bg-black/30 text-[var(--text-secondary)]">{model === '12db' ? '12 dB' : model === '24db' ? '24 dB' : tr('ladder')}</span>
         {kind === 'lpf' && Math.abs(envDepth) > 0.05 && (
           <span className="px-1 rounded bg-black/30 text-[var(--accent-amber)]">{tr('lpenv')} {envDepth > 0 ? '+' : '−'}{Math.abs(envDepth)}</span>
