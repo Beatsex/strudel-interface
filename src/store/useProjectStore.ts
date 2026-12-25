@@ -1,4 +1,5 @@
-import { withConnection } from './patchGraph';
+import { carriesSound, isModulated, isModulator, withConnection } from './patchGraph';
+import { targetOf } from '../compiler/modulators';
 import { create } from 'zustand';
 import { liveParams } from '../engine/liveParams';
 import {
@@ -17,6 +18,8 @@ import {
   type TrackOutput,
   type Track,
   type TrackMixer,
+  masterOf,
+  type MasterSettings,
 } from '../types/project';
 import { gridFromClip } from '../compiler/seedGrid';
 import type { TimeSignature } from '../compiler/timeSignature';
@@ -53,6 +56,9 @@ interface ProjectStoreState {
   importProject: (doc: StoredProject) => void;
   storeSnapshot: (slot: SnapshotSlot, version: ProjectDocument) => void;
   importMidi: (song: MidiSong) => void;
+  /** What the last import could not take along; shown until dismissed. */
+  importNotes: string[];
+  dismissImportNotes: () => void;
   setBpm: (bpm: number) => void;
   setTimeSignature: (signature: TimeSignature) => void;
   setLoopRange: (start: number, end: number) => void;
@@ -73,6 +79,7 @@ interface ProjectStoreState {
   deleteTrack: (trackId: string) => void;
   renameTrack: (trackId: string, name: string) => void;
   updateTrackMixer: (trackId: string, patch: Partial<TrackMixer>) => void;
+  updateMaster: (patch: Partial<MasterSettings>) => void;
   updateTrackOutput: (trackId: string, patch: Partial<TrackOutput>) => void;
   updateProjectOptions: (
     patch: Partial<Pick<ProjectDocument, 'multiChannelOrbits' | 'hydraCode' | 'exportVisuals'>>,
@@ -104,6 +111,10 @@ interface ProjectStoreState {
   ) => void;
   connectNodes: (trackId: string, source: string, target: string) => void;
   deleteEdge: (trackId: string, edgeId: string) => void;
+  /** Choose the parameter an LFO or Mod Envelope cable moves. */
+  setEdgeParam: (trackId: string, edgeId: string, param: string) => void;
+  /** Wire a new LFO module to one parameter, or take the one that moves it off again. */
+  toggleLfo: (trackId: string, nodeId: string, param: string) => void;
   /** Move an existing cable to new ends in one undo step; drops it if the new ends are invalid. */
   reconnectEdge: (trackId: string, edgeId: string, source: string, target: string) => void;
 
@@ -144,10 +155,19 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
   loadPreset: (presetId) => set((state) => openProject(state, clonePreset(presetId))),
   newEmptyProject: () => set((state) => openProject(state, emptyProject())),
 
+  importNotes: [],
+  dismissImportNotes: () => set({ importNotes: [] }),
+
   importMidi: (song) =>
     set((state) => {
       const next = addMidiToProject(state.project, song, makeId);
-      return { ...openProject(state, next, state.snapshots), openId: state.openId, selectedTrackId: next.tracks[state.project.tracks.length]?.id ?? state.selectedTrackId };
+      const bpm = Math.round(song.bpm);
+      // An empty Project takes the tempo over, as far as it can play it
+      const tempoNote = state.project.tracks.length === 0
+        ? `The Live Set has ${bpm} BPM. Tempos from 30 to 240 BPM are possible, so it plays at ${next.bpm}`
+        : `The open project keeps its tempo; the Live Set has ${bpm} BPM. Import into an empty project to take it over`;
+      const keptTempo = bpm === next.bpm ? [] : [tempoNote];
+      return { ...openProject(state, next, state.snapshots), openId: state.openId, importNotes: song.lost ? [...keptTempo, ...song.lost] : [], selectedTrackId: next.tracks[state.project.tracks.length]?.id ?? state.selectedTrackId };
     }),
 
   importProject: ({ snapshots, ...doc }) =>
@@ -324,6 +344,8 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
       return { project: nextProject };
     }),
 
+  updateMaster: (patch) => set(({ project }) => ({ project: { ...project, master: { ...masterOf(project), ...patch } } })),
+
   addClip: (trackId, startBar, lengthBars = 2) =>
     set((state) => {
       const clampedStart = Math.max(0, Math.min(state.project.totalBars - 1, Math.floor(startBar)));
@@ -462,7 +484,7 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
       if (tpl.hasInput && tpl.hasOutput && !tpl.multiInput) {
         const outNode = nextNodes.find((n) => n.type === 'trackOut');
         if (outNode) {
-          const incomingToOut = nextEdges.filter((e) => e.target === outNode.id);
+          const incomingToOut = nextEdges.filter((e) => e.target === outNode.id && carriesSound(nextNodes, e));
           if (incomingToOut.length === 1) {
             const existing = incomingToOut[0];
             const srcNode = nextNodes.find((n) => n.id === existing.source);
@@ -512,7 +534,7 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
       if (!computedPos) {
         const maxY = nextNodes.reduce((acc, n) => Math.max(acc, n.position.y), 0);
         computedPos = {
-          x: tpl.category === 'source' ? 40 : 320,
+          x: tpl.hasInput ? 320 : 40,
           y: maxY + 190,
         };
       }
@@ -552,7 +574,7 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
       if (!track || !targetNode || targetNode.type === 'trackOut') return state;
 
       // Smart bridge: reconnect single incoming -> single outgoing when removing an intermediate node
-      const incoming = track.edges.filter((e) => e.target === nodeId);
+      const incoming = track.edges.filter((e) => e.target === nodeId && carriesSound(track.nodes, e));
       const outgoing = track.edges.filter((e) => e.source === nodeId);
       let nextEdges = track.edges.filter((e) => e.source !== nodeId && e.target !== nodeId);
       if (incoming.length === 1 && outgoing.length === 1) {
@@ -621,8 +643,11 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
       structureVersion: state.structureVersion + 1,
     })),
 
-  updateNodeParam: (trackId, nodeId, patch, isStructural) =>
+  updateNodeParam: (trackId, nodeId, patch, structural) =>
     set((state) => {
+      const track = state.project.tracks.find((t) => t.id === trackId);
+      // An LFO's range is worked out around the knob when the code is written, so both sides rebuild it
+      const isStructural = structural || Boolean(track && (isModulated(track.nodes, track.edges, nodeId) || track.nodes.some((n) => n.id === nodeId && isModulator(n))));
       const nextProject: ProjectDocument = {
         ...state.project,
         tracks: state.project.tracks.map((t) =>
@@ -668,6 +693,41 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
           ...state.project,
           tracks: state.project.tracks.map((t) => (t.id === trackId ? { ...t, edges } : t)),
         },
+        structureVersion: state.structureVersion + 1,
+      };
+    }),
+
+  setEdgeParam: (trackId, edgeId, param) =>
+    set((state) => ({
+      project: {
+        ...state.project,
+        tracks: state.project.tracks.map((t) => (t.id === trackId ? { ...t, edges: t.edges.map((e) => (e.id === edgeId ? { ...e, param } : e)) } : t)),
+      },
+      structureVersion: state.structureVersion + 1,
+    })),
+
+  toggleLfo: (trackId, nodeId, param) =>
+    set((state) => {
+      const track = state.project.tracks.find((t) => t.id === trackId);
+      const node = track?.nodes.find((n) => n.id === nodeId);
+      if (!track || !node) return state;
+      const typeOf = (id: string) => track.nodes.find((n) => n.id === id)!.type;
+      const cables = track.edges.filter((e) => e.target === nodeId && !carriesSound(track.nodes, e) && targetOf(node, typeOf(e.source), e.param) === param);
+      let { nodes, edges } = track;
+      if (cables.length > 0) {
+        edges = edges.filter((e) => !cables.includes(e));
+        // A modulator that only moved this knob goes with its cable
+        nodes = nodes.filter((n) => !cables.some((c) => c.source === n.id) || edges.some((e) => e.source === n.id));
+      } else {
+        const id = makeId('n');
+        // Above the module it moves, higher up while another one is in the way
+        const at = { x: node.position.x, y: node.position.y - 480 };
+        while (nodes.some((n) => Math.abs(n.position.x - at.x) < 240 && Math.abs(n.position.y - at.y) < 470 && n.id !== nodeId)) at.y -= 480;
+        nodes = [...nodes, { id, type: 'lfo', label: NODE_TEMPLATES.lfo.label, position: at, params: { ...NODE_TEMPLATES.lfo.defaultParams } }];
+        edges = [...edges, { id: makeId('e'), source: id, target: nodeId, param }];
+      }
+      return {
+        project: { ...state.project, tracks: state.project.tracks.map((t) => (t.id === trackId ? { ...t, nodes, edges } : t)) },
         structureVersion: state.structureVersion + 1,
       };
     }),

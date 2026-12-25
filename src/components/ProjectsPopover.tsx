@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
 import { LocalFilesNote } from './LocalFilesNote';
 import { useDismiss, useMenu } from './useMenu';
-import { FolderOpen, Link2, Save, Trash2, X } from 'lucide-react';
+import { FolderInput, FolderOpen, Link2, Save, Trash2, X } from 'lucide-react';
+import { readLiveFolder } from '../platform/openProjectFile';
+import { pickFolder } from '../platform/readFolder';
+import { chooseLiveSet } from './LiveSetChooser';
 import { PRESET_PROJECTS } from '../store/presets';
 import { useProjectStore } from '../store/useProjectStore';
 import {
@@ -12,7 +15,7 @@ import {
   type SavedProject,
 } from '../store/persistence';
 import { freeSamplesOf } from '../store/localSamples';
-import { tr } from '../i18n';
+import { tr, trMessage } from '../i18n';
 
 /** Save the open project under `name` (default: its own name). Throws when browser storage is full. */
 export function saveCurrentProject(name = useProjectStore.getState().project.name): SavedProject[] {
@@ -27,6 +30,7 @@ export function saveCurrentProject(name = useProjectStore.getState().project.nam
 export const ProjectsPopover: React.FC = () => {
   const project = useProjectStore((s) => s.project);
   const importProject = useProjectStore((s) => s.importProject);
+  const importMidi = useProjectStore((s) => s.importMidi);
 
   const [open, setOpen] = useMenu();
   const ref = useDismiss<HTMLDivElement>(open, setOpen);
@@ -63,6 +67,22 @@ export const ProjectsPopover: React.FC = () => {
     } catch {
       setStatus({ text: tr('Could not copy the share link'), error: true });
     }
+  };
+
+  const handleOpenFolder = () => {
+    pickFolder()
+      // An empty pick is the dialog being cancelled
+      .then((files) => (files.length ? readLiveFolder(files, chooseLiveSet) : null))
+      .then((result) => {
+        if (!result) return;
+        if ('error' in result) return setStatus({ text: trMessage(result.error), error: true });
+        if ('midi' in result) {
+          importMidi(result.midi);
+          setOpen(false);
+        }
+      })
+      // The error can carry the folder's absolute path
+      .catch(() => setStatus({ text: tr('Could not read the project folder'), error: true }));
   };
 
   return (
@@ -123,6 +143,14 @@ export const ProjectsPopover: React.FC = () => {
           >
             <Link2 className="w-3 h-3 text-amber-400" />
             {tr('Copy share link')}
+          </button>
+          <button
+            type="button"
+            onClick={handleOpenFolder}
+            className="studio-btn flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded text-[11px] font-medium text-zinc-100 cursor-pointer"
+          >
+            <FolderInput className="w-3 h-3 text-amber-400" />
+            {tr('Open Live project folder…')}
           </button>
           <LocalFilesNote className="text-[10px] text-zinc-400" />
 

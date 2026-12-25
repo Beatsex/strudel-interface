@@ -1,4 +1,5 @@
-import { takesSeveralInputs, withConnection } from '../../store/patchGraph';
+import { modTargets, targetOf } from '../../compiler/modulators';
+import { carriesSound, isModulator, takesSeveralInputs, withConnection } from '../../store/patchGraph';
 import { MODULE_PARAMS, type ModuleParam, type ParamName } from '../../types/moduleParams';
 import {
   LFO_SHAPES,
@@ -128,7 +129,10 @@ function describeModule(track: Track, node: PatchNode): string {
       return `${name}=${spec.kind === 'text' ? JSON.stringify(v) : v}`;
     })
     .filter(Boolean);
-  const targets = track.edges.filter((e) => e.source === node.id).map((e) => track.nodes.find((n) => n.id === e.target)?.label).filter(isDefined);
+  const targets = track.edges.filter((e) => e.source === node.id).map((e) => {
+    const target = track.nodes.find((n) => n.id === e.target);
+    return target && (isModulator(node) ? `${target.label} ${targetOf(target, node.type, e.param) ?? ''}`.trim() : target.label);
+  }).filter(isDefined);
   const out = node.type === 'trackOut' ? '' : ` -> ${targets.join(', ') || 'not connected'}`;
   return `${node.label} (${node.type}${node.bypassed ? ', bypassed' : ''})${params.length ? ` ${params.join(', ')}` : ''}${out}`;
 }
@@ -199,7 +203,11 @@ export function moduleAdd(
   let nodes = track.nodes;
   let edges: PatchEdge[];
   let position: PatchNode['position'];
-  if (!tpl.hasInput) {
+  if (isModulator(draft)) {
+    if (opts.after !== undefined) return fail(failResult(`${opts.type} carries no sound; add it without after, then use module connect to choose what it moves`));
+    position = { x: 40, y: Math.min(150, ...nodes.map((n) => n.position.y)) - 360 };
+    edges = track.edges;
+  } else if (!tpl.hasInput) {
     if (opts.after !== undefined) return fail(failResult(`${opts.type} is a source and takes no input; leave out after`));
     position = { x: 40, y: Math.max(-150, ...nodes.map((n) => n.position.y)) + 190 };
     edges = [...track.edges, edge(draft.id, out.id)];
@@ -213,7 +221,7 @@ export function moduleAdd(
       inputs = [after.found];
       replaced = track.edges.filter((e) => e.source === after.found.id);
     } else {
-      replaced = track.edges.filter((e) => e.target === out.id);
+      replaced = track.edges.filter((e) => e.target === out.id && carriesSound(nodes, e));
       inputs = replaced.map((e) => nodeAt(e.source)).filter(isDefined);
       if (!inputs.length) return fail(failResult(`Nothing is wired into Track Out on ${track.name}; add a source first or give after`, candidates(nodes)));
       if (inputs.length > 1 && !tpl.multiInput) {
@@ -316,7 +324,7 @@ export function moduleRemove(project: ProjectDocument, opts: { track: string; mo
   if ('failed' in target) return { project, result: target.failed };
   const node = target.found;
   if (node.type === 'trackOut') return { project, result: failResult('Track Out cannot be removed; remove the track instead') };
-  const inputs = track.edges.filter((e) => e.target === node.id).map((e) => e.source);
+  const inputs = track.edges.filter((e) => e.target === node.id && carriesSound(track.nodes, e)).map((e) => e.source);
   const targets = track.edges.filter((e) => e.source === node.id).map((e) => e.target);
   const nodes = track.nodes.filter((n) => n.id !== node.id);
   let edges = track.edges.filter((e) => e.source !== node.id && e.target !== node.id);
@@ -350,7 +358,7 @@ function reaches(edges: PatchEdge[], from: string, to: string, seen = new Set<st
 }
 
 /** Run a cable between two Modules. One that takes a single input loses its old cable, as in the app. */
-export function moduleConnect(project: ProjectDocument, opts: { track: string; from: string; to: string }): Applied {
+export function moduleConnect(project: ProjectDocument, opts: { track: string; from: string; to: string; param?: string }): Applied {
   const ends = cableEnds(project, opts);
   if ('failed' in ends) return { project, result: ends.failed };
   const { track, from, to } = ends;
@@ -359,10 +367,18 @@ export function moduleConnect(project: ProjectDocument, opts: { track: string; f
   if (!NODE_TEMPLATES[to.type].hasInput) return fail(`${to.label} is a source and takes no input`);
   if (track.edges.some((e) => e.source === from.id && e.target === to.id)) return fail(`${from.label} is already connected to ${to.label}`);
   if (reaches(track.edges, to.id, from.id)) return fail(`${from.label} -> ${to.label} would make a loop`);
-  const edges = withConnection(track.nodes, track.edges, from.id, to.id, makeId);
+  let moved: string | undefined;
+  if (isModulator(from)) {
+    const targets = modTargets(to, from.type);
+    moved = targetOf(to, from.type, opts.param);
+    if (!moved) return fail(`${from.label} can move nothing on ${to.label}`);
+    if (opts.param !== undefined && opts.param !== moved) return fail(`${from.label} cannot move "${opts.param}" of ${to.label}; it can move ${targets.join(', ')}`);
+  } else if (opts.param !== undefined) return fail('param is only for a cable from an lfo or modEnv');
+  const wired = withConnection(track.nodes, track.edges, from.id, to.id, makeId);
+  const edges = wired?.map((e) => (moved && e.source === from.id && e.target === to.id ? { ...e, param: moved } : e));
   if (!edges) return fail(`Cannot connect ${from.label} to ${to.label}`);
   const lost = track.edges.filter((e) => !edges.includes(e)).map((e) => track.nodes.find((n) => n.id === e.source)?.label);
-  return applyPatch(project, track, { edges }, (t) => `${t.name}: connected ${from.label} -> ${to.label}${lost.length ? `, instead of ${lost.join(', ')}` : ''}`);
+  return applyPatch(project, track, { edges }, (t) => `${t.name}: connected ${from.label} -> ${to.label}${moved ? ` ${moved}` : ''}${lost.length ? `, instead of ${lost.join(', ')}` : ''}`);
 }
 
 /** Pull the cable between two Modules. */

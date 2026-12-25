@@ -4,7 +4,9 @@ import { tr } from '../i18n';
 /** Panel sizes are a per-browser preference, so they live in localStorage, never in the shared project. */
 const LAYOUT_KEY = 'patchcycle.layout.v1';
 
-export const PANEL_DEFAULTS = { arrangement: 320, mixer: 288, code: 352 } as const;
+export const PANEL_DEFAULTS = { arrangement: 320, mixer: 476, code: 352 } as const;
+/** Room for two channel strips beside the master strip; the default has room for four. */
+export const MIXER_MIN = 284;
 export type PanelName = keyof typeof PANEL_DEFAULTS;
 export type PanelSizes = Record<PanelName, number>;
 

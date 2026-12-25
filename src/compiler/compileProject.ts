@@ -1,4 +1,4 @@
-import { detectTrackGridKind, type ProjectDocument, type TimelineClip, type Track } from '../types/project';
+import { detectTrackGridKind, masterOf, type ProjectDocument, type TimelineClip, type Track } from '../types/project';
 import { compileTrackGraph, controlsInCode, escapeStr, type CompileMode, type OrbitPlan } from './compileGraph';
 import { compileGridLayers, compileGridToMini } from './compileGrid';
 import { barQuarters, signatureLabel } from './timeSignature';
@@ -268,11 +268,14 @@ function outputChain(track: Track): string {
 }
 
 function wrapMixerChain(piece: CodePiece, track: Track, mode: CompileMode, ownsOrbit: boolean): CodePiece {
-  return piece.code === 'silence' ? piece : wrap('', piece, mixerChain(track, mode, ownsOrbit) + outputChain(track));
+  return piece.code === 'silence' ? piece : wrap('', piece, mixerChain(track, mode, ownsOrbit, /\.(jux|juxBy|pan)\(/.test(piece.code)) + outputChain(track));
 }
 
-/** `ownsOrbit`: the patch already put `.orbit(n)` on its branches, and an outer one would overwrite them. */
-function mixerChain(track: Track, mode: CompileMode, ownsOrbit: boolean): string {
+/**
+ * `ownsOrbit`: the patch already put `.orbit(n)` on its branches, and an outer one would overwrite them.
+ * `ownsPan`: the patch places sounds left and right itself (`.jux()`, ping-pong), so the mixer shifts them all.
+ */
+function mixerChain(track: Track, mode: CompileMode, ownsOrbit: boolean, ownsPan: boolean): string {
   const orbit = ownsOrbit ? '' : `.orbit(${track.orbit})`;
 
   if (mode === 'clean') {
@@ -281,7 +284,7 @@ function mixerChain(track: Track, mode: CompileMode, ownsOrbit: boolean): string
       out += `.gain(${fmtNum(track.mixer.gain)})`;
     }
     if (Math.abs(track.mixer.pan - 0.5) > 0.005) {
-      out += `.pan(${fmtNum(track.mixer.pan)})`;
+      out += ownsPan ? `.keep(pan(0.5)).add(pan(${fmtNum(track.mixer.pan - 0.5)}))` : `.pan(${fmtNum(track.mixer.pan)})`;
     }
     out += orbit;
     return out;
@@ -290,7 +293,24 @@ function mixerChain(track: Track, mode: CompileMode, ownsOrbit: boolean): string
   // Runtime mode: always attach live ref()-backed gain & pan plus orbit & analyser ID
   // so mute/solo/fader/pan changes take effect instantaneously with zero re-evaluation.
   const safeId = escapeStr(track.id);
-  return `.gain(uiGain('${safeId}', ${fmtNum(track.mixer.gain)})).pan(uiPan('${safeId}', ${fmtNum(track.mixer.pan)}))${orbit}.analyze('${safeId}')`;
+  const pan = `uiPan('${safeId}', ${fmtNum(track.mixer.pan)})`;
+  return `.gain(uiGain('${safeId}', ${fmtNum(track.mixer.gain)}))${ownsPan ? `.keep(pan(0.5)).add(pan(-0.5)).add(pan(${pan}))` : `.pan(${pan})`}${orbit}.analyze('${safeId}')`;
+}
+
+const SYNTH_NAMES = /^(sbd|sine|sawtooth|saw|square|sqr|triangle|tri|supersaw|pulse|user|one|white|pink|brown|crackle|bytebeat|z_\w+)$/;
+
+/**
+ * A bank prefixes every sound, so a synth in a banked pattern (`sbd` with `RolandTR909`) names a sound that
+ * does not exist. The app falls back to the plain synth (bankFallback.ts); elsewhere an alias does the same.
+ */
+function synthsInBanks(blocks: string[]): string[] {
+  const aliases = new Set<string>();
+  for (const code of blocks) {
+    const banks = [...code.matchAll(/\.bank\('(\w+)'\)/g)].map((m) => m[1]);
+    const words = [...code.matchAll(/\bs\("([^"]*)"\)/g)].flatMap((m) => m[1].split(/\W+/));
+    for (const name of words) if (SYNTH_NAMES.test(name)) for (const bank of banks) aliases.add(`soundAlias('${name}', '${`${bank}_${name}`.toLowerCase()}')`);
+  }
+  return [...aliases];
 }
 
 function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: Record<string, LiveSlot>): {
@@ -398,6 +418,8 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: R
     ...customSampleLines,
   ];
 
+  if (mode === 'clean') headerLines.push(...synthsInBanks(activeTrackBlocks.map((b) => b.code)));
+
   const hydra = project.hydraCode?.trim();
   // The app shows the sketch itself (hydraView.ts), so a mistake in it cannot stop the music
   if (hydra && mode === 'clean') {
@@ -405,6 +427,12 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: R
   }
   if (project.multiChannelOrbits && mode === 'clean') {
     headerLines.push('// Multi-channel orbits: enable "Multi Channel Orbits" in the strudel.cc settings');
+  }
+  const master = masterOf(project);
+  if (mode === 'clean') {
+    const appOnly = [master.clip && 'soft clipper', Math.abs(master.width - 1) > 0.005 && 'stereo width', master.limit && 'limiter'].filter(Boolean);
+    if (appOnly.length > 0) headerLines.push(`// The master ${appOnly.join(' and ')} only run${appOnly.length === 1 ? 's' : ''} in Strudel Interface`);
+    if (Math.abs(master.gain - 1) > 0.005) headerLines.push(`all(x => x.mul(postgain(${fmtNum(master.gain)})))`);
   }
   headerLines.push('');
 

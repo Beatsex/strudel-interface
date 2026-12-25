@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { formatMeterDb, meterUnit } from '../../engine/meterMath';
-import { strudelEngine } from '../../engine/strudelEngine';
+import { MASTER_ID, strudelEngine } from '../../engine/strudelEngine';
 import { useTrackLevel } from '../../engine/useTrackTelemetry';
 import { useProjectStore } from '../../store/useProjectStore';
-import { faderToGain, formatDb, gainToFader } from '../../engine/units';
+import { faderToGain, formatDb, formatSeconds, gainToFader } from '../../engine/units';
 import { tr } from '../../i18n';
+import { DEFAULT_MASTER, MASTER_RANGES, masterOf, type MasterSettings } from '../../types/project';
+import { Knob } from '../ui/Knob';
 
 const DB_TICKS = [6, 0, -6, -12, -24, -48];
 
@@ -52,6 +54,144 @@ const ChannelMeter: React.FC<{ trackId: string; trackName: string; color: string
   );
 };
 
+/** Marks at the real fader positions for +6, 0 (unity), -6, -12, -24 and -48 dB. */
+const FaderTicks: React.FC = () => (
+  <div className="absolute inset-y-2 left-0 pointer-events-none opacity-50" aria-hidden="true">
+    {DB_TICKS.map((db) => (
+      <span
+        key={db}
+        className={`absolute left-0 block h-px ${db === 0 ? 'w-2 bg-amber-400' : 'w-1 bg-zinc-400'}`}
+        style={{ top: `${(1 - gainToFader(10 ** (db / 20))) * 100}%` }}
+      />
+    ))}
+  </div>
+);
+
+/** How far the limiter turns down, growing from the top. */
+const LimiterMeter: React.FC = () => {
+  const [db, setDb] = useState(0);
+  useEffect(() => strudelEngine.subscribeTelemetry(() => setDb(Math.round(strudelEngine.limiterDb() * 10) / 10)), []);
+  return (
+    <div className="flex flex-col gap-0.5" title={tr('How far the limiter turns the mix down')}>
+      <div className="h-1.5 studio-well rounded-sm overflow-hidden" aria-hidden="true">
+        <div className="h-full bg-amber-400" style={{ width: `${Math.min(1, -db / 12) * 100}%` }} />
+      </div>
+      <span className="text-[10px] font-mono text-zinc-300 tabular-nums text-center">{formatDb(10 ** (db / 20))}</span>
+    </div>
+  );
+};
+
+const db1 = (v: number) => `${v.toFixed(1).replace('-', '−')} dB`;
+
+/** Whether the master's knobs are open is a per-browser preference, like the panel sizes. */
+const MASTER_OPEN_KEY = 'patchcycle.masterOpen';
+
+/**
+ * What the whole mix runs through last, in signal order: soft clip, width, fader, limiter.
+ * Folded it is as wide as a channel, so the Tracks keep their room; the limiter's switch always shows.
+ */
+const MasterStrip: React.FC = () => {
+  const project = useProjectStore((s) => s.project);
+  const updateMaster = useProjectStore((s) => s.updateMaster);
+  const master = masterOf(project);
+  // With an output pair per Orbit the mix never comes together, so only the fader works
+  const off = Boolean(project.multiChannelOrbits);
+  const [open, setOpen] = useState(() => localStorage.getItem(MASTER_OPEN_KEY) === '1');
+  const toggleOpen = () => {
+    localStorage.setItem(MASTER_OPEN_KEY, open ? '0' : '1');
+    setOpen(!open);
+  };
+  // Folded away, a changed sound must still be noticeable
+  const shaped = !off && (master.clip || master.width !== DEFAULT_MASTER.width);
+
+  const knob = (key: keyof typeof MASTER_RANGES, label: string, format: (v: number) => string, step: number, disabled = off) => (
+    <div className={`flex flex-col items-center ${disabled ? 'opacity-50' : ''}`}>
+      <Knob
+        label={label}
+        value={master[key]}
+        min={MASTER_RANGES[key][0]}
+        max={MASTER_RANGES[key][1]}
+        step={step}
+        defaultValue={DEFAULT_MASTER[key]}
+        format={format}
+        disabled={disabled}
+        midiId={`master:${key}`}
+        onChange={(v) => updateMaster({ [key]: v })}
+      />
+      <span className="text-[10px] text-zinc-400 leading-tight">{label}</span>
+      <span className="text-[10px] font-mono text-zinc-300 tabular-nums leading-tight">{format(master[key])}</span>
+    </div>
+  );
+  const toggle = (key: 'clip' | 'limit', label: string, title: string) => (
+    <button
+      type="button"
+      aria-pressed={master[key]}
+      title={title}
+      disabled={off}
+      onClick={() => updateMaster({ [key]: !master[key] } as Partial<MasterSettings>)}
+      className={`col-span-2 w-full py-0.5 rounded text-[10px] font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-default ${
+        master[key] ? 'bg-amber-500 text-zinc-950 border border-amber-300/60' : 'studio-btn text-zinc-400 hover:text-zinc-100'
+      }`}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <section
+      aria-label={tr('Master')}
+      title={off ? tr('Each Orbit has its own outputs, so only the master fader works') : undefined}
+      className="shrink-0 m-2 ml-0 p-1.5 rounded-md bg-[var(--surface-2)] flex gap-1.5 [--slider-track:var(--surface-well)]"
+    >
+      {/* Stays mounted while folded: MIDI learn moves the knobs through the page */}
+      <div id="master-knobs" className={`w-[92px] shrink-0 min-h-0 overflow-y-auto grid-cols-2 gap-x-1 gap-y-2 content-start ${open ? 'grid' : 'hidden'}`}>
+        {toggle('clip', tr('Soft clip'), tr('Soft clipper: rounds off peaks and adds warmth'))}
+        {knob('drive', tr('Drive'), db1, 0.5, off || !master.clip)}
+        {knob('width', tr('Width'), (v) => `${Math.round(v * 100)}%`, 0.05)}
+        {knob('ceiling', tr('Ceiling'), db1, 0.1, off || !master.limit)}
+        {knob('release', tr('Release'), formatSeconds, 0.01, off || !master.limit)}
+      </div>
+      <div className="w-[72px] shrink-0 flex flex-col items-center gap-1">
+        <span className="text-[10px] font-semibold text-zinc-100">{tr('Master')}</span>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="master-knobs"
+          title={tr('Show or hide soft clipper, stereo width and limiter settings')}
+          onClick={toggleOpen}
+          className={`w-full py-0.5 rounded text-[10px] font-semibold cursor-pointer studio-btn ${shaped ? 'text-amber-400' : 'text-zinc-400 hover:text-zinc-100'}`}
+        >
+          {open ? tr('Less') : tr('More')}
+        </button>
+        <div className="flex-1 min-h-[110px] flex items-center justify-center gap-1 py-1.5">
+          <div className="h-full flex items-center justify-center relative">
+            <FaderTicks />
+            <input
+              aria-label={tr('{0} gain', tr('Master'))}
+              data-midi-id="master:gain"
+              type="range"
+              min={0}
+              max={1}
+              step={0.005}
+              value={gainToFader(master.gain)}
+              aria-valuetext={formatDb(master.gain)}
+              onDoubleClick={() => updateMaster({ gain: 1 })}
+              onChange={(e) => updateMaster({ gain: faderToGain(Number(e.target.value)) })}
+              className="studio-fader"
+            />
+          </div>
+          <ChannelMeter trackId={MASTER_ID} trackName={tr('Master')} color="#fbbf24" />
+        </div>
+        <span className="text-[10px] font-mono text-zinc-300 tabular-nums">{formatDb(master.gain)}</span>
+        <div className="w-full flex flex-col gap-1">
+          {toggle('limit', tr('Limiter'), tr('Limiter: nothing gets louder than the ceiling'))}
+          <LimiterMeter />
+        </div>
+      </div>
+    </section>
+  );
+};
+
 export const TrackMixerDock: React.FC = () => {
   const project = useProjectStore((s) => s.project);
   const selectedTrackId = useProjectStore((s) => s.selectedTrackId);
@@ -71,7 +211,8 @@ export const TrackMixerDock: React.FC = () => {
         </span>
       </div>
 
-      <div className="[--slider-track:var(--surface-well)] flex-1 overflow-x-auto overflow-y-hidden p-2 flex items-stretch gap-2">
+      <div className="flex-1 min-h-0 flex">
+      <div className="[--slider-track:var(--surface-well)] flex-1 min-w-0 overflow-x-auto overflow-y-hidden p-2 flex items-stretch gap-2">
         {project.tracks.map((track) => {
           const isSelected = track.id === selectedTrackId;
           const isDimmed = hasSolo ? !track.mixer.solo : track.mixer.muted;
@@ -128,16 +269,7 @@ export const TrackMixerDock: React.FC = () => {
               {/* Machined Vertical Fader + Scale Ticks + Peak Meter */}
               <div className="flex-1 min-h-[110px] flex items-center justify-center gap-1.5 py-1.5">
                 <div className="h-full flex items-center justify-center relative">
-                  {/* Tick marks at real fader positions for +6, 0 (unity), -6, -12, -24 and -48 dB */}
-                  <div className="absolute inset-y-2 left-0 pointer-events-none opacity-50" aria-hidden="true">
-                    {DB_TICKS.map((db) => (
-                      <span
-                        key={db}
-                        className={`absolute left-0 block h-px ${db === 0 ? 'w-2 bg-amber-400' : 'w-1 bg-zinc-400'}`}
-                        style={{ top: `${(1 - gainToFader(10 ** (db / 20))) * 100}%` }}
-                      />
-                    ))}
-                  </div>
+                  <FaderTicks />
                   <input
                     aria-label={tr('{0} gain', track.name)}
                     data-midi-id={`mixer:${track.id}:gain`}
@@ -203,6 +335,8 @@ export const TrackMixerDock: React.FC = () => {
             </div>
           );
         })}
+      </div>
+      <MasterStrip />
       </div>
     </aside>
   );

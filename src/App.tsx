@@ -5,7 +5,7 @@ import { ClipEditorDeck } from './components/ClipEditor/ClipEditorDeck';
 import { CommandPalette, OPEN_PALETTE_EVENT } from './components/CommandPalette';
 import { SnapshotSwitch } from './components/SnapshotSwitch';
 import { ViewMenu } from './components/ViewMenu';
-import { PANEL_DEFAULTS, Splitter, clamp, usePanelSizes, useViewport } from './components/Splitter';
+import { PANEL_DEFAULTS, MIXER_MIN, Splitter, clamp, usePanelSizes, useViewport } from './components/Splitter';
 import { SceneLaunchGrid } from './components/Live/SceneLaunchGrid';
 import { CodeInspectorDrawer } from './components/CodeInspector/CodeInspectorDrawer';
 import { TrackMixerDock } from './components/Mixer/TrackMixerDock';
@@ -13,6 +13,7 @@ import { NodePatcher } from './components/NodeEditor/NodePatcher';
 import { ArrangementTimeline } from './components/Timeline/ArrangementTimeline';
 import { MiniMetersDock } from './components/Mixer/MiniMetersDock';
 import { MidiDrop } from './components/MidiDrop';
+import { LiveSetChooser } from './components/LiveSetChooser';
 import { AutosaveWarning } from './components/AutosaveWarning';
 import { HintBar } from './components/HintBar';
 import { TransportBar } from './components/TransportBar';
@@ -20,6 +21,7 @@ import { liveParams } from './engine/liveParams';
 import { strudelEngine } from './engine/strudelEngine';
 import { useLiveStore } from './store/useLiveStore';
 import { useProjectStore } from './store/useProjectStore';
+import { masterOf } from './types/project';
 import { useRecordStore } from './store/useRecordStore';
 import { useVariationStore, withVariation } from './store/useVariationStore';
 import { SmartBrowserDock } from './components/Browser/SmartBrowserDock';
@@ -75,6 +77,10 @@ export const App: React.FC = () => {
   useEffect(() => {
     strudelEngine.setMultiChannelOrbits(Boolean(project.multiChannelOrbits));
   }, [project.multiChannelOrbits]);
+
+  useEffect(() => {
+    strudelEngine.setMaster(masterOf(project));
+  }, [project.master]);
 
   // Subscribe only to coarse status changes (never 60fps telemetry at top-level App)
   useEffect(() => {
@@ -140,15 +146,16 @@ export const App: React.FC = () => {
   const arrangementLimits = { min: 140, max: viewport.h - 48 - 400 };
   const browserLimits = { min: BROWSER_WIDTH.min, max: Math.min(BROWSER_WIDTH.max, viewport.w - 560 - 200) };
   const browserWidth = showBrowser ? clamp(storedBrowserWidth, browserLimits.min, browserLimits.max) : 0;
-  const codeLimits = { min: 260, max: Math.min(720, viewport.w - 560 - browserWidth - (showMixer ? 200 : 0)) };
+  const codeLimits = { min: 260, max: Math.min(720, viewport.w - 560 - browserWidth - (showMixer ? MIXER_MIN : 0)) };
   const codeWidth = clamp(sizes.code, codeLimits.min, codeLimits.max);
-  const mixerLimits = { min: 200, max: Math.min(560, viewport.w - 560 - browserWidth - (showCodeInspector ? codeWidth : 0)) };
+  const mixerLimits = { min: MIXER_MIN, max: Math.min(560, viewport.w - 560 - browserWidth - (showCodeInspector ? codeWidth : 0)) };
   const limits = { arrangement: arrangementLimits, code: codeLimits, mixer: mixerLimits };
   const fit = (name: keyof typeof limits) => clamp(sizes[name], limits[name].min, limits[name].max);
 
   return (
     <div key={language} className="w-screen h-screen flex flex-col bg-[var(--surface-0)] text-[var(--text-primary)] overflow-hidden">
       <MidiDrop />
+      <LiveSetChooser />
       {/* Top Transport Bar */}
       <TransportBar
         isPlaying={isPlaying}

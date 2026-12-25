@@ -2,7 +2,7 @@
  * Renders a Project to WAV in plain Node: `node-web-audio-api` stands in for WebAudio, and the app's own
  * compiler and `renderWav` do the rest. Everything that fakes a browser lives in this file.
  */
-import { isTrackAudible, type ProjectDocument } from '../../types/project';
+import { isTrackAudible, masterOf, type ProjectDocument } from '../../types/project';
 import { DEFAULT_ALIAS_BANK, DEFAULT_SAMPLE_PACKS } from '../../engine/samplePacks';
 
 type Loose = any; // eslint-disable-line @typescript-eslint/no-explicit-any -- Strudel ships without types for most of this
@@ -122,7 +122,7 @@ export async function renderProjectWav(project: ProjectDocument, opts: { trackId
     // renderWav reuses the live controller's class, so make one on a throwaway context first
     superdough.setAudioContext(new (globalThis as Loose).OfflineAudioContext(2, 48000, 48000));
     await superdough.initAudio({});
-    blob = await renderWav({ pattern, cps, cycles: compiled.loopLength });
+    blob = await renderWav({ pattern, cps, cycles: compiled.loopLength, master: masterOf(project) });
   } finally {
     console.log = log;
   }
