@@ -1057,5 +1057,9 @@
   "Sound files not found in the project folder. Collect All and Save in Live, then import again: {0}": "Fichiers son introuvables dans le dossier du projet. Utilise « Collect All and Save » dans Live, puis réimporte : {0}",
   "This Live Set plays sound files. Open its whole project folder to see which are missing": "Ce Live Set joue des fichiers son. Ouvre son dossier de projet complet pour voir lesquels manquent",
   "Audio clips are not imported yet: {0}": "Les clips audio ne sont pas encore importés : {0}",
-  "This folder holds no Live Set (.als)": "Ce dossier ne contient aucun Live Set (.als)"
+  "This folder holds no Live Set (.als)": "Ce dossier ne contient aucun Live Set (.als)",
+  "The Live Set has {0} BPM. Tempos from 30 to 240 BPM are possible, so it plays at {1}": "Le Live Set est à {0} BPM. Les tempos vont de 30 à 240 BPM, il est donc joué à {1}",
+  "Show or hide soft clipper, stereo width and limiter settings": "Afficher ou masquer le soft clipper, la largeur stéréo et les réglages du limiteur",
+  "Less": "Moins",
+  "More": "Plus"
 }

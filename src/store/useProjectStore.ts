@@ -161,7 +161,12 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
   importMidi: (song) =>
     set((state) => {
       const next = addMidiToProject(state.project, song, makeId);
-      const keptTempo = Math.round(song.bpm) === next.bpm ? [] : [`The open project keeps its tempo; the Live Set has ${Math.round(song.bpm)} BPM. Import into an empty project to take it over`];
+      const bpm = Math.round(song.bpm);
+      // An empty Project takes the tempo over, as far as it can play it
+      const tempoNote = state.project.tracks.length === 0
+        ? `The Live Set has ${bpm} BPM. Tempos from 30 to 240 BPM are possible, so it plays at ${next.bpm}`
+        : `The open project keeps its tempo; the Live Set has ${bpm} BPM. Import into an empty project to take it over`;
+      const keptTempo = bpm === next.bpm ? [] : [tempoNote];
       return { ...openProject(state, next, state.snapshots), openId: state.openId, importNotes: song.lost ? [...keptTempo, ...song.lost] : [], selectedTrackId: next.tracks[state.project.tracks.length]?.id ?? state.selectedTrackId };
     }),
 

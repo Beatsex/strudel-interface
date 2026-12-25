@@ -5,7 +5,7 @@ import { ClipEditorDeck } from './components/ClipEditor/ClipEditorDeck';
 import { CommandPalette, OPEN_PALETTE_EVENT } from './components/CommandPalette';
 import { SnapshotSwitch } from './components/SnapshotSwitch';
 import { ViewMenu } from './components/ViewMenu';
-import { PANEL_DEFAULTS, Splitter, clamp, usePanelSizes, useViewport } from './components/Splitter';
+import { PANEL_DEFAULTS, MIXER_MIN, Splitter, clamp, usePanelSizes, useViewport } from './components/Splitter';
 import { SceneLaunchGrid } from './components/Live/SceneLaunchGrid';
 import { CodeInspectorDrawer } from './components/CodeInspector/CodeInspectorDrawer';
 import { TrackMixerDock } from './components/Mixer/TrackMixerDock';
@@ -146,9 +146,9 @@ export const App: React.FC = () => {
   const arrangementLimits = { min: 140, max: viewport.h - 48 - 400 };
   const browserLimits = { min: BROWSER_WIDTH.min, max: Math.min(BROWSER_WIDTH.max, viewport.w - 560 - 200) };
   const browserWidth = showBrowser ? clamp(storedBrowserWidth, browserLimits.min, browserLimits.max) : 0;
-  const codeLimits = { min: 260, max: Math.min(720, viewport.w - 560 - browserWidth - (showMixer ? 270 : 0)) };
+  const codeLimits = { min: 260, max: Math.min(720, viewport.w - 560 - browserWidth - (showMixer ? MIXER_MIN : 0)) };
   const codeWidth = clamp(sizes.code, codeLimits.min, codeLimits.max);
-  const mixerLimits = { min: 270, max: Math.min(560, viewport.w - 560 - browserWidth - (showCodeInspector ? codeWidth : 0)) };
+  const mixerLimits = { min: MIXER_MIN, max: Math.min(560, viewport.w - 560 - browserWidth - (showCodeInspector ? codeWidth : 0)) };
   const limits = { arrangement: arrangementLimits, code: codeLimits, mixer: mixerLimits };
   const fit = (name: keyof typeof limits) => clamp(sizes[name], limits[name].min, limits[name].max);
 
