@@ -67,7 +67,7 @@ test('storing a variation that is only tried out keeps it, and Undo reaches what
   const pads = page.locator('[data-pad][aria-pressed="true"]');
   await versions.getByRole('button', { name: 'Store the current version as B' }).click();
   await page.getByRole('button', { name: 'Clip Editor' }).click();
-  await page.getByRole('button', { name: /^Convert/ }).click();
+  await page.getByRole('button', { name: 'Make editable' }).click();
   const own = await pads.count();
   await page.getByLabel('Variation').selectOption('Sparser');
   await versions.getByRole('button', { name: 'Store the current version as A' }).click();
