@@ -253,7 +253,7 @@ export const Knob: React.FC<KnobProps> = ({
           ]);
         }}
         style={{ width: size, height: size, touchAction: 'none' }}
-        className={`nodrag nowheel relative inline-flex select-none rounded-full outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--accent-amber)] ${
+        className={`nodrag nowheel relative inline-flex select-none rounded-full outline-none focus-visible:outline-solid focus-visible:outline-1 focus-visible:outline-[var(--accent-amber)] ${
           disabled ? 'opacity-40' : 'cursor-ns-resize'
         }`}
       >
