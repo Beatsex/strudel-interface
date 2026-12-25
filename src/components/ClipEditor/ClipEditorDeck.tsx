@@ -147,7 +147,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
 
   if (!clip) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center text-zinc-400 bg-[var(--surface-well)]">
+      <div className="screen flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center text-zinc-400 bg-[var(--surface-well)]">
         <Grid3X3 className="w-7 h-7 text-zinc-600" />
         <div className="text-xs">
           {trNodes('{0} has no Clips yet.', <strong className="text-zinc-200">{track.name}</strong>)}
@@ -470,7 +470,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
 
       {/* Body */}
       {clip.mode !== 'grid' || !grid ? (
-        <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
+        <div className="screen flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
           {!sourceIsLossy ? (
             <div className="text-xs text-zinc-300 max-w-lg">
               {trNodes(

@@ -13,7 +13,7 @@ Lines marked **(guess)** are read from the code and docs, not confirmed by the m
 
 ## Look
 
-- **Five themes, one set of components.** A theme overrides CSS variables in `src/index.css`, including Tailwind's `zinc` and `amber` scales. Components use those variables and scales, so a hard-coded colour breaks a theme. Vellum is light and flips white and black.
+- **Six themes, one set of components.** A theme overrides CSS variables in `src/index.css`, including Tailwind's `zinc` and `amber` scales. Components use those variables and scales, so a hard-coded colour breaks a theme. Vellum and Frutiger Aero are light and flip white and black.
 - **Text passes WCAG AA** (4.5:1) in every theme on every surface up to `surface-3`.
 - **The default theme is flat:** depth comes from lightness steps, and dark surfaces carry no purple accents. **(guess that this is intended for new themes too)**
 - **Reduced motion** is honoured.
