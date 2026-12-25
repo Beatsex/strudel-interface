@@ -19,6 +19,8 @@ npm run agent -- project set beat.json --bpm 128 --loop 5-8 --bars 16
 npm run agent -- module types beat.json --type filter --text               # parameters and ranges
 npm run agent -- module add beat.json --track Bass --type filter --set cutoff=800,resonance=5
 npm run agent -- module lfo beat.json --track Bass --module Filter --param cutoff --min 300 --max 2000 --rate 8
+npm run agent -- module add beat.json --track Bass --type lfo --set lfoSync=1/8,lfoDepth=0.4
+npm run agent -- module connect beat.json --track Bass --from LFO --to Filter --param cutoff
 npm run agent -- module add beat.json --track Beat --type duck --set duckTarget=Bass
 npm run agent -- help
 ```

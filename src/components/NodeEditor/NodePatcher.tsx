@@ -25,6 +25,7 @@ import { NODE_TEMPLATES, type PatchNodeType } from '../../types/project';
 import { AudioModuleNode, type AudioNodeData } from './AudioModuleNode';
 import { PresetBrowser } from './PresetBrowser';
 import { duplicateFx, duplicateFxNotice } from './instruments';
+import { carriesSound } from '../../store/patchGraph';
 import { useContextMenu } from '../ContextMenu';
 import { tr, trMessage } from '../../i18n';
 
@@ -35,9 +36,11 @@ interface NodePatcherProps {
 
 const PALETTE_GROUPS: Array<{ title: string; dotColor: string; types: PatchNodeType[] }> = [
   { title: 'Source', dotColor: '#38bdf8', types: ['notePattern', 'drumPattern', 'chordPattern', 'synthVoice', 'rawCode'] },
-  { title: 'Space & motion', dotColor: '#34d399', types: ['delay', 'reverb', 'phaser', 'gate', 'pitchShift', 'sampler', 'duck'] },
-  { title: 'Transform', dotColor: '#f59e0b', types: ['speed', 'euclid', 'scale', 'groove', 'variation', 'structMask', 'timeWindow', 'rawChain'] },
-  { title: 'Tone & dynamics', dotColor: '#34d399', types: ['filter', 'wobble', 'djFilter', 'envelope', 'drive', 'shaper', 'color', 'transient', 'ott'] },
+  { title: 'Space & motion', dotColor: '#34d399', types: ['delay', 'reverb', 'phaser', 'gate', 'chorus', 'flanger', 'stereo', 'pitchShift', 'sampler', 'duck'] },
+  { title: 'Transform', dotColor: '#f59e0b', types: ['speed', 'euclid', 'scale', 'groove', 'variation', 'rhythm', 'structMask', 'timeWindow', 'rawChain'] },
+  { title: 'Tone & dynamics', dotColor: '#34d399', types: ['filter', 'wobble', 'djFilter', 'envelope', 'drive', 'shaper', 'color', 'transient', 'ott', 'compressor', 'level'] },
+  { title: 'Synth motion', dotColor: '#34d399', types: ['pitchMotion', 'fmStack', 'wavetable', 'zzfx'] },
+  { title: 'Modulation', dotColor: '#a78bfa', types: ['lfo', 'modEnv'] },
   { title: 'Mix', dotColor: '#94a3b8', types: ['stack'] },
 ];
 
@@ -165,10 +168,14 @@ const NodePatcherInner: React.FC<NodePatcherProps> = ({
         source: e.source,
         target: e.target,
         selected,
-        animated: isPlaying && !selected,
+        animated: isPlaying && !selected && carriesSound(track.nodes, e),
         data: { onDelete: () => deleteEdge(track.id, e.id) },
         // idle and selected colours come from the theme's --xy-edge-stroke variables
-        style: isPlaying && !selected ? { stroke: track.color } : undefined,
+        style: carriesSound(track.nodes, e)
+          ? isPlaying && !selected
+            ? { stroke: track.color }
+            : undefined
+          : { stroke: '#a78bfa', strokeDasharray: '5 4' },
       };
     });
   }, [track, isPlaying, selectedEdgeId, deleteEdge]);

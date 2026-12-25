@@ -1,4 +1,7 @@
-import { withoutMissingBank } from './bankFallback';
+import { DEFAULT_MASTER, type MasterSettings } from '../types/project';
+import { playableSounds } from './bankFallback';
+import { LOOKAHEAD_SECONDS } from './limiterProcessor.js';
+import { MasterChain } from './masterChain';
 import {
   getSuperdoughAudioController,
   initAudio,
@@ -26,6 +29,7 @@ export interface RenderWavOptions {
   cycles: number;
   sampleRate?: number;
   multiChannelOrbits?: boolean;
+  master?: MasterSettings;
   /** Extra seconds after the last cycle so reverb and delay tails ring out. */
   tailSeconds?: number;
 }
@@ -48,6 +52,7 @@ export async function renderWav({
   cycles,
   sampleRate = 48000,
   multiChannelOrbits = false,
+  master = DEFAULT_MASTER,
   tailSeconds = 2,
 }: RenderWavOptions): Promise<Blob> {
   const liveController = getSuperdoughAudioController() as object;
@@ -56,7 +61,9 @@ export async function renderWav({
   const seconds = cycles / cps;
   // superdough starts pitch-shifted notes 40 ms early and drops any that would fall before 0; cut off again below
   const lead = Math.round(0.05 * sampleRate);
-  const offline = new OfflineAudioContext(2, lead + Math.ceil((seconds + tailSeconds) * sampleRate), sampleRate);
+  // The limiter holds the sound back this long
+  const skip = lead + Math.round(LOOKAHEAD_SECONDS * sampleRate) - 1;
+  const offline = new OfflineAudioContext(2, skip + Math.ceil((seconds + tailSeconds) * sampleRate), sampleRate);
 
   // superdough closes the context it replaces, but most browsers cannot close an offline one that has not finished
   if (!(offline as { close?: unknown }).close) Object.assign(offline, { close: () => {} });
@@ -64,6 +71,9 @@ export async function renderWav({
   setSuperdoughAudioController(new Controller(offline));
   try {
     await initAudio({ multiChannelOrbits });
+    const chain = await MasterChain.create(offline);
+    chain.update(master, false);
+    chain.attach((getSuperdoughAudioController() as { output: Parameters<MasterChain['attach']>[0] }).output);
 
     // Ascending onset order matters for stateful controls such as `cut`
     const haps = pattern
@@ -75,7 +85,7 @@ export async function renderWav({
       hap.ensureObjectValue?.();
       const t = hap.whole!.begin.valueOf() / cps;
       try {
-        await superdough(withoutMissingBank(hap.value), t + lead / sampleRate, hap.duration.valueOf() / cps, cps, t);
+        await superdough(playableSounds(hap.value), t + lead / sampleRate, hap.duration.valueOf() / cps, cps, t);
       } catch (err) {
         console.warn('[renderWav] skipped event', err);
       }
@@ -83,7 +93,7 @@ export async function renderWav({
 
     await reverbsReady(getSuperdoughAudioController());
     const buffer = await offline.startRendering();
-    return new Blob([encodeWav({ numberOfChannels: buffer.numberOfChannels, sampleRate, length: buffer.length - lead, getChannelData: (c) => buffer.getChannelData(c).subarray(lead) })], { type: 'audio/wav' });
+    return new Blob([encodeWav({ numberOfChannels: buffer.numberOfChannels, sampleRate, length: buffer.length - skip, getChannelData: (c) => buffer.getChannelData(c).subarray(skip) })], { type: 'audio/wav' });
   } finally {
     // A fresh live context and mixer are created lazily on the next play
     setAudioContext(null);

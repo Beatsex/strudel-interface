@@ -5,7 +5,9 @@ import { type Command, filterCommands, formatShortcut, isTypingTarget, matchesSh
 import { PRESET_PROJECTS } from '../store/presets';
 import { strudelEngine } from '../engine/strudelEngine';
 import { saveCurrentProject } from './ProjectsPopover';
-import { openProjectFile } from '../platform/openProjectFile';
+import { openProjectFile, readLiveFolder } from '../platform/openProjectFile';
+import { pickFolder } from '../platform/readFolder';
+import { chooseLiveSet } from './LiveSetChooser';
 import { saveProjectFile } from '../platform/saveProjectFile';
 import { THEMES, applyTheme } from '../theme';
 import { setTooltips, tooltipsEnabled } from '../tooltips';
@@ -89,7 +91,7 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
     {
       id: 'project.openFile',
       group: tr('Project'),
-      label: tr('Open project or import MIDI file…'),
+      label: tr('Open project, MIDI file or Live Set…'),
       shortcut: 'Mod+O',
       run: () =>
         void openProjectFile()
@@ -100,6 +102,21 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
             else if (await confirmCode(result.doc)) s().importProject(result.doc);
           })
           .catch((err) => console.error('[openFile] could not open project', err)),
+    },
+    {
+      id: 'project.openLiveFolder',
+      group: tr('Project'),
+      label: tr('Open Live project folder…'),
+      run: () =>
+        void pickFolder()
+          // An empty pick is the dialog being cancelled
+          .then((files) => (files.length ? readLiveFolder(files, chooseLiveSet) : null))
+          .then((result) => {
+            if (!result) return;
+            if ('error' in result) alert(trMessage(result.error));
+            else if ('midi' in result) s().importMidi(result.midi);
+          })
+          .catch(() => console.error('[openLiveFolder] could not read the folder')),
     },
     { id: 'focus.patch', group: tr('Focus'), label: tr('Focus patcher'), shortcut: 'Alt+1', run: () => s().setBottomTab('patch') },
     { id: 'focus.clip', group: tr('Focus'), label: tr('Focus clip editor'), shortcut: 'Alt+2', run: () => s().setBottomTab('clip') },

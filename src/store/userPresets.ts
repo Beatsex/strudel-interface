@@ -93,7 +93,7 @@ export function instantiateChain(
   const nodes = structuredClone(chain.nodes).map((n) => ({ ...n, id: idMap.get(n.id)! }));
   const edges = chain.edges
     .filter((e) => idMap.has(e.source) && idMap.has(e.target))
-    .map((e) => ({ id: makeId('e'), source: idMap.get(e.source)!, target: idMap.get(e.target)! }));
+    .map((e) => ({ id: makeId('e'), source: idMap.get(e.source)!, target: idMap.get(e.target)!, ...(e.param ? { param: e.param } : {}) }));
   return { nodes, edges };
 }
 

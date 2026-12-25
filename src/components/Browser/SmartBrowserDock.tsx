@@ -22,6 +22,7 @@ const CATEGORY_LABEL: Record<NodeCategory, string> = {
   combine: 'Combine',
   transform: 'Transform',
   fx: 'Effects',
+  mod: 'Modulation',
   output: 'Output',
 };
 
