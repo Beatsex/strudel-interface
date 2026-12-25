@@ -10,8 +10,6 @@ import { Knob } from '../ui/Knob';
 
 const DB_TICKS = [6, 0, -6, -12, -24, -48];
 
-const METER_TICKS = [0, -12, -24, -36, -48];
-
 /** Left and right peak level on an even dB scale, with the highest peak so far on top. */
 const ChannelMeter: React.FC<{ trackId: string; trackName: string; color: string }> = ({ trackId, trackName, color }) => {
   const { l, r, peak } = useTrackLevel(trackId);
@@ -25,45 +23,44 @@ const ChannelMeter: React.FC<{ trackId: string; trackName: string; color: string
           e.stopPropagation();
           strudelEngine.resetPeak(trackId);
         }}
-        className={`w-9 rounded-sm text-[10px] font-mono tabular-nums cursor-pointer ${
+        className={`w-8 rounded-sm text-[10px] font-mono tabular-nums cursor-pointer ${
           peak >= 0 ? 'bg-red-500 text-white' : 'studio-well text-zinc-300'
         }`}
       >
         {formatMeterDb(peak)}
       </button>
-      <div className="flex-1 min-h-0 flex gap-1" aria-hidden="true">
-        <div className="flex gap-px studio-well rounded-sm overflow-hidden">
-          {[l, r].map((db, i) => (
-            <div key={i} className="relative w-1.5 h-full">
-              <div
-                className="absolute inset-x-0 bottom-0"
-                style={{ height: `${meterUnit(db) * 100}%`, backgroundColor: db >= 0 ? '#f87171' : color }}
-              />
-            </div>
-          ))}
-        </div>
-        <div className="relative w-4 text-[8px] leading-none font-mono text-zinc-400">
-          {METER_TICKS.map((db) => (
-            <span key={db} className="absolute left-0 -translate-y-1/2" style={{ top: `${(1 - meterUnit(db)) * 100}%` }}>
-              {Math.abs(db)}
-            </span>
-          ))}
-        </div>
+      <div className="flex-1 min-h-0 flex gap-px studio-well rounded-sm overflow-hidden" aria-hidden="true">
+        {[l, r].map((db, i) => (
+          <div key={i} className="relative w-1.5 h-full">
+            <div
+              className="absolute inset-x-0 bottom-0"
+              style={{ height: `${meterUnit(db) * 100}%`, backgroundColor: db >= 0 ? '#f87171' : color }}
+            />
+          </div>
+        ))}
       </div>
     </div>
   );
 };
 
-/** Marks at the real fader positions for +6, 0 (unity), -6, -12, -24 and -48 dB. */
-const FaderTicks: React.FC = () => (
-  <div className="absolute inset-y-2 left-0 pointer-events-none opacity-50" aria-hidden="true">
-    {DB_TICKS.map((db) => (
-      <span
-        key={db}
-        className={`absolute left-0 block h-px ${db === 0 ? 'w-2 bg-amber-400' : 'w-1 bg-zinc-400'}`}
-        style={{ top: `${(1 - gainToFader(10 ** (db / 20))) * 100}%` }}
-      />
-    ))}
+/**
+ * The fader's dB scale, each number at the height the knob has there. The inset is half the knob.
+ * It is the only numbered scale in a strip: a second one for the meter gets read as the fader's.
+ */
+const FaderScale: React.FC = () => (
+  <div className="relative w-3.5 h-full shrink-0 pointer-events-none" aria-hidden="true">
+    <div className="absolute inset-x-0 inset-y-1.5">
+      {DB_TICKS.map((db) => (
+        <span
+          key={db}
+          data-db={db}
+          className={`absolute right-0 -translate-y-1/2 text-[8px] leading-none font-mono ${db === 0 ? 'font-bold text-zinc-100' : 'text-zinc-400'}`}
+          style={{ top: `${(1 - gainToFader(10 ** (db / 20))) * 100}%` }}
+        >
+          {db > 0 ? `+${db}` : String(db).replace('-', '−')}
+        </span>
+      ))}
+    </div>
   </div>
 );
 
@@ -163,9 +160,9 @@ const MasterStrip: React.FC = () => {
         >
           {open ? tr('Less') : tr('More')}
         </button>
-        <div className="flex-1 min-h-[110px] flex items-center justify-center gap-1 py-1.5">
-          <div className="h-full flex items-center justify-center relative">
-            <FaderTicks />
+        <div className="flex-1 min-h-[110px] flex items-center justify-center gap-px py-1.5">
+          <FaderScale />
+          <div className="h-full w-[22px] flex justify-center">
             <input
               aria-label={tr('{0} gain', tr('Master'))}
               data-midi-id="master:gain"
@@ -227,7 +224,7 @@ export const TrackMixerDock: React.FC = () => {
             <div
               key={track.id}
               onClick={() => selectTrack(track.id)}
-              className={`w-[84px] shrink-0 rounded-md flex flex-col justify-between p-1.5 cursor-pointer transition-colors ${
+              className={`w-[84px] shrink-0 rounded-md flex flex-col justify-between px-1 py-1.5 cursor-pointer transition-colors ${
                 isSelected
                   ? 'bg-[var(--surface-3)]'
                   : 'bg-[var(--surface-2)] hover:bg-[var(--surface-3)]'
@@ -267,9 +264,9 @@ export const TrackMixerDock: React.FC = () => {
               </div>
 
               {/* Machined Vertical Fader + Scale Ticks + Peak Meter */}
-              <div className="flex-1 min-h-[110px] flex items-center justify-center gap-1.5 py-1.5">
-                <div className="h-full flex items-center justify-center relative">
-                  <FaderTicks />
+              <div className="flex-1 min-h-[110px] flex items-center justify-center gap-px py-1.5">
+                <FaderScale />
+                <div className="h-full w-[22px] flex justify-center">
                   <input
                     aria-label={tr('{0} gain', track.name)}
                     data-midi-id={`mixer:${track.id}:gain`}

@@ -690,7 +690,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
         </div>
 
         {/* Right Scrollable Arrangement Grid */}
-        <div ref={scrollRef} className="screen overflow-x-auto relative bg-[var(--surface-well)]">
+        <div ref={scrollRef} className="screen [container-type:inline-size] overflow-x-auto relative bg-[var(--surface-well)]">
           <div style={{ width: totalWidth }} className="relative min-h-full flex flex-col">
             {/* Bar Ruler + Draggable Loop Bracket; click or drag on it to move the playhead */}
             <div
@@ -832,9 +832,10 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
               })}
 
               {/* Hint row matching add-track bar */}
-              <div className="sticky left-0 w-fit max-w-full h-[34px] px-3 flex items-center gap-2 text-[10px] text-zinc-500">
+              <div className="sticky left-0 w-fit max-w-[100cqw] h-[34px] px-3 flex items-center gap-2 text-[10px] text-zinc-500">
                 <Plus className="w-3 h-3 shrink-0" />
-                <span className="flex gap-x-4 min-w-0 overflow-hidden whitespace-nowrap">
+                {/* Two lines fit the row; a hint that would need a third is left out whole */}
+                <span className="flex flex-wrap gap-x-4 min-w-0 max-h-[30px] leading-[15px] overflow-hidden whitespace-nowrap">
                   <span>{tr('Double-click: add or edit a clip')}</span>
                   <span>{tr('Right-click: delete')}</span>
                   <span>{tr('Drag the right edge: resize')}</span>
@@ -849,7 +850,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                 className="flex-1 min-h-[96px]"
               >
                 {project.tracks.length === 0 && (
-                  <div className="sticky left-0 w-fit p-6 text-xs text-zinc-400 select-none pointer-events-none">
+                  <div className="sticky left-0 w-fit max-w-[100cqw] p-6 text-xs text-zinc-400 select-none pointer-events-none">
                     {tr('No tracks yet. Double-click here to add a drums track, or use Synth, Drums or Code on the right.')}
                   </div>
                 )}
