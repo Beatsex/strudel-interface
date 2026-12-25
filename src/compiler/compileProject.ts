@@ -406,7 +406,7 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: R
       customSampleLines.push(`samples('${escapeStr(src.url.trim())}')`);
     } else if (src.kind === 'file' && mode === 'clean') {
       customSampleLines.push(
-        `// Local sample "${sanitizeComment(src.name)}" (${sanitizeComment(src.fileName)}) - host via strudel.json or github: to play on strudel.cc`,
+        `// Local sample "${sanitizeComment(src.name)}" (${sanitizeComment(src.fileName)})${typeof src.root === 'number' ? `, root note ${Math.round(src.root)}` : ''} - host via strudel.json or github: to play on strudel.cc`,
       );
     }
   }

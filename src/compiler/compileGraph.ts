@@ -779,7 +779,7 @@ export function compileTrackGraph(
     if (!sourceReplacement || !sourceReplacement.mini.trim()) return 'silence';
     const fn = sourceReplacement.kind === 'drums' ? 's' : 'note';
     const layerExpr = (l: GridLayer) =>
-      `${fn}("${escapeStr(l.mini.trim())}")${l.note ? `.note("${escapeStr(l.note)}")` : ''}${l.clip ? '.clip(1)' : ''}${l.velocity < 0.995 ? `.velocity(${fmtNum(l.velocity)})` : ''}`;
+      `${fn}("${escapeStr(l.mini.trim())}")${l.note ? `.note("${escapeStr(l.note)}")` : ''}${l.sample ?? ''}${l.clip ? '.clip(1)' : ''}${l.velocity < 0.995 ? `.velocity(${fmtNum(l.velocity)})` : ''}`;
     const stackOf = (exprs: string[]) => (exprs.length === 1 ? exprs[0] : `stack(${exprs.join(', ')})`);
     const base = layers && layers.length > 0 ? stackOf(layers.map(layerExpr)) : `${fn}("${escapeStr(sourceReplacement.mini.trim())}")`;
     if (sourceReplacement.kind === 'drums') {

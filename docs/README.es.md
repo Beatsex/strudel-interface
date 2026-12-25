@@ -65,7 +65,7 @@ Las notas se iluminan en el código mientras suenan. Puedes copiar el programa, 
 | **Mezcla** | Faders en dB, medidores de pico estéreo en dBFS, sidechain, MIDI learn y un canal máster con soft clipper, anchura estéreo y limitador |
 | **Sonidos** | Más de 1.300 sonidos para explorar, además de tus archivos de audio y paquetes de samples de Strudel |
 | **Visuales** | Gráficos de [Hydra](https://hydra.ojack.xyz) que reaccionan a la música |
-| **Importar y exportar** | Entran archivos MIDI y Live Sets de Ableton o carpetas de proyecto completas (notas y mezclador; los archivos de sonido que faltan se listan); salen WAV, enlaces para compartir, archivos de proyecto y código Strudel |
+| **Importar y exportar** | Entran archivos MIDI y Live Sets de Ableton o carpetas de proyecto completas (notas y mezclador; una carpeta también trae las muestras de Simpler y Drum Rack; los archivos de sonido que faltan se listan); salen WAV, enlaces para compartir, archivos de proyecto y código Strudel |
 | **Idiomas** | Inglés, alemán, español y francés |
 
 ### Toca en vivo y consérvalo

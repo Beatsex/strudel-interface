@@ -1,3 +1,4 @@
+import { strudelEngine } from '../engine/strudelEngine';
 import { carriesSound, isModulated, isModulator, withConnection } from './patchGraph';
 import { targetOf } from '../compiler/modulators';
 import { create } from 'zustand';
@@ -160,7 +161,7 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
 
   importMidi: (song) =>
     set((state) => {
-      const next = addMidiToProject(state.project, song, makeId);
+      const next = addMidiToProject(state.project, song, makeId, strudelEngine.listSampleSounds().map((s) => s.name));
       const bpm = Math.round(song.bpm);
       // An empty Project takes the tempo over, as far as it can play it
       const tempoNote = state.project.tracks.length === 0
@@ -176,7 +177,7 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
         if (s?.kind === 'url' && typeof s.url === 'string') return [s];
         // The name becomes a sound name, so only what sanitizeSampleName lets through
         if (s?.kind !== 'file' || ![s.id, s.name, s.fileName].every((v) => typeof v === 'string') || sanitizeSampleName(s.name) !== s.name) return [];
-        return [{ id: s.id, kind: 'file', name: s.name, fileName: s.fileName }];
+        return [{ id: s.id, kind: 'file', name: s.name, fileName: s.fileName, ...(Number.isInteger(s.root) ? { root: s.root } : {}) }];
       });
       return openProject(state, { ...doc, customSamples: safeSamples }, readSnapshots(snapshots));
     }),

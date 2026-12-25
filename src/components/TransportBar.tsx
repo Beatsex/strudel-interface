@@ -1,3 +1,4 @@
+import { importSong } from '../store/localSamples';
 import React, { useEffect, useRef, useState } from 'react';
 import { openProjectFile } from '../platform/openProjectFile';
 import { saveProjectFile } from '../platform/saveProjectFile';
@@ -58,7 +59,6 @@ export const TransportBar: React.FC<TransportBarProps> = ({
   const loadPreset = useProjectStore((s) => s.loadPreset);
   const newEmptyProject = useProjectStore((s) => s.newEmptyProject);
   const importProject = useProjectStore((s) => s.importProject);
-  const importMidi = useProjectStore((s) => s.importMidi);
   const toggleCodeInspector = useProjectStore((s) => s.toggleCodeInspector);
   const toggleMixer = useProjectStore((s) => s.toggleMixer);
 
@@ -146,7 +146,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           return;
         }
         setFileError(null);
-        if ('midi' in result) importMidi(result.midi);
+        if ('midi' in result) void importSong(result.midi);
         else importProject(result.doc);
       })
       .catch(() => setFileError(tr('Could not open project file')));

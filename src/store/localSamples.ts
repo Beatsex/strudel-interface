@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { MidiSong } from '../compiler/importMidi';
 import { strudelEngine } from '../engine/strudelEngine';
 import type { CustomSampleSource, ProjectDocument } from '../types/project';
 import { historyProjects } from './history';
@@ -57,11 +58,12 @@ async function urlOf(id: string): Promise<string | undefined> {
 function sync(): void {
   const { customSamples } = useProjectStore.getState().project;
   const load = async () => {
-    const sounds: Record<string, string> = {};
+    const sounds: Record<string, string | Record<string, string>> = {};
     const ids: string[] = [];
     for (const sample of fileSamples(useProjectStore.getState().project)) {
       const url = await urlOf(sample.id);
-      if (url) sounds[sample.name] = url;
+      // superdough tunes a sample registered under a note by itself
+      if (url) sounds[sample.name] = typeof sample.root === 'number' ? { [noteName(sample.root)]: url } : url;
       else ids.push(sample.id);
     }
     if (useProjectStore.getState().project.customSamples === customSamples) useMissingSamples.setState({ ids });
@@ -70,17 +72,35 @@ function sync(): void {
   strudelEngine.setLocalSounds(load());
 }
 
-/** Adds `file` to the open project, or gives the missing sample `lostId` its audio back. Resolves false if it could not be stored. */
-export async function addLocalSample(name: string, file: File, lostId?: string): Promise<boolean> {
-  const id = lostId ?? makeId('smp');
+const NOTES = ['c', 'c#', 'd', 'eb', 'e', 'f', 'f#', 'g', 'ab', 'a', 'bb', 'b'];
+const noteName = (midi: number) => `${NOTES[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}`;
+
+/** Keeps `file` under `id`, playable at once. Resolves false if it could not be stored. */
+function putFile(id: string, file: Blob): Promise<boolean> {
   urls.set(id, URL.createObjectURL(file));
-  const stored = await withStore('readwrite', (store) => store.put(file, id)).then(
+  return withStore('readwrite', (store) => store.put(file, id)).then(
     () => true,
     (err) => {
-      console.warn(`[samples] could not store "${file.name}"`, err);
+      console.warn('[samples] could not store a file', err);
       return false;
     },
   );
+}
+
+/** Adds an imported song with its sample files to the open project, all as one undo step. */
+export async function importSong(song: MidiSong): Promise<void> {
+  const samples = (song.samples ?? []).map((s) => (s.file ? { ...s, id: makeId('smp') } : s));
+  const stored = samples.map((s) => (s.file && s.id ? putFile(s.id, s.file) : Promise.resolve(true)));
+  useProjectStore.getState().importMidi({ ...song, samples });
+  const ok = await Promise.all(stored);
+  const lost = samples.filter((_, i) => !ok[i]).map((s) => s.fileName);
+  if (lost.length) useProjectStore.setState((s) => ({ importNotes: [...s.importNotes, `The browser could not store these sounds, so they are gone after a reload: ${lost.join(', ')}`] }));
+}
+
+/** Adds `file` to the open project, or gives the missing sample `lostId` its audio back. Resolves false if it could not be stored. */
+export async function addLocalSample(name: string, file: File, lostId?: string): Promise<boolean> {
+  const id = lostId ?? makeId('smp');
+  const stored = await putFile(id, file);
   if (lostId) sync();
   else useProjectStore.getState().addCustomSample({ id, kind: 'file', name, fileName: file.name });
   return stored;

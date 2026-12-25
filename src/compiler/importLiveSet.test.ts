@@ -132,3 +132,54 @@ describe('Live Set import', () => {
     expect(song.lost!.join('\n')).not.toContain('sound files');
   });
 });
+
+describe('Live folder samples', () => {
+  // Live 11's Simpler: 1000 frames long, played from a quarter in, one octave-and-a-bit tuning
+  const part = (file: string, extra = '') =>
+    `<MultiSamplePart>${v('RootKey', 48)}${v('Detune', 0)}${v('SampleStart', 250)}${v('SampleEnd', 1000)}<SampleRef>${fileRef(file, 10)}${v('DefaultDuration', 1000)}</SampleRef>${extra}</MultiSamplePart>`;
+  const simpler = (file: string, { mode = 0, transpose = 0, volume = -6 } = {}) =>
+    `<OriginalSimpler><Player><MultiSampleMap><SampleParts>${part(file)}</SampleParts></MultiSampleMap></Player><Pitch>${manual('TransposeKey', transpose)}</Pitch><VolumeAndPan>${manual('Volume', volume)}<Envelope>${manual('AttackTime', 2)}${manual('DecayTime', 100)}${manual('SustainLevel', 0.5)}${manual('ReleaseTime', 250)}</Envelope></VolumeAndPan><Globals>${v('PlaybackMode', mode)}</Globals></OriginalSimpler>`;
+  /** As the app does: every sample's audio was read. */
+  const load = async (tracks: string, ...paths: string[]) => {
+    const song = await parseLiveSet(liveSet(tracks), folder(...paths));
+    song.samples!.forEach((s, i) => Object.assign(s, { file: new Blob(), id: `smp${i}` }));
+    return { song, doc: addMidiToProject(emptyProject(), song, makeId) };
+  };
+
+  it('plays a Simpler with its own sample, tuned, trimmed and shaped as in Live, keeping the written notes', async () => {
+    const { song, doc } = await load(lead(simpler('Samples/My Pluck.wav', { transpose: 2 })), 'P/Samples/My Pluck.wav');
+    expect(doc.customSamples).toEqual([{ id: 'smp0', kind: 'file', name: 'my_pluck', fileName: 'My Pluck.wav', root: 46 }]);
+    const code = compileProject(doc).cleanCode;
+    expect(code).toContain(`.s('my_pluck')`);
+    expect(code).toContain('c4');
+    expect(code).toContain('.begin(0.25)');
+    expect(code).toContain('.adsr("0.002:0.1:0.5:0.25")');
+    expect(doc.tracks[0].mixer.gain).toBeCloseTo(10 ** (-6 / 20));
+    expect(song.lost!.join()).not.toContain('Similar sounds');
+  });
+
+  it('lets a one-shot ring out', async () => {
+    const { doc } = await load(lead(simpler('a.wav', { mode: 1 })), 'P/a.wav');
+    expect(doc.tracks[0].nodes.map((n) => n.type)).not.toContain('envelope');
+  });
+
+  it('gives each Drum Rack pad its own sample, choke group and level', async () => {
+    const pad = (name: string, key: number, file: string) =>
+      `<DrumBranch><Name>${v('EffectiveName', name)}</Name><BranchInfo>${v('ReceivingNote', 128 - key)}${v('ChokeGroup', 1)}</BranchInfo><DeviceChain>${simpler(file)}</DeviceChain></DrumBranch>`;
+    const devices = `<DrumGroupDevice><Branches>${pad('Kick', 36, 'x/kick.wav')}${pad('Kick 2', 35, 'y/kick.wav')}</Branches></DrumGroupDevice>`;
+    const { doc } = await load(track({ name: 'Kit', devices, arranged: clip({ key: 36, notes: note(0, 1) }) + clip({ key: 35, notes: note(1, 1) }) }), 'P/x/kick.wav', 'P/y/kick.wav');
+    const lanes = doc.tracks[0].clips[0].grid!.drumLanes;
+    expect(lanes.map((l) => l.sound).sort()).toEqual(['kick', 'kick_2']);
+    expect(lanes[0]).toMatchObject({ ownSound: true, cut: 1, begin: 0.25, gain: 0.5 });
+    // Pad root 48 is an octave below Live's middle C: at C2 it plays an octave up
+    expect(doc.customSamples![0]).toMatchObject({ root: 24 });
+    expect(compileProject(doc).cleanCode).toContain('.begin(0.25).cut(1)');
+  });
+
+  it('keeps the stand-in sound when the audio could not be read', async () => {
+    const song = await parseLiveSet(liveSet(lead(simpler('a.wav'))), folder('P/a.wav'));
+    const doc = addMidiToProject(emptyProject(), song, makeId);
+    expect(doc.customSamples ?? []).toEqual([]);
+    expect(compileProject(doc).cleanCode).toContain('gm_');
+  });
+});

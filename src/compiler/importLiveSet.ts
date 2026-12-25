@@ -1,5 +1,5 @@
 import { sampleMatcher, namesList, type LiveFolder, type SampleRef } from './liveFiles';
-import type { MidiPart, MidiSong } from './importMidi';
+import type { MidiPart, MidiSong, SamplePlay, SongSample } from './importMidi';
 
 interface Tag {
   name: string;
@@ -66,6 +66,57 @@ function all(tag: Tag | undefined, name: string): Tag[] {
   return found;
 }
 
+/** The relative path, name and size of a `SampleRef`'s file. */
+function fileRefOf(tag: Tag): SampleRef | undefined {
+  const file = at(tag, 'FileRef');
+  if (!file) return undefined;
+  const rel = at(file, 'RelativePath');
+  const dirs = (rel?.children ?? []).filter((c) => c.name === 'RelativePathElement').map((c) => attr(c, 'Dir') ?? '');
+  const legacyName = value(file, 'Name');
+  const outside = ['1', '5'].includes(value(file, 'RelativePathType') ?? '');
+  const path = attr(rel, 'Value') ?? (legacyName ? [...dirs, legacyName].filter(Boolean).join('/') : undefined);
+  const name = path?.split('/').pop() || legacyName;
+  const size = Number(value(file, 'OriginalFileSize') ?? value(file, 'SearchHint/FileSize') ?? NaN);
+  return name ? { name, ...(path && !outside ? { relativePath: path } : {}), ...(Number.isFinite(size) ? { size } : {}) } : undefined;
+}
+
+/** A Simpler or Sampler below `tag`: its first sample and how Live plays it. Shapes as Live 11 saves them. */
+function simplerOf(tag: Tag | undefined) {
+  const part = all(tag, 'MultiSamplePart')[0];
+  const sampleRef = part && at(part, 'SampleRef');
+  const ref = sampleRef && fileRefOf(sampleRef);
+  if (!part || !sampleRef || !ref) return undefined;
+  const device = all(tag, 'OriginalSimpler')[0] ?? all(tag, 'MultiSampler')[0];
+  const first = (name: string) => all(device, name)[0];
+  const manual = (name: string, fallback: number) => num(first(name), 'Manual', fallback);
+  const frames = num(sampleRef, 'DefaultDuration', 0);
+  const fraction = (path: string, fallback: number) => (frames > 0 ? Math.min(1, Math.max(0, num(part, path, fallback * frames) / frames)) : fallback);
+  const begin = fraction('SampleStart', 0);
+  const end = fraction('SampleEnd', 1);
+  const loop = num(part, 'SustainLoop/Mode', 0) > 0 ? { begin: fraction('SustainLoop/Start', 0), end: fraction('SustainLoop/End', 1) } : undefined;
+  // Live's transpose raises the sound, which is the same as a lower root; cents become a speed
+  const root = Math.min(127, Math.max(0, Math.round(num(part, 'RootKey', 60) - manual('TransposeKey', 0))));
+  const cents = manual('TransposeFine', 0) + num(part, 'Detune', 0);
+  const envelope = first('Envelope') ?? device;
+  const ms = (name: string, fallback: number) => Math.round(num(all(envelope, name)[0], 'Manual', fallback)) / 1000;
+  const volume = all(first('VolumeAndPan'), 'Volume')[0];
+  // Mode 1 is One-Shot: it plays to its end. Classic (0) sounds while the note is held
+  const held = value(first('Globals'), 'PlaybackMode') !== '1';
+  return {
+    ref,
+    root,
+    several: all(tag, 'MultiSamplePart').length > 1,
+    play: {
+      gain: Math.min(2, 10 ** (num(volume, 'Manual', 0) / 20)),
+      ...(cents ? { speed: Math.round(2 ** (cents / 1200) * 1e5) / 1e5 } : {}),
+      ...(begin > 0 ? { begin } : {}),
+      ...(end < 1 && end > begin ? { end } : {}),
+      ...(loop && loop.end > loop.begin ? { loop } : {}),
+      ...(held ? { envelope: { attack: ms('AttackTime', 1), decay: ms('DecayTime', 600), sustain: Math.min(1, Math.max(0, num(all(envelope, 'SustainLevel')[0], 'Manual', 1))), release: ms('ReleaseTime', 50) } } : {}),
+    } satisfies Omit<SamplePlay, 'sample'>,
+  };
+}
+
 /**
  * The sound files a Track points to, in order of first use. Takes, frozen copies and disabled clips are not heard.
  * Live 11 keeps the path in `RelativePath Value`; the Live 9/10 shape (`RelativePathElement Dir` children plus `Name`
@@ -75,16 +126,9 @@ function sampleRefs(track: Tag): SampleRef[] {
   const refs: SampleRef[] = [];
   const walk = (tag: Tag) => {
     if (tag.name === 'TakeLanes' || tag.name === 'FreezeSequencer' || (tag.name === 'AudioClip' && value(tag, 'Disabled') === 'true')) return;
-    const file = tag.name === 'SampleRef' ? at(tag, 'FileRef') : undefined;
-    if (file) {
-      const rel = at(file, 'RelativePath');
-      const dirs = (rel?.children ?? []).filter((c) => c.name === 'RelativePathElement').map((c) => attr(c, 'Dir') ?? '');
-      const legacyName = value(file, 'Name');
-      const outside = ['1', '5'].includes(value(file, 'RelativePathType') ?? '');
-      const path = attr(rel, 'Value') ?? (legacyName ? [...dirs, legacyName].filter(Boolean).join('/') : undefined);
-      const name = path?.split('/').pop() || legacyName;
-      const size = Number(value(file, 'OriginalFileSize') ?? value(file, 'SearchHint/FileSize') ?? NaN);
-      if (name) refs.push({ name, ...(path && !outside ? { relativePath: path } : {}), ...(Number.isFinite(size) ? { size } : {}) });
+    if (tag.name === 'SampleRef' && at(tag, 'FileRef')) {
+      const ref = fileRefOf(tag);
+      if (ref) refs.push(ref);
       return;
     }
     tag.children.forEach(walk);
@@ -92,7 +136,6 @@ function sampleRefs(track: Tag): SampleRef[] {
   at(track, 'DeviceChain')?.children.forEach(walk);
   return refs;
 }
-
 /** What a drum pad is called decides what it plays: racks are rarely laid out like General MIDI. */
 const PADS: Array<[RegExp, number]> = [
   [/kick|\bbd\b|bass ?drum/i, 36],
@@ -235,6 +278,22 @@ export async function parseLiveSet(bytes: Uint8Array<ArrayBuffer>, folder?: Live
     return { gain: outer.gain * num(own, 'Volume/Manual', 1), on: outer.on && value(own, 'Speaker/Manual') !== 'false' };
   };
 
+  // Only what some part plays becomes a sample, each file once per tuning
+  const samples: SongSample[] = [];
+  const match = folder && sampleMatcher(folder);
+  const several: string[] = [];
+  const use = (found: ReturnType<typeof simplerOf>, track: string, tuned: boolean): SamplePlay | undefined => {
+    const path = found && match?.(found.ref)?.path;
+    if (!found || !path) return undefined;
+    // Drum hits carry no pitch and play at C2, so a pad's root is its transposition around it
+    const root = tuned ? found.root : 36 + found.root - 60;
+    const key = root === 36 ? undefined : root;
+    let sample = samples.findIndex((s) => s.path === path && s.root === key);
+    if (sample < 0) sample = samples.push({ path, fileName: path.split('/').pop()!, ...(key === undefined ? {} : { root: key }) }) - 1;
+    if (found.several && !several.includes(track)) several.push(track);
+    return { sample, ...found.play };
+  };
+
   const parts: MidiPart[] = [];
   const replaced: string[] = [];
   const reshaped: string[] = [];
@@ -248,13 +307,34 @@ export async function parseLiveSet(bytes: Uint8Array<ArrayBuffer>, folder?: Live
     // Live counts the pad's note backwards from 128
     const padKeys = new Map(pads.map((p) => [128 - num(p, 'BranchInfo/ReceivingNote', 0), byName(PADS, value(p, 'Name/EffectiveName') ?? '')]));
     const { gain, on } = levels(track);
-    if (!drums) replaced.push(name);
+
+    const devices = at(track, 'DeviceChain/DeviceChain');
+    let play: SamplePlay | undefined;
+    const padPlays: Record<number, SamplePlay> = {};
+    let keys = songs[i];
+    if (pads.length > 0) {
+      for (const pad of pads) {
+        const key = 128 - num(pad, 'BranchInfo/ReceivingNote', 0);
+        const found = use(simplerOf(pad), name, false);
+        const choke = num(pad, 'BranchInfo/ChokeGroup', 0);
+        if (found) padPlays[key] = { ...found, envelope: undefined, ...(choke > 0 ? { cut: choke } : {}) };
+      }
+    } else {
+      play = use(simplerOf(devices), name, !drums);
+      if (drums && play) for (const n of songs[i]) padPlays[n.key] = { ...play, envelope: undefined };
+    }
+    // A pad with its own sample keeps Live's key, so that two kicks stay two lanes
+    if (drums) keys = songs[i].map((n) => ({ ...n, key: padPlays[n.key] ? 128 + n.key : (padKeys.get(n.key) ?? oneShot ?? n.key) }));
+    const padByLane = Object.fromEntries(Object.entries(padPlays).map(([key, p]) => [128 + Number(key), p]));
+    if (!drums && !play) replaced.push(name);
     if (NOTE_DEVICES.some((d) => all(at(track, 'DeviceChain/DeviceChain'), d).some((t) => value(t, 'On/Manual') !== 'false'))) reshaped.push(name);
     parts.push({
       name,
       channel: drums ? 9 : 0,
       program: byName(SOUNDS, name) ?? SAW_LEAD,
-      notes: drums ? songs[i].map((n) => ({ ...n, key: padKeys.get(n.key) ?? oneShot ?? n.key })) : songs[i],
+      notes: keys,
+      ...(play && !drums ? { play } : {}),
+      ...(drums && Object.keys(padByLane).length ? { pads: padByLane } : {}),
       mixer: { gain: Math.min(2, Math.max(0, gain)), pan: Math.min(1, Math.max(0, 0.5 + num(track, 'DeviceChain/Mixer/Pan/Manual', 0) / 2)), muted: !on },
     });
   });
@@ -280,6 +360,7 @@ export async function parseLiveSet(bytes: Uint8Array<ArrayBuffer>, folder?: Live
   }
   if (replaced.length > 0) lost.push(`Live's instruments stay in Live. Similar sounds play instead on: ${replaced.join(', ')}`);
   if (reshaped.length > 0) lost.push(`MIDI effects such as an arpeggiator change the notes in Live; here they play as written on: ${reshaped.join(', ')}`);
+  if (several.length > 0) lost.push(`Only the first sample of each multi-sample instrument is used on: ${several.join(', ')}`);
   lost.push('Effects, sends and automation were not taken along');
-  return { bpm: num(mixer, 'Tempo/Manual', 120), beatsPerBar, beatUnit, parts, lost, ...(folder ? { files } : {}) };
+  return { bpm: num(mixer, 'Tempo/Manual', 120), beatsPerBar, beatUnit, parts, lost, ...(folder ? { files, samples } : {}) };
 }

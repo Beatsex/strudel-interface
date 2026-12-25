@@ -419,6 +419,11 @@ export interface DrumLane {
   muted?: boolean;
   /** Lane volume 0..1 (default 1), played as velocity so the mixer's gain doesn't overwrite it. */
   gain?: number;
+  /** Where in the sample the hit starts and ends, 0..1; missing means all of it. */
+  begin?: number;
+  end?: number;
+  /** Lanes with the same cut group silence each other. */
+  cut?: number;
 }
 
 export interface MelodicNote {
@@ -527,6 +532,8 @@ export type CustomSampleSource =
       kind: 'file';
       name: string;
       fileName: string;
+      /** MIDI note at which the file plays untouched; missing means C2. */
+      root?: number;
     };
 
 export function sanitizeSampleName(raw: string): string {

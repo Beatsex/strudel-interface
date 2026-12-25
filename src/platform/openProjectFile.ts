@@ -25,6 +25,23 @@ async function readSet(blob: Blob, folder?: LiveFolder): Promise<ReadProjectResu
   }
 }
 
+/** Whether this browser can play the file; tried by decoding it, as browsers differ (AIFF). */
+async function decodes(file: Blob): Promise<boolean> {
+  if (typeof OfflineAudioContext === 'undefined') return true;
+  return new OfflineAudioContext(1, 1, 44100).decodeAudioData(await file.arrayBuffer()).then(() => true, () => false);
+}
+
+/** Reads the audio of the samples the song plays. What cannot be read is named and keeps its stand-in sound. */
+async function loadSamples(song: MidiSong, files: PickedFile[]): Promise<void> {
+  const broken: string[] = [];
+  for (const sample of song.samples ?? []) {
+    const blob = await files.find((f) => f.path === sample.path)?.read().catch(() => undefined);
+    if (blob && (await decodes(blob))) sample.file = blob;
+    else if (!broken.includes(sample.fileName)) broken.push(sample.fileName);
+  }
+  if (broken.length) song.lost = [`Sound files this browser cannot play. Convert them to WAV, then import again: ${broken.join(', ')}`, ...(song.lost ?? [])];
+}
+
 export type ChooseSet = (sets: string[]) => Promise<string | null>;
 
 /** Finds the Set (asking via `choose` when there are several) and reads it with the folder. Null when the choice was cancelled. */
@@ -35,6 +52,7 @@ export async function readLiveFolder(files: PickedFile[], choose: ChooseSet): Pr
   if (setPath === null) return null;
   const set = files.find((f) => f.path === setPath)!;
   const result = await readSet(await set.read(), { setPath, files: files.map(({ path, size }) => ({ path, size })) });
+  if ('midi' in result) await loadSamples(result.midi, files);
   return 'midi' in result ? { ...result, setPath } : result;
 }
 

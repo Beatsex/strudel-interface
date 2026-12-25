@@ -1059,5 +1059,8 @@
   "The Live Set has {0} BPM. Tempos from 30 to 240 BPM are possible, so it plays at {1}": "Das Live Set hat {0} BPM. Möglich sind 30 bis 240 BPM, deshalb spielt es mit {1}",
   "Show or hide soft clipper, stereo width and limiter settings": "Soft-Clipper, Stereobreite und Limiter-Einstellungen ein- oder ausblenden",
   "Less": "Weniger",
-  "More": "Mehr"
+  "More": "Mehr",
+  "Only the first sample of each multi-sample instrument is used on: {0}": "Von jedem Instrument mit mehreren Samples wird nur das erste verwendet auf: {0}",
+  "Sound files this browser cannot play. Convert them to WAV, then import again: {0}": "Sounddateien, die dieser Browser nicht abspielen kann. Wandle sie in WAV um und importiere erneut: {0}",
+  "The browser could not store these sounds, so they are gone after a reload: {0}": "Der Browser konnte diese Sounds nicht speichern, sie sind nach dem Neuladen weg: {0}"
 }
