@@ -4,7 +4,7 @@ import { tr } from '../i18n';
 /** Panel sizes are a per-browser preference, so they live in localStorage, never in the shared project. */
 const LAYOUT_KEY = 'patchcycle.layout.v1';
 
-export const PANEL_DEFAULTS = { arrangement: 320, mixer: 288, code: 352 } as const;
+export const PANEL_DEFAULTS = { arrangement: 320, mixer: 384, code: 352 } as const;
 export type PanelName = keyof typeof PANEL_DEFAULTS;
 export type PanelSizes = Record<PanelName, number>;
 

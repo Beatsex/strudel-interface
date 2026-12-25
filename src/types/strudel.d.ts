@@ -107,7 +107,7 @@ declare module '@strudel/webaudio' {
   export function getAnalyserById(id: string | number, fftSize?: number): AnalyserNode | undefined;
   /** Master output chain of superdough; `destinationGain` is replaced whenever global effects reset. */
   export function getSuperdoughAudioController(): {
-    output: { destinationGain: AudioNode | null };
+    output: { destinationGain: GainNode | null; initializeAudio?: () => void };
     /** Orbits by number; each `output` carries the dry sound, reverb, delay and ducking. */
     nodes: Record<number, { output: AudioNode } | undefined>;
   };
@@ -171,4 +171,9 @@ declare module 'superdough' {
     cps?: number,
     cycle?: number,
   ): Promise<unknown>;
+}
+
+declare module '*?raw' {
+  const text: string;
+  export default text;
 }

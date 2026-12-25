@@ -1,0 +1,285 @@
+import { sampleMatcher, namesList, type LiveFolder, type SampleRef } from './liveFiles';
+import type { MidiPart, MidiSong } from './importMidi';
+
+interface Tag {
+  name: string;
+  attrs: string;
+  children: Tag[];
+}
+
+/** A Live Set unpacks to 10 to 30 times its size; more than this is no song. */
+const MAX_BYTES = 300_000_000;
+/** Far above any real part; a damaged loop length would otherwise repeat a clip without end. */
+const MAX_NOTES = 100_000;
+
+async function unzip(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  let size = 0;
+  for (let next = await reader.read(); !next.done; next = await reader.read()) {
+    size += next.value.length;
+    if (size > MAX_BYTES) throw new Error('The Live Set is too large');
+    text += decoder.decode(next.value, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
+/** Tags and attributes only: Live keeps every value in a `Value` attribute. Works without a browser's DOMParser. */
+function readTags(xml: string): Tag {
+  const root: Tag = { name: '', attrs: '', children: [] };
+  const open = [root];
+  for (const [, close, name, attrs, single] of xml.matchAll(/<(\/?)([A-Za-z][\w.:-]*)((?:\s+[\w.:-]+="[^"]*")*)\s*(\/?)>/g)) {
+    if (close) {
+      if (open.length > 1) open.pop();
+      continue;
+    }
+    const tag: Tag = { name, attrs, children: [] };
+    open[open.length - 1].children.push(tag);
+    if (!single) open.push(tag);
+  }
+  return root;
+}
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const attr = (tag: Tag | undefined, name: string): string | undefined =>
+  tag && new RegExp(`\\s${name}="([^"]*)"`).exec(tag.attrs)?.[1].replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (all, hex, dec, word) => {
+    if (word) return ENTITIES[word] ?? all;
+    const code = hex ? parseInt(hex, 16) : Number(dec);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : all;
+  });
+/** The tag at a path of direct children. */
+const at = (tag: Tag | undefined, path: string): Tag | undefined => path.split('/').reduce<Tag | undefined>((t, name) => t?.children.find((c) => c.name === name), tag);
+const value = (tag: Tag | undefined, path: string): string | undefined => attr(at(tag, path), 'Value');
+const num = (tag: Tag | undefined, path: string, fallback: number): number => {
+  const v = Number(value(tag, path) ?? NaN);
+  return Number.isFinite(v) ? v : fallback;
+};
+/** Every tag of that name below this one. */
+function all(tag: Tag | undefined, name: string): Tag[] {
+  const found: Tag[] = [];
+  const queue = [...(tag?.children ?? [])].reverse();
+  for (let t = queue.pop(); t; t = queue.pop()) {
+    if (t.name === name) found.push(t);
+    for (let i = t.children.length - 1; i >= 0; i--) queue.push(t.children[i]);
+  }
+  return found;
+}
+
+/**
+ * The sound files a Track points to, in order of first use. Takes, frozen copies and disabled clips are not heard.
+ * Live 11 keeps the path in `RelativePath Value`; the Live 9/10 shape (`RelativePathElement Dir` children plus `Name`
+ * and `SearchHint/FileSize`) is from memory of real Sets, not from the research note. The absolute `Path` is never read.
+ */
+function sampleRefs(track: Tag): SampleRef[] {
+  const refs: SampleRef[] = [];
+  const walk = (tag: Tag) => {
+    if (tag.name === 'TakeLanes' || tag.name === 'FreezeSequencer' || (tag.name === 'AudioClip' && value(tag, 'Disabled') === 'true')) return;
+    const file = tag.name === 'SampleRef' ? at(tag, 'FileRef') : undefined;
+    if (file) {
+      const rel = at(file, 'RelativePath');
+      const dirs = (rel?.children ?? []).filter((c) => c.name === 'RelativePathElement').map((c) => attr(c, 'Dir') ?? '');
+      const legacyName = value(file, 'Name');
+      const outside = ['1', '5'].includes(value(file, 'RelativePathType') ?? '');
+      const path = attr(rel, 'Value') ?? (legacyName ? [...dirs, legacyName].filter(Boolean).join('/') : undefined);
+      const name = path?.split('/').pop() || legacyName;
+      const size = Number(value(file, 'OriginalFileSize') ?? value(file, 'SearchHint/FileSize') ?? NaN);
+      if (name) refs.push({ name, ...(path && !outside ? { relativePath: path } : {}), ...(Number.isFinite(size) ? { size } : {}) });
+      return;
+    }
+    tag.children.forEach(walk);
+  };
+  at(track, 'DeviceChain')?.children.forEach(walk);
+  return refs;
+}
+
+/** What a drum pad is called decides what it plays: racks are rarely laid out like General MIDI. */
+const PADS: Array<[RegExp, number]> = [
+  [/kick|\bbd\b|bass ?drum/i, 36],
+  [/rim|side ?stick/i, 37],
+  [/clap|snap/i, 39],
+  [/snare|\bsd\b/i, 38],
+  [/open|\boh\b/i, 46],
+  [/hat|\bhh\b|\bch\b/i, 42],
+  [/crash|splash|cymbal/i, 49],
+  [/ride/i, 51],
+  [/tom.*(low|floor)|(low|floor).*tom/i, 45],
+  [/tom.*hi|hi.*tom/i, 50],
+  [/tom/i, 47],
+  [/tamb/i, 54],
+  [/cowbell/i, 56],
+  [/shak|maraca/i, 70],
+];
+
+/** General MIDI programs for what a Track is called; Live's own instruments cannot be taken along. */
+const SOUNDS: Array<[RegExp, number]> = [
+  [/bass|\bsub\b|808/i, 38],
+  [/guitar/i, 24],
+  [/rhodes|e-?piano|electric piano|wurli/i, 4],
+  [/piano|keys|grand/i, 0],
+  [/organ/i, 16],
+  [/string|violin|cello|orchestra/i, 48],
+  [/choir|voice|vocal|vox/i, 52],
+  [/brass|horn|trumpet/i, 61],
+  [/sax/i, 65],
+  [/flute/i, 73],
+  [/bell|mallet|marimba|vibra|pluck/i, 11],
+  [/pad|atmos|ambient/i, 89],
+];
+const SAW_LEAD = 81;
+
+/** Live's devices that change the notes themselves; only those switched on count. */
+const NOTE_DEVICES = ['MidiArpeggiator', 'MidiChord', 'MidiNoteLength', 'MidiPitcher', 'MidiRandom', 'MidiScale', 'MxDeviceMidiEffect'];
+const byName = (table: Array<[RegExp, number]>, name: string) => table.find(([re]) => re.test(name))?.[1];
+
+interface LiveClip {
+  start: number;
+  length: number;
+  /** Where in the clip playback begins, and the part that repeats. */
+  from: number;
+  loop?: { start: number; end: number };
+  notes: MidiPart['notes'];
+}
+
+function readClip(clip: Tag, inSession: boolean): LiveClip {
+  const loop = { start: num(clip, 'Loop/LoopStart', 0), end: num(clip, 'Loop/LoopEnd', 0) };
+  const from = loop.start + num(clip, 'Loop/StartRelative', 0);
+  const start = inSession ? 0 : num(clip, 'CurrentStart', 0);
+  const notes = all(at(clip, 'Notes/KeyTracks'), 'KeyTrack').flatMap((track) => {
+    const key = Math.round(num(track, 'MidiKey', -1));
+    if (key < 0 || key > 127) return [];
+    return all(track, 'MidiNoteEvent')
+      .filter((n) => attr(n, 'IsEnabled') !== 'false')
+      .map((n) => ({ start: Number(attr(n, 'Time')), length: Number(attr(n, 'Duration')), key, velocity: Math.min(1, Math.max(0, Number(attr(n, 'Velocity') ?? 100) / 127)) }))
+      .filter((n) => Number.isFinite(n.start) && n.length > 0 && Number.isFinite(n.velocity));
+  });
+  const loops = value(clip, 'Loop/LoopOn') === 'true' && loop.end - loop.start > 0.01;
+  return { start, length: inSession ? loop.end - loop.start : num(clip, 'CurrentEnd', 0) - start, from, loop: loops ? loop : undefined, notes };
+}
+
+/** The clip's notes on the song's time line, its loop written out, cut at the clip's end. */
+function play(clip: LiveClip, start: number, length: number): MidiPart['notes'] {
+  const out: MidiPart['notes'] = [];
+  let from = clip.from;
+  for (let done = 0, rounds = 0; done < length && rounds < MAX_NOTES && out.length < MAX_NOTES; rounds++) {
+    const until = clip.loop && from < clip.loop.end ? clip.loop.end : Infinity;
+    const span = Math.min(length - done, until - from);
+    for (const n of clip.notes) {
+      if (n.start < from || n.start >= from + span) continue;
+      out.push({ ...n, start: start + done + n.start - from, length: Math.min(n.length, from + span - n.start) });
+    }
+    done += span;
+    from = clip.loop?.start ?? from;
+  }
+  return out;
+}
+
+/** The slots' clips of one Track by scene; undefined where a slot is empty. */
+const sessionClips = (track: Tag): Array<LiveClip | undefined> =>
+  (at(track, 'DeviceChain/MainSequencer/ClipSlotList')?.children ?? []).map((slot) => {
+    const clip = at(slot, 'ClipSlot/Value/MidiClip');
+    return clip && value(clip, 'Disabled') !== 'true' ? readClip(clip, true) : undefined;
+  });
+
+/**
+ * Reads the notes of an Ableton Live Set (`.als`, gzipped XML), Live 9 and later. The Arrangement counts; a Set that
+ * has only Session clips gets its scenes one after another. `lost` says in plain words what did not come along.
+ * Ableton does not document the format: this follows Sets saved by Live 9 and 11.
+ */
+export async function parseLiveSet(bytes: Uint8Array<ArrayBuffer>, folder?: LiveFolder): Promise<MidiSong> {
+  const xml = await unzip(bytes).catch((err) => {
+    throw err instanceof Error && err.message.includes('too large') ? err : new Error('Not an Ableton Live Set');
+  });
+  const set = at(readTags(xml), 'Ableton/LiveSet');
+  if (!set) throw new Error('Not an Ableton Live Set');
+  // Live 12 renamed the master
+  const mixer = at(set, 'MasterTrack/DeviceChain/Mixer') ?? at(set, 'MainTrack/DeviceChain/Mixer');
+  const signature = num(mixer, 'TimeSignature/Manual', 201);
+  const beatUnit = 2 ** Math.floor(signature / 99);
+  const beatsPerBar = (((signature % 99) + 1) * 4) / beatUnit;
+
+  const tracks = at(set, 'Tracks')?.children ?? [];
+  const midi = tracks.filter((t) => t.name === 'MidiTrack');
+  const arranged = midi.map((t) => all(at(t, 'DeviceChain/MainSequencer/ClipTimeable'), 'MidiClip').filter((c) => value(c, 'Disabled') !== 'true').map((c) => readClip(c, false)));
+  const lost: string[] = [];
+
+  let songs = arranged.map((clips) => clips.flatMap((c) => play(c, c.start, c.length)));
+  if (songs.every((notes) => notes.length === 0)) {
+    const session = midi.map(sessionClips);
+    songs = midi.map(() => []);
+    let start = 0;
+    let scenes = 0;
+    for (let scene = 0; scene < Math.max(0, ...session.map((s) => s.length)); scene++) {
+      const longest = Math.max(0, ...session.map((s) => s[scene]?.length ?? 0));
+      if (!(longest > 0)) continue;
+      const length = Math.ceil(longest / beatsPerBar - 1e-6) * beatsPerBar;
+      session.forEach((s, i) => {
+        const clip = s[scene];
+        if (clip) songs[i] = songs[i].concat(play(clip, start, length));
+      });
+      start += length;
+      scenes++;
+    }
+    if (scenes > 0) lost.push(`The Arrangement was empty, so its scenes were placed one after another: ${scenes}`);
+  } else {
+    const waiting = midi.reduce((sum, t) => sum + sessionClips(t).filter((c) => c?.notes.length).length, 0);
+    if (waiting > 0) lost.push(`Session clips left out, because the Arrangement has notes: ${waiting}`);
+  }
+
+  // Groups pass their volume and switch on to the Tracks inside
+  const levels = (track: Tag | undefined, depth = 0): { gain: number; on: boolean } => {
+    if (!track || depth > 16) return { gain: 1, on: true };
+    const group = value(track, 'TrackGroupId');
+    const outer = levels(group && group !== '-1' ? tracks.find((t) => t.name === 'GroupTrack' && attr(t, 'Id') === group) : undefined, depth + 1);
+    const own = at(track, 'DeviceChain/Mixer');
+    return { gain: outer.gain * num(own, 'Volume/Manual', 1), on: outer.on && value(own, 'Speaker/Manual') !== 'false' };
+  };
+
+  const parts: MidiPart[] = [];
+  const replaced: string[] = [];
+  const reshaped: string[] = [];
+  midi.forEach((track, i) => {
+    if (songs[i].length === 0) return;
+    const name = (value(track, 'Name/EffectiveName') ?? `Track ${i + 1}`).replace(/^\d+-/, '').trim();
+    const pads = all(at(track, 'DeviceChain/DeviceChain'), 'DrumBranch');
+    // A clap or kick sample in Simpler is played on one key and has no pads
+    const oneShot = new Set(songs[i].map((n) => n.key)).size === 1 ? byName(PADS, name) : undefined;
+    const drums = oneShot !== undefined || pads.length > 0 || all(at(track, 'DeviceChain/DeviceChain'), 'DrumGroupDevice').length > 0;
+    // Live counts the pad's note backwards from 128
+    const padKeys = new Map(pads.map((p) => [128 - num(p, 'BranchInfo/ReceivingNote', 0), byName(PADS, value(p, 'Name/EffectiveName') ?? '')]));
+    const { gain, on } = levels(track);
+    if (!drums) replaced.push(name);
+    if (NOTE_DEVICES.some((d) => all(at(track, 'DeviceChain/DeviceChain'), d).some((t) => value(t, 'On/Manual') !== 'false'))) reshaped.push(name);
+    parts.push({
+      name,
+      channel: drums ? 9 : 0,
+      program: byName(SOUNDS, name) ?? SAW_LEAD,
+      notes: drums ? songs[i].map((n) => ({ ...n, key: padKeys.get(n.key) ?? oneShot ?? n.key })) : songs[i],
+      mixer: { gain: Math.min(2, Math.max(0, gain)), pan: Math.min(1, Math.max(0, 0.5 + num(track, 'DeviceChain/Mixer/Pan/Manual', 0) / 2)), muted: !on },
+    });
+  });
+
+  // Recorded takes that were not chosen are not heard in Live either
+  const audio = tracks.reduce((sum, t) => sum + all(t, 'AudioClip').length - all(at(t, 'TakeLanes'), 'AudioClip').length, 0);
+  if (audio > 0) lost.push(folder ? `Audio clips are not imported yet: ${audio}` : `Audio clips left out, because a Live Set only points to the sound files: ${audio}`);
+  const refs = tracks.flatMap(sampleRefs);
+  const files: string[] = [];
+  if (folder) {
+    const missing: string[] = [];
+    const match = sampleMatcher(folder);
+    for (const ref of refs) {
+      const found = match(ref)?.path;
+      if (found) {
+        if (!files.includes(found)) files.push(found);
+      } else if (!missing.includes(ref.name)) missing.push(ref.name);
+    }
+    const { names, more } = namesList(missing);
+    if (missing.length > 0) lost.push(`Sound files not found in the project folder. Collect All and Save in Live, then import again: ${names}${more > 0 ? ` and ${more} more` : ''}`);
+  } else if (refs.length > 0) {
+    lost.push('This Live Set plays sound files. Open its whole project folder to see which are missing');
+  }
+  if (replaced.length > 0) lost.push(`Live's instruments stay in Live. Similar sounds play instead on: ${replaced.join(', ')}`);
+  if (reshaped.length > 0) lost.push(`MIDI effects such as an arpeggiator change the notes in Live; here they play as written on: ${reshaped.join(', ')}`);
+  lost.push('Effects, sends and automation were not taken along');
+  return { bpm: num(mixer, 'Tempo/Manual', 120), beatsPerBar, beatUnit, parts, lost, ...(folder ? { files } : {}) };
+}

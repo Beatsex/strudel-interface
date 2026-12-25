@@ -10,7 +10,13 @@ Tracks and clips on a bar grid with a draggable loop range. Each clip draws its 
 
 ## Patch
 
-Each track is a small patch of modules: sources (notes, drums, chords, synth voice, sampler, raw code), pattern transforms (speed, euclid, scale, groove, variation, time window for zoom, loop and step), and effects (filter with 24 dB and ladder models, wobble filter, DJ filter, envelope, tempo-synced delay, reverb, drive, waveshaper, phaser, trance gate, transient shaper, pitch shift, colour, sidechain duck, OTT squash). Any knob can be modulated by an LFO; click its value to type an exact one, double-click the knob to reset it. Drag a cable end to another port to rewire it, or onto empty canvas to unplug it. Modules have a preview button. The Synth Voice has pulse width with PWM, vibrato, a pitch envelope, noise and FM envelope, and starting sounds like *Wide pad*, *Zap bass*, *PWM strings*, *Reese bass*, *Electric piano* or *FM bell*, and shows only the controls the chosen sound reacts to.
+Each track is a small patch of modules: sources (notes, drums, chords, synth voice, sampler, raw code), pattern transforms (speed, euclid, scale, groove, variation, time window for zoom, loop and step), and effects (filter with 24 dB and ladder models, wobble filter, DJ filter, envelope, tempo-synced delay, reverb, drive, waveshaper, phaser, trance gate, transient shaper, pitch shift, colour, sidechain duck, OTT squash, compressor, chorus, flanger, stereo placement, note length and level, pitch envelope and vibrato). More modules shape particular synths (FM operators, wavetable motion, ZzFX) or the rhythm (stutter, shuffle, scramble, off-beat).
+
+An **LFO** is a module of its own, wired by a dashed cable to whatever it moves: click `~` next to a knob, or add one and choose a module. Drag its wave up and down for depth and sideways for phase, pick a shape and a length from 1/32 to 8 bars or in Hz. One LFO can move several modules, including volume and pan at Track Out. It moves while a note sounds where Strudel can do that; the rest, such as delay time, and the random shapes are read once per note and marked *per note*. A **Mod Envelope** works the same way, once for every note. Click a knob's value to type an exact one, double-click the knob to reset it. Drag a cable end to another port to rewire it, or onto empty canvas to unplug it. Modules have a preview button.
+
+The *Delay* has two modes. *Send* echoes the finished sound, in time with the beat or in seconds. *Repeats* plays up to eight echoes as notes of their own, which can jump from side to side, get darker, or climb and fall in pitch. These echoes end with the clip, and a low-pass placed after the delay overrides *Darken*. The *Reverb* sets size, damping, the tone at the end of the tail and how slowly it swells up. Type the name of any sample under *Room sound* and that sample becomes the room. Both start from named settings such as *Dub echo*, *Ping-pong*, *Plate* or *Cathedral*.
+
+The Synth Voice has pulse width with PWM, vibrato, a pitch envelope, noise and FM envelope, and starting sounds like *Wide pad*, *Zap bass*, *PWM strings*, *Reese bass*, *Electric piano* or *FM bell*, and shows only the controls the chosen sound reacts to.
 
 ## Edit clips
 
@@ -22,13 +28,25 @@ A drum step sequencer with steps from 1/64 to a whole bar, straight, dotted or t
 
 ## Mix
 
-Faders read in dB with 0 dB at unity and +6 dB of headroom, plus pan, mute, solo and stereo peak meters in dBFS. The meters show each track's real output, after its reverb, delay and sidechain; the number on top holds the highest peak since Play (click to reset). The *View* menu shows master meters (Alt+M) with a choice of presets: all meters, waveform, large spectrum or large stereo field. Envelope times show in ms or s. Faders and knobs respond to MIDI learn, and changes apply while the music plays.
+Faders read in dB with 0 dB at unity and +6 dB of headroom, plus pan, mute, solo and stereo peak meters in dBFS. The meters show each track's real output, after its reverb, delay and sidechain; the number on top holds the highest peak since Play (click to reset).
+
+The *Master* strip on the right is the last thing every track runs through, in this order: soft clipper, stereo width, master fader, limiter. The limiter is on from the start and lets nothing past its ceiling of −0.3 dB; the bar below it shows how far it turns the mix down. WAV export and the agent's `render` use the same strip. Strudel itself has no effects for the whole mix, so on strudel.cc you hear the master fader but not the other three. With the option that gives each orbit its own outputs, only the fader works.
+
+The *View* menu shows master meters (Alt+M) with a choice of presets: all meters, waveform, large spectrum or large stereo field. Envelope times show in ms or s. Faders and knobs respond to MIDI learn, and changes apply while the music plays.
 
 ## Find sounds
 
 Browse and search the more than 1,300 sounds in the default sample packs, preview them, and copy their names. Add your own audio files or any Strudel sample pack (`github:user/repo` or a `strudel.json` URL). Your files are kept in this browser with the projects that use them; share links and exported JSON leave the audio out, so a project opened elsewhere shows them as missing until you add them again.
 
 ![Sample browser searching for 909 sounds](screenshots/samples.png)
+
+## Bring in MIDI files and Live Sets
+
+Drop a MIDI file (`.mid`) or an Ableton Live Set (`.als`, Live 9 and later) anywhere in the window, or press Ctrl+O. Every part with notes becomes a track with clips you can edit, and Ctrl+Z takes them away again. An empty project also takes over the tempo and time signature.
+
+From a Live Set come the notes with their loops, track names, volume, pan and mute, including those of groups. The Arrangement counts; if it is empty, the Session scenes are placed one after another. Drum racks play the default kit by the names of their pads, so does a single drum sample by its track's name, and other tracks get a similar sound chosen by the track's name. Instruments, effects, sends, automation and audio clips stay in Live; a list shows what was left out after the import.
+
+You can also drop or choose (*Projects* → "Open Live project folder…", or the same entry in the command palette) the whole Live project folder. The Set in it is imported, and the sound files it points to are looked up in the folder; those that are missing are listed by name, so you can use Collect All and Save in Live and import again. Playing those sounds here comes later.
 
 ## Read and keep the code
 

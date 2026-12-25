@@ -59,13 +59,13 @@ Les notes s'allument dans le code quand elles sonnent. Tu peux copier le program
 | --- | --- |
 | **Arrangement** | Des clips sur une timeline en mesures avec une zone de boucle, dessinés avec leurs notes et leurs frappes |
 | **Live** | Lance des clips et des scènes à la mesure suivante et enregistre ta performance dans l'arrangement |
-| **Patch** | 30 modules : synthés, samples, outils de pattern et effets, avec un LFO pour chaque bouton |
+| **Patch** | 42 modules : synthés, samples, outils de pattern et effets, avec un LFO pour chaque bouton |
 | **Séquences** | Séquenceur pas à pas et piano roll, de 1/64 à une mesure entière, en binaire, pointé ou triolet |
 | **Varier et comparer** | Essaie une version plus dense, plus légère ou à mi-tempo d'un clip pendant qu'il joue ; garde deux versions du projet, A et B |
-| **Mixage** | Faders en dB, crête-mètres stéréo en dBFS, sidechain et MIDI learn |
+| **Mixage** | Faders en dB, crête-mètres stéréo en dBFS, sidechain, MIDI learn et une tranche master avec soft clipper, largeur stéréo et limiteur |
 | **Sons** | Plus de 1 300 sons à parcourir, plus tes fichiers audio et des packs de samples Strudel |
 | **Visuels** | Des images [Hydra](https://hydra.ojack.xyz) qui réagissent à la musique |
-| **Import et export** | Fichiers MIDI en entrée ; WAV, liens de partage, fichiers de projet et code Strudel en sortie |
+| **Import et export** | Fichiers MIDI et Live Sets Ableton ou dossiers de projet entiers (notes et mixage ; les fichiers son manquants sont listés) en entrée ; WAV, liens de partage, fichiers de projet et code Strudel en sortie |
 | **Langues** | Anglais, allemand, espagnol et français |
 
 ### Joue en live et garde le résultat

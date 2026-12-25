@@ -64,7 +64,7 @@ const storedFiles = (page: Page) =>
 
 /** Plays until the track's peak meter shows a signal, then stops. */
 async function expectSound(page: Page) {
-  const peak = page.getByRole('button', { name: /highest peak/ });
+  const peak = page.getByRole('button', { name: /^(?!Master).*highest peak/ });
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(peak).toHaveAccessibleName(/peak −?\d/);
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
@@ -74,7 +74,7 @@ async function expectSound(page: Page) {
 async function expectSilence(page: Page) {
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(page.getByText(/^\d\d:\d:\d$/)).toHaveText(/^01:[34]:/, { timeout: 10_000 });
-  await expect(page.getByRole('button', { name: /highest peak/ })).toHaveAccessibleName(/peak −∞/);
+  await expect(page.getByRole('button', { name: /^(?!Master).*highest peak/ })).toHaveAccessibleName(/peak −∞/);
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
 }
 

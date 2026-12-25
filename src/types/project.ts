@@ -1,4 +1,4 @@
-export type NodeCategory = 'source' | 'combine' | 'transform' | 'fx' | 'output';
+export type NodeCategory = 'source' | 'combine' | 'transform' | 'fx' | 'mod' | 'output';
 
 export type PatchNodeType =
   | 'notePattern'
@@ -31,6 +31,18 @@ export type PatchNodeType =
   | 'transient'
   | 'pitchShift'
   | 'djFilter'
+  | 'lfo'
+  | 'modEnv'
+  | 'chorus'
+  | 'flanger'
+  | 'compressor'
+  | 'stereo'
+  | 'level'
+  | 'pitchMotion'
+  | 'fmStack'
+  | 'wavetable'
+  | 'zzfx'
+  | 'rhythm'
   | 'trackOut';
 
 /** Continuous Strudel signals usable as LFO shapes; all run 0..1 before `.range()`. */
@@ -42,11 +54,26 @@ export const MOD_SHAPES = ['square', 'saw', 'ramp', 'tri', 'sine'] as const;
 export type ModShape = (typeof MOD_SHAPES)[number];
 
 /** Waveshaping curves of `.distorttype`. */
-export const SHAPER_TYPES = ['soft', 'hard', 'cubic', 'diode', 'asym', 'fold', 'sinefold', 'chebyshev'] as const;
+export const SHAPER_TYPES = ['soft', 'hard', 'cubic', 'diode', 'asym', 'fold', 'sinefold', 'chebyshev', 'scurve'] as const;
 export type ShaperType = (typeof SHAPER_TYPES)[number];
 
+/** Shapes of the LFO module. `random` and `drift` exist only as patterns, so they are read once per note. */
+export const LFO_NODE_SHAPES = ['sine', 'tri', 'ramp', 'saw', 'square', 'random', 'drift'] as const;
+export type LfoNodeShape = (typeof LFO_NODE_SHAPES)[number];
+
+/** Sweeps per cycle for the lengths the LFO module offers. */
+export const LFO_SYNCS = { '8 bars': 1 / 8, '4 bars': 1 / 4, '2 bars': 1 / 2, '1 bar': 1, '1/2': 2, '1/4': 4, '1/4T': 6, '1/8': 8, '1/8T': 12, '1/16': 16, '1/32': 32 } as const;
+export type LfoSync = 'free' | keyof typeof LFO_SYNCS;
+
+/** What the Stereo and Rhythm FX modules do to their copy or part. */
+export const COPY_ACTIONS = ['rev', 'fast2', 'octave', 'ply2'] as const;
+export type CopyAction = (typeof COPY_ACTIONS)[number];
+
+export const FM_WAVES = ['sine', 'triangle', 'square', 'sawtooth'] as const;
+export const WARP_MODES = ['none', 'asym', 'mirror', 'bendp', 'bendm', 'bendmp', 'sync', 'quant', 'fold', 'pwm', 'orbit', 'spin', 'chaos', 'primes', 'binary', 'brownian', 'reciprocal', 'wormhole', 'logistic', 'sigmoid', 'fractal', 'flip'] as const;
+
 /** Tempo-synced echo lengths in cycles. */
-export const DELAY_SYNCS = { '1/16': 1 / 16, '1/8T': 1 / 12, '1/8': 1 / 8, '1/8.': 3 / 16, '1/4': 1 / 4, '1/4.': 3 / 8 } as const;
+export const DELAY_SYNCS = { '1/32': 1 / 32, '1/16': 1 / 16, '1/8T': 1 / 12, '1/8': 1 / 8, '1/4T': 1 / 6, '1/8.': 3 / 16, '1/4': 1 / 4, '1/4.': 3 / 8, '1/2': 1 / 2 } as const;
 export type DelaySync = 'free' | keyof typeof DELAY_SYNCS;
 
 /** LFO modulation attached to one numeric knob: `<shape>.slow(rate).range(min, max)`. */
@@ -130,10 +157,28 @@ export interface NodeParamValues {
   feedback?: number;
   /** Echo length as a note value that follows the tempo; `time` counts when it is 'free' or unset. */
   delaySync?: DelaySync;
+  /** 'repeats' plays each echo as a note of its own (`.echoWith()`), which is what the four values below need. */
+  delayMode?: 'send' | 'repeats';
+  repeats?: number;
+  /** How far the echoes jump left and right, 0..1. */
+  pingPong?: number;
+  /** How much darker each echo is than the one before, 0..1. */
+  echoDark?: number;
+  /** Semitones each echo is higher than the one before. */
+  echoPitch?: number;
   // reverb
   size?: number;
   /** Darkens the tail: low-pass in Hz (`.roomlp`); 15000 is superdough's own default. */
   damp?: number;
+  /** Low-pass in Hz the tail has reached at its end (`.roomdim`); 1000 is superdough's own default. */
+  dampEnd?: number;
+  /** Seconds the tail takes to swell up (`.roomfade`); 0.1 is superdough's own default. */
+  swell?: number;
+  /** Sound that shapes the room in place of the computed tail (`.ir`), and which part of it, how fast and which way. */
+  irSound?: string;
+  irBegin?: number;
+  irSpeed?: number;
+  irReverse?: boolean;
   // drive
   distort?: number;
   crush?: number;
@@ -215,6 +260,115 @@ export interface NodeParamValues {
   shift?: number;
   // djFilter: below 0.5 low-pass, above high-pass
   djf?: number;
+  // filter: its own envelope, which needs envDepth; anchor 0 rises from the cutoff, 1 falls to it
+  fltAttack?: number;
+  fltDecay?: number;
+  fltSustain?: number;
+  fltRelease?: number;
+  fltAnchor?: number;
+  fltDrive?: number;
+  wobbleFilter?: 'lpf' | 'hpf' | 'bpf';
+  gatePhase?: number;
+  duckOnset?: number;
+  reverbDry?: number;
+  loopBegin?: number;
+  loopEnd?: number;
+  striate?: number;
+  sliceMode?: 'slice' | 'splice';
+  sampleFit?: 'off' | 'note' | '1' | '2' | '4';
+  // chorus and flanger, times in seconds
+  chorusMix?: number;
+  chorusRate?: number;
+  chorusDepth?: number;
+  chorusTime?: number;
+  flangeMix?: number;
+  flangeRate?: number;
+  flangeDepth?: number;
+  flangeTime?: number;
+  flangeFeedback?: number;
+  // compressor
+  compThreshold?: number;
+  compRatio?: number;
+  compKnee?: number;
+  compAttack?: number;
+  compRelease?: number;
+  compGain?: number;
+  // stereo
+  panPos?: number;
+  juxAmount?: number;
+  juxAction?: CopyAction;
+  // level
+  noteLength?: number;
+  levelVelocity?: number;
+  levelPost?: number;
+  // pitchMotion
+  pmAmount?: number;
+  pmAttack?: number;
+  pmDecay?: number;
+  pmSustain?: number;
+  pmRelease?: number;
+  pmCurve?: 'linear' | 'exponential';
+  pmVibRate?: number;
+  pmVibDepth?: number;
+  // fmStack
+  op1Amount?: number;
+  op1Ratio?: number;
+  op1Wave?: string;
+  op1Attack?: number;
+  op2Amount?: number;
+  op2Ratio?: number;
+  op2Wave?: string;
+  op3Amount?: number;
+  op3Ratio?: number;
+  op3Wave?: string;
+  // wavetable
+  wtPos?: number;
+  wtEnv?: number;
+  wtAttack?: number;
+  wtDecay?: number;
+  wtSustain?: number;
+  wtRate?: number;
+  wtDepth?: number;
+  wtShape?: ModShape;
+  warpMode?: string;
+  warpAmount?: number;
+  warpRate?: number;
+  warpDepth?: number;
+  // zzfx
+  zSlide?: number;
+  zJump?: number;
+  zJumpTime?: number;
+  zNoise?: number;
+  zMod?: number;
+  zCrush?: number;
+  zEcho?: number;
+  zCurve?: number;
+  zRandom?: number;
+  // rhythm
+  linger?: '1' | '1/2' | '1/4' | '1/8' | '1/16';
+  shuffleParts?: number;
+  scrambleParts?: number;
+  chunkParts?: number;
+  chunkAction?: CopyAction;
+  hurry?: number;
+  press?: number;
+  late?: number;
+  brak?: boolean;
+  // lfo: depth as a share of the knob's travel to each side
+  lfoShape?: LfoNodeShape;
+  lfoSync?: LfoSync;
+  lfoRate?: number;
+  lfoDepth?: number;
+  lfoPhase?: number;
+  lfoSkew?: number;
+  lfoMode?: 'smooth' | 'note';
+  lfoRetrig?: boolean;
+  // modEnv
+  envAmount?: number;
+  envAttack?: number;
+  envDecay?: number;
+  envSustain?: number;
+  envRelease?: number;
   /** LFO modulation per numeric param name. */
   mods?: Record<string, ParamMod>;
 }
@@ -232,6 +386,8 @@ export interface PatchEdge {
   id: string;
   source: string;
   target: string;
+  /** On a cable from an LFO or Mod Envelope: the parameter it moves. */
+  param?: string;
 }
 
 export type ClipMode = 'track' | 'pattern' | 'grid' | 'code';
@@ -383,6 +539,38 @@ export function sanitizeSampleName(raw: string): string {
   return /^[0-9]/.test(clean) ? `s_${clean}` : clean;
 }
 
+/** The master section: what the whole mix runs through, in this order. */
+export interface MasterSettings {
+  /** Soft clipper on or off, and how hard it is driven, in dB. */
+  clip: boolean;
+  drive: number;
+  /** Stereo width: 0 is mono, 1 unchanged, 2 double. */
+  width: number;
+  /** Master fader, linear. */
+  gain: number;
+  limit: boolean;
+  /** Highest level the limiter lets through, in dBFS. */
+  ceiling: number;
+  /** Seconds the limiter takes to let go. */
+  release: number;
+}
+
+export const DEFAULT_MASTER: MasterSettings = { clip: false, drive: 6, width: 1, gain: 1, limit: true, ceiling: -0.3, release: 0.1 };
+export const MASTER_RANGES = { drive: [0, 18], width: [0, 2], gain: [0, 2], ceiling: [-12, 0], release: [0.01, 1] } as const;
+
+/** The Project's master section with every value present and in range, whatever an imported file holds. */
+export function masterOf(project: Pick<ProjectDocument, 'master'>): MasterSettings {
+  const given: Partial<Record<keyof MasterSettings, unknown>> = project.master ?? {};
+  const out = { ...DEFAULT_MASTER };
+  for (const key of ['clip', 'limit'] as const) if (typeof given[key] === 'boolean') out[key] = given[key];
+  for (const [name, [min, max]] of Object.entries(MASTER_RANGES)) {
+    const key = name as keyof typeof MASTER_RANGES;
+    const value = given[key];
+    if (typeof value === 'number' && Number.isFinite(value)) out[key] = Math.min(max, Math.max(min, value));
+  }
+  return out;
+}
+
 export interface ProjectDocument {
   id: string;
   name: string;
@@ -396,6 +584,8 @@ export interface ProjectDocument {
   loopEnd: number;
   loopEnabled: boolean;
   tracks: Track[];
+  /** Missing means `DEFAULT_MASTER`; read it with `masterOf`. */
+  master?: MasterSettings;
   customSamples?: CustomSampleSource[];
   /** Route each orbit to its own stereo channel pair on multi-channel audio interfaces. */
   multiChannelOrbits?: boolean;
@@ -581,7 +771,7 @@ export const NODE_TEMPLATES: Record<PatchNodeType, NodeTemplate> = {
     type: 'delay',
     category: 'fx',
     label: 'Delay',
-    shortDesc: 'Stereo echo send, time & feedback',
+    shortDesc: 'Echo in time with the beat, with ping-pong, tone and pitch per repeat',
     hasInput: true,
     hasOutput: true,
     defaultParams: { amount: 0.35, delaySync: '1/8.', time: 0.25, feedback: 0.45 },
@@ -590,7 +780,7 @@ export const NODE_TEMPLATES: Record<PatchNodeType, NodeTemplate> = {
     type: 'reverb',
     category: 'fx',
     label: 'Reverb',
-    shortDesc: 'Convolution room send & size',
+    shortDesc: 'Room, hall or plate: size, tone, swell, or any sound as the room',
     hasInput: true,
     hasOutput: true,
     defaultParams: { amount: 0.3, size: 2.5 },
@@ -730,7 +920,7 @@ export const NODE_TEMPLATES: Record<PatchNodeType, NodeTemplate> = {
     type: 'shaper',
     category: 'fx',
     label: 'Waveshaper',
-    shortDesc: 'Eight distortion curves, from soft clip to wavefolder',
+    shortDesc: 'Nine distortion curves, from soft clip to wavefolder',
     hasInput: true,
     hasOutput: true,
     defaultParams: { shaperDrive: 1.5, shaperType: 'fold', shaperLevel: 0.6 },
@@ -770,6 +960,114 @@ export const NODE_TEMPLATES: Record<PatchNodeType, NodeTemplate> = {
     hasInput: true,
     hasOutput: true,
     defaultParams: { djf: 0.3 },
+  },
+  chorus: {
+    type: 'chorus',
+    category: 'fx',
+    label: 'Chorus',
+    shortDesc: 'A slightly detuned copy for a wider, thicker sound',
+    hasInput: true,
+    hasOutput: true,
+    defaultParams: { chorusMix: 0.7, chorusRate: 0.8, chorusDepth: 0.4, chorusTime: 0.015 },
+  },
+  flanger: {
+    type: 'flanger',
+    category: 'fx',
+    label: 'Flanger',
+    shortDesc: 'Sweeping comb filter, from jet to metal',
+    hasInput: true,
+    hasOutput: true,
+    defaultParams: { flangeMix: 0.8, flangeRate: 0.3, flangeDepth: 0.6, flangeTime: 0.005, flangeFeedback: 0.6 },
+  },
+  compressor: {
+    type: 'compressor',
+    category: 'fx',
+    label: 'Compressor',
+    shortDesc: 'Evens out loud and quiet, with every control',
+    hasInput: true,
+    hasOutput: true,
+    defaultParams: { compThreshold: -24, compRatio: 4, compKnee: 10, compAttack: 0.005, compRelease: 0.1, compGain: 1 },
+  },
+  stereo: {
+    type: 'stereo',
+    category: 'fx',
+    label: 'Stereo',
+    shortDesc: 'Place the sound, or change a copy in one ear',
+    hasInput: true,
+    hasOutput: true,
+    defaultParams: { panPos: 0.5, juxAmount: 0.6, juxAction: 'rev' },
+  },
+  level: {
+    type: 'level',
+    category: 'fx',
+    label: 'Level & Length',
+    shortDesc: 'Note length, velocity and level after the effects',
+    hasInput: true,
+    hasOutput: true,
+    defaultParams: { noteLength: 1, levelVelocity: 1, levelPost: 1 },
+  },
+  pitchMotion: {
+    type: 'pitchMotion',
+    category: 'fx',
+    label: 'Pitch & Vibrato',
+    shortDesc: 'Pitch envelope and vibrato for synths and samples',
+    hasInput: true,
+    hasOutput: true,
+    defaultParams: { pmAmount: 12, pmAttack: 0.001, pmDecay: 0.1, pmSustain: 0, pmRelease: 0.05, pmCurve: 'linear', pmVibRate: 5, pmVibDepth: 0 },
+  },
+  fmStack: {
+    type: 'fmStack',
+    category: 'fx',
+    label: 'FM Operators',
+    shortDesc: 'Up to three FM operators in a row, each with its own wave',
+    hasInput: true,
+    hasOutput: true,
+    defaultParams: { op1Amount: 3, op1Ratio: 2, op1Wave: 'sine', op1Attack: 0, op2Amount: 1, op2Ratio: 3, op2Wave: 'sine', op3Amount: 0, op3Ratio: 1, op3Wave: 'sine' },
+  },
+  wavetable: {
+    type: 'wavetable',
+    category: 'fx',
+    label: 'Wavetable Motion',
+    shortDesc: 'Scan and warp a wavetable sound (wt_…)',
+    hasInput: true,
+    hasOutput: true,
+    defaultParams: { wtPos: 0.3, wtEnv: 0, wtDepth: 0.4, wtRate: 1, wtShape: 'sine', warpMode: 'none', warpAmount: 0, warpDepth: 0 },
+  },
+  zzfx: {
+    type: 'zzfx',
+    category: 'fx',
+    label: 'ZzFX Shaper',
+    shortDesc: 'Slides, jumps and noise for ZzFX sounds (z_…)',
+    hasInput: true,
+    hasOutput: true,
+    defaultParams: { zSlide: 0.3, zJump: 0, zNoise: 0, zMod: 0, zCrush: 0 },
+  },
+  rhythm: {
+    type: 'rhythm',
+    category: 'transform',
+    label: 'Rhythm FX',
+    shortDesc: 'Stutter, shuffle, scramble, off-beat and break',
+    hasInput: true,
+    hasOutput: true,
+    defaultParams: { linger: '1', shuffleParts: 0, scrambleParts: 0, chunkParts: 0, chunkAction: 'rev', hurry: 1, press: 0, late: 0, brak: false },
+  },
+  lfo: {
+    type: 'lfo',
+    category: 'mod',
+    label: 'LFO',
+    shortDesc: 'Moves any knob in a wave; wire it to a module',
+    hasInput: false,
+    hasOutput: true,
+    defaultParams: { lfoShape: 'sine', lfoSync: '1 bar', lfoRate: 1, lfoDepth: 0.5, lfoPhase: 0, lfoSkew: 0.5, lfoMode: 'smooth', lfoRetrig: false },
+  },
+  modEnv: {
+    type: 'modEnv',
+    category: 'mod',
+    label: 'Mod Envelope',
+    shortDesc: 'Moves a knob once per note; wire it to a module',
+    hasInput: false,
+    hasOutput: true,
+    defaultParams: { envAmount: 0.5, envAttack: 0.05, envDecay: 0.3, envSustain: 0, envRelease: 0.1 },
   },
   trackOut: {
     type: 'trackOut',

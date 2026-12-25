@@ -57,13 +57,13 @@ Notes light up in the code as they sound. Copy the program, download it, or open
 | --- | --- |
 | **Arrange** | Clips on a bar timeline with a loop range, drawn with their notes and hits |
 | **Perform** | Launch clips and scenes on the next bar, and record the performance into the arrangement |
-| **Patch** | 30 modules: synths, samples, pattern tools and effects, with an LFO for any knob |
+| **Patch** | 42 modules: synths, samples, pattern tools and effects, with an LFO for any knob |
 | **Sequence** | Step sequencer and piano roll, from 1/64 to a whole bar, straight, dotted or triplet |
 | **Vary and compare** | Try a busier, sparser or half-time version of a clip while it plays; keep two versions of the project as A and B |
-| **Mix** | Faders in dB, stereo peak meters in dBFS, sidechain, MIDI learn |
+| **Mix** | Faders in dB, stereo peak meters in dBFS, sidechain, MIDI learn, and a master strip with soft clipper, stereo width and limiter |
 | **Sounds** | More than 1,300 sounds to browse, plus your own audio files and Strudel sample packs |
 | **Visuals** | [Hydra](https://hydra.ojack.xyz) sketches that react to the music |
-| **Import and export** | MIDI files in; WAV, share links, project files and Strudel code out |
+| **Import and export** | MIDI files and Ableton Live Sets or whole project folders (notes and mixer; missing sound files are listed) in; WAV, share links, project files and Strudel code out |
 | **Languages** | English, German, Spanish and French |
 
 ### Perform it, then keep it
