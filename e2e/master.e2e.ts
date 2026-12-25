@@ -18,6 +18,12 @@ test('the master section shapes what is heard and exported, and comes back after
   const limiter = master.getByRole('button', { name: 'Limiter' });
   await expect(limiter).toHaveAttribute('aria-pressed', 'true');
 
+  // Folded, the strip leaves room for the Tracks; its knobs open on demand and stay open after a reload
+  const drive = master.getByRole('button', { name: 'Soft clip' });
+  await expect(drive).toBeHidden();
+  await master.getByRole('button', { name: 'More' }).click();
+  await expect(drive).toBeVisible();
+
   // A fast tempo keeps the exports short
   await page.locator('#bpm-input').fill('240');
   // Fader up all the way against a low ceiling
@@ -45,5 +51,16 @@ test('the master section shapes what is heard and exported, and comes back after
   await page.waitForTimeout(600);
   await page.reload();
   await expect(limiter).toHaveAttribute('aria-pressed', 'false');
+  await expect(drive).toBeVisible();
   await expect(page.locator('input[data-midi-id="master:gain"]')).toHaveValue('0.5');
+});
+
+test('the mixer shows whole channel strips beside the master', async ({ page }) => {
+  await stubNetwork(page);
+  const mixer = page.getByRole('complementary', { name: 'Track Mixer' });
+  for (const [width, height, tracks] of [[1440, 900, ['Drums', 'Acid Bass']], [1920, 1080, ['Drums', 'Acid Bass', 'Pluck Arp', 'Atmos Pad']]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    for (const track of tracks) await expect(mixer.getByRole('button', { name: `Solo track: ${track}` })).toBeInViewport({ ratio: 1 });
+  }
 });
