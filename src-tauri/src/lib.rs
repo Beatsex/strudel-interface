@@ -5,6 +5,8 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        // Opens target="_blank" links in the system browser; the webview drops them.
+        .plugin(tauri_plugin_opener::init())
         .manage(midi::MidiState::default())
         .invoke_handler(tauri::generate_handler![
             midi::midi_list_ports,
