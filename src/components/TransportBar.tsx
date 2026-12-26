@@ -295,7 +295,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
 
         {/* BPM & time signature */}
         <div className="flex items-center gap-1.5 studio-well border border-transparent rounded-md px-2 py-1">
-          <label htmlFor="bpm-input" className="text-[10px] font-semibold text-zinc-400">
+          <label htmlFor="bpm-input" className="text-[11px] font-semibold text-zinc-400">
             {tr('BPM')}
           </label>
           <input
@@ -380,7 +380,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
         <div className={`${evalError ? 'flex' : 'hidden min-[1680px]:flex'} items-center gap-2 studio-well rounded px-1.5 py-0.5`}>
           <canvas ref={canvasRef} width={88} height={22} className="hidden min-[1680px]:block" />
           <span
-            className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
+            className={`text-[11px] font-mono px-1.5 py-0.5 rounded ${
               evalError
                 ? 'bg-rose-500/20 text-rose-300'
                 : samplesLoaded

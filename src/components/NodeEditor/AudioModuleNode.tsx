@@ -188,7 +188,7 @@ const DELAY_SYNC_OPTIONS = ['free', ...Object.keys(DELAY_SYNCS)] as DelaySync[];
 /** Menu that fills a module's values from a named starting point. */
 const StartFrom: React.FC<{ sounds: { label: string; params: Partial<NodeParamValues> }[]; onPick: (params: Partial<NodeParamValues>) => void }> = ({ sounds, onPick }) => (
   <div className="flex items-center justify-between gap-2">
-    <span className="text-[10px] text-zinc-400">{tr('Sound')}</span>
+    <span className="text-[11px] text-zinc-400">{tr('Sound')}</span>
     <select
       aria-label={tr('Start from a sound')}
       value=""
@@ -220,7 +220,7 @@ const TrackOutMeter: React.FC<{ trackId: string; color: string }> = ({ trackId, 
           style={{ width: `${meterUnit(db) * 100}%`, backgroundColor: db >= 0 ? '#f87171' : color }}
         />
       </div>
-      <span className="w-14 text-right text-[10px] font-mono text-zinc-300 tabular-nums">{formatMeterDb(db)} {tr('dB')}</span>
+      <span className="w-14 text-right text-[11px] font-mono text-zinc-300 tabular-nums">{formatMeterDb(db)} {tr('dB')}</span>
     </div>
   );
 };
@@ -339,7 +339,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
           </div>
 
           <div className="flex items-center gap-0.5 shrink-0">
-            <span className="text-[10px] text-zinc-400">
+            <span className="text-[11px] text-zinc-400">
               {tr(tpl.category)}
             </span>
             {patchNode.type !== 'trackOut' && (
@@ -378,7 +378,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
         </div>
 
         {overwrites && overwrites.length > 0 && (
-          <div role="note" className="mx-2.5 mt-2 px-2 py-1.5 rounded bg-amber-500/10 text-[10px] leading-snug text-amber-200 flex gap-1.5">
+          <div role="note" className="mx-2.5 mt-2 px-2 py-1.5 rounded bg-amber-500/10 text-[11px] leading-snug text-amber-200 flex gap-1.5">
             <AlertTriangle className="w-3 h-3 shrink-0 mt-px" aria-hidden />
             <span>
               {tr(
@@ -392,14 +392,14 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
         {/* Module Body */}
         <div className="p-2.5 flex flex-col gap-2 text-xs">
           {patternUnused && SOURCE_TYPES.has(patchNode.type) && (
-            <p className="text-[10px] leading-snug text-amber-200/90">
+            <p className="text-[11px] leading-snug text-amber-200/90">
               {tr('No clip plays this pattern: they all have their own steps. Sound and effects still apply.')}
             </p>
           )}
           {patchNode.type === 'notePattern' && (
             <>
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] text-zinc-400">{tr('Mini-Notation Notes')}</label>
+                <label className="text-[11px] text-zinc-400">{tr('Mini-Notation Notes')}</label>
                 <input
                   type="text"
                   value={p.pattern ?? ''}
@@ -410,7 +410,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 />
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] text-zinc-400 shrink-0">{tr('Voice')}</span>
+                <span className="text-[11px] text-zinc-400 shrink-0">{tr('Voice')}</span>
                 <select
                   aria-label={tr('Voice')}
                                     value={p.synth ?? 'sawtooth'}
@@ -436,7 +436,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
           {patchNode.type === 'drumPattern' && (
             <>
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] text-zinc-400">{tr('Drum / Sample Pattern')}</label>
+                <label className="text-[11px] text-zinc-400">{tr('Drum / Sample Pattern')}</label>
                 <input
                   type="text"
                   value={p.pattern ?? ''}
@@ -447,7 +447,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 />
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] text-zinc-400 shrink-0">{tr('Bank')}</span>
+                <span className="text-[11px] text-zinc-400 shrink-0">{tr('Bank')}</span>
                 <select
                   aria-label={tr('Drum bank')}
                                     value={p.bank ?? ''}
@@ -479,7 +479,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               <OscillatorAdsrDisplay waveform={p.waveform ?? 'sawtooth'} pulseWidth={p.pw} />
               <StartFrom sounds={SYNTH_SOUNDS} onPick={(params) => setParam(params, true)} />
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] text-zinc-400 shrink-0">{tr('Waveform')}</span>
+                <span className="text-[11px] text-zinc-400 shrink-0">{tr('Waveform')}</span>
                 <select
                   aria-label={tr('Waveform')}
                                     value={p.waveform ?? 'supersaw'}
@@ -561,7 +561,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
               )}
               {voice.includes('partials') && (
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] text-zinc-400">{tr('Partials (harmonic levels)')}</label>
+                  <label className="text-[11px] text-zinc-400">{tr('Partials (harmonic levels)')}</label>
                   <input
                     type="text"
                     value={p.partials ?? ''}
@@ -585,7 +585,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 </>
               )}
               {voice.some((c) => c === 'vibrato' || c === 'pitch') && <details className="nodrag group">
-                <summary className="text-[10px] text-zinc-400 hover:text-zinc-200 cursor-pointer select-none py-0.5">
+                <summary className="text-[11px] text-zinc-400 hover:text-zinc-200 cursor-pointer select-none py-0.5">
                   {[voice.includes('vibrato') && 'Vibrato', voice.includes('pitch') && tr('pitch'), voice.includes('noise') && tr('noise'), voice.includes('fm') && tr('FM envelope')]
                     .filter(Boolean)
                     .join(', ')
@@ -606,20 +606,20 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
 
           {patchNode.type === 'rawCode' && (
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] text-amber-300/90">{tr('Strudel Expression')}</label>
+              <label className="text-[11px] text-amber-300/90">{tr('Strudel Expression')}</label>
               <textarea
                 rows={3}
                 aria-label={tr('Strudel Expression')}
                 value={p.code ?? ''}
                 onChange={(e) => setParam({ code: e.target.value }, true)}
                 spellCheck={false}
-                className="nodrag nowheel w-full studio-well border border-white/10 rounded p-1.5 font-mono text-[10px] leading-relaxed text-amber-200 focus:outline-none focus:border-amber-400/70 resize-y"
+                className="nodrag nowheel w-full studio-well border border-white/10 rounded p-1.5 font-mono text-[11px] leading-relaxed text-amber-200 focus:outline-none focus:border-amber-400/70 resize-y"
               />
             </div>
           )}
 
           {patchNode.type === 'stack' && (
-            <div className="text-[10px] text-zinc-400 leading-snug">
+            <div className="text-[11px] text-zinc-400 leading-snug">
               {trNodes(
                 'Connect multiple sources or chains into this input to layer them in parallel with {0}.',
                 <code className="text-zinc-200">stack()</code>,
@@ -636,7 +636,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                     type="button"
                     aria-pressed={(p.speedMode ?? 'fast') === m}
                     onClick={() => setParam({ speedMode: m }, true)}
-                    className={`nodrag py-0.5 rounded text-[10px] font-mono cursor-pointer ${
+                    className={`nodrag py-0.5 rounded text-[11px] font-mono cursor-pointer ${
                       (p.speedMode ?? 'fast') === m
                         ? 'bg-amber-500/20 text-amber-200'
                         : 'text-zinc-400 hover:text-zinc-200'
@@ -754,7 +754,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                     aria-label={tr(name)}
                     title={tr(name)}
                     onClick={() => setParam({ [key]: !p[key] }, true)}
-                    className={`nodrag py-1 rounded text-[10px] font-mono font-semibold border cursor-pointer ${
+                    className={`nodrag py-1 rounded text-[11px] font-mono font-semibold border cursor-pointer ${
                       p[key]
                         ? 'bg-amber-500/20 text-amber-200 border-amber-400/40'
                         : 'studio-well text-zinc-400 border-transparent hover:text-zinc-200'
@@ -778,14 +778,14 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
 
           {patchNode.type === 'rawChain' && (
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] text-amber-300/90">{tr('Chained Methods')}</label>
+              <label className="text-[11px] text-amber-300/90">{tr('Chained Methods')}</label>
               <input
                 type="text"
                 value={p.chain ?? ''}
                 onChange={(e) => setParam({ chain: e.target.value }, true)}
                 aria-label={tr('Chained Methods')}
                 placeholder={tr('every(4, rev)')}
-                className="nodrag nowheel w-full studio-well border border-white/10 rounded px-2 py-1 font-mono text-[10px] text-amber-200 focus:outline-none focus:border-amber-400/70"
+                className="nodrag nowheel w-full studio-well border border-white/10 rounded px-2 py-1 font-mono text-[11px] text-amber-200 focus:outline-none focus:border-amber-400/70"
               />
             </div>
           )}
@@ -807,7 +807,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                     type="button"
                     aria-pressed={(p.filterType ?? 'lpf') === ft}
                     onClick={() => setParam({ filterType: ft }, true)}
-                    className={`nodrag py-0.5 rounded text-[10px] font-mono cursor-pointer ${
+                    className={`nodrag py-0.5 rounded text-[11px] font-mono cursor-pointer ${
                       (p.filterType ?? 'lpf') === ft
                         ? 'bg-emerald-500/20 text-emerald-200'
                         : 'text-zinc-400 hover:text-zinc-200'
@@ -1127,7 +1127,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                     type="button"
                     aria-pressed={Boolean(p.irReverse)}
                     onClick={() => setParam({ irReverse: !p.irReverse }, true)}
-                    className={`nodrag py-1 rounded text-[10px] font-semibold border cursor-pointer ${
+                    className={`nodrag py-1 rounded text-[11px] font-semibold border cursor-pointer ${
                       p.irReverse
                         ? 'bg-amber-500/20 text-amber-200 border-amber-400/40'
                         : 'studio-well text-zinc-400 border-transparent hover:text-zinc-200'
@@ -1176,7 +1176,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 </>
               )}
               <label className="flex items-center justify-between gap-2" title={tr('Any sample can shape the room instead: type its name from the sample list. Empty uses the computed room.')}>
-                <span className="text-[10px] text-zinc-400 shrink-0">{tr('Room sound')}</span>
+                <span className="text-[11px] text-zinc-400 shrink-0">{tr('Room sound')}</span>
                 <input
                   type="text"
                   value={p.irSound ?? ''}
@@ -1229,7 +1229,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
           {patchNode.type === 'chordPattern' && (
             <>
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] text-zinc-400">{tr('Chord Progression')}</label>
+                <label className="text-[11px] text-zinc-400">{tr('Chord Progression')}</label>
                 <input
                   type="text"
                   value={p.progression ?? ''}
@@ -1251,7 +1251,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                     type="button"
                     aria-pressed={(p.chordOutput ?? 'voicing') === val}
                     onClick={() => setParam({ chordOutput: val }, true)}
-                    className={`nodrag py-0.5 rounded text-[10px] font-semibold cursor-pointer ${
+                    className={`nodrag py-0.5 rounded text-[11px] font-semibold cursor-pointer ${
                       (p.chordOutput ?? 'voicing') === val
                         ? 'bg-sky-500/20 text-sky-200'
                         : 'text-zinc-400 hover:text-zinc-200'
@@ -1295,7 +1295,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 />
               )}
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] text-zinc-400 shrink-0">{tr('Voice')}</span>
+                <span className="text-[11px] text-zinc-400 shrink-0">{tr('Voice')}</span>
                 <select
                   aria-label={tr('Voice')}
                                     value={p.synth ?? 'supersaw'}
@@ -1407,7 +1407,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
           {patchNode.type === 'structMask' && (
             <>
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] text-zinc-400">{tr('Struct (rhythm)')}</label>
+                <label className="text-[11px] text-zinc-400">{tr('Struct (rhythm)')}</label>
                 <input
                   type="text"
                   value={p.structPattern ?? ''}
@@ -1418,7 +1418,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] text-zinc-400">{tr('Mask (1 = play, 0 = mute)')}</label>
+                <label className="text-[11px] text-zinc-400">{tr('Mask (1 = play, 0 = mute)')}</label>
                 <input
                   type="text"
                   value={p.maskPattern ?? ''}
@@ -1499,7 +1499,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 type="button"
                 aria-pressed={Boolean(p.loop)}
                 onClick={() => setParam({ loop: !p.loop }, true)}
-                className={`nodrag py-1 rounded text-[10px] font-mono font-semibold border cursor-pointer ${
+                className={`nodrag py-1 rounded text-[11px] font-mono font-semibold border cursor-pointer ${
                   p.loop
                     ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
                     : 'studio-well text-zinc-400 border-transparent hover:text-zinc-200'
@@ -1515,7 +1515,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
           {patchNode.type === 'color' && (
             <>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] text-zinc-400">{tr('Vowel')}</span>
+                <span className="text-[11px] text-zinc-400">{tr('Vowel')}</span>
                 <select
                   aria-label={tr('Vowel')}
                   value={p.vowel ?? ''}
@@ -1579,7 +1579,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 type="button"
                 aria-pressed={Boolean(p.compressor)}
                 onClick={() => setParam({ compressor: !p.compressor }, true)}
-                className={`nodrag py-1 rounded text-[10px] font-mono font-semibold border cursor-pointer ${
+                className={`nodrag py-1 rounded text-[11px] font-mono font-semibold border cursor-pointer ${
                   p.compressor
                     ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
                     : 'studio-well text-zinc-400 border-transparent hover:text-zinc-200'
@@ -1864,7 +1864,7 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
                 unit="s"
                 onChange={(v) => setParam({ duckAttack: v }, false)}
               />
-              <span className="text-[10px] text-zinc-400 leading-snug">
+              <span className="text-[11px] text-zinc-400 leading-snug">
                 {tr('Every hit on this track pulls down the level of everything on that orbit.')}
               </span>
               <ParamRows params={p} set={setParam} names={['duckOnset']} />
@@ -1879,12 +1879,12 @@ export const AudioModuleNode: React.FC<NodeProps> = ({ data, selected }) => {
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between text-[11px]">
                 <span className="font-semibold text-zinc-100 truncate">{trackName}</span>
-                <span className="font-mono text-[10px] px-1.5 py-0.5 rounded studio-well border border-transparent text-zinc-300 tabular-nums">
+                <span className="font-mono text-[11px] px-1.5 py-0.5 rounded studio-well border border-transparent text-zinc-300 tabular-nums">
                   {tr('Orbit')} {trackOrbit}
                 </span>
               </div>
               <TrackOutMeter trackId={trackId} color={trackColor} />
-              <span className="text-[10px] text-zinc-400">
+              <span className="text-[11px] text-zinc-400">
                 {tr('Mix gain, pan & mute controlled live in Mixer')}
               </span>
             </div>

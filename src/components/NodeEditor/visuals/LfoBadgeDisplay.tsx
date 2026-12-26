@@ -11,7 +11,7 @@ interface Props {
 export const LfoBadgeDisplay: React.FC<Props> = ({ mod, onChange }) => {
   const stepped = (mod.seg ?? 0) > 0;
   return (
-    <div className="flex items-center gap-1.5 text-[9px] font-mono">
+    <div className="flex items-center gap-1.5 text-[11px] font-mono">
       <span
         title={tr('Strudel reads the LFO once at the start of each note and holds that value for the note')}
         className="px-1 py-0.5 rounded bg-amber-500/15 text-amber-200 border border-amber-400/30"
@@ -39,7 +39,7 @@ export const LfoBadgeDisplay: React.FC<Props> = ({ mod, onChange }) => {
           step={1}
           value={mod.seg}
           onChange={(e) => onChange({ ...mod, seg: Math.max(1, Math.min(64, Math.round(Number(e.target.value)) || 4)) })}
-          className="nodrag nowheel w-10 studio-well rounded px-1 py-0.5 text-[10px] text-zinc-200"
+          className="nodrag nowheel w-10 studio-well rounded px-1 py-0.5 text-[11px] text-zinc-200"
         />
       )}
     </div>

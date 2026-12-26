@@ -67,7 +67,7 @@ export const SceneLaunchGrid: React.FC<{ isPlaying: boolean }> = ({ isPlaying })
           <Radio className="w-3.5 h-3.5" />
           {enabled ? tr('Live mode on') : tr('Live mode off')}
         </button>
-        <span title={about} className="min-w-0 line-clamp-2 text-[10px] text-zinc-400">{about}</span>
+        <span title={about} className="min-w-0 line-clamp-2 text-[11px] text-zinc-400">{about}</span>
         <button
           type="button"
           // Turning Live mode on here would silence a playing Arrangement

@@ -76,7 +76,7 @@ const LaneKnob: React.FC<{ value: number; label: string; onChange: (v: number) =
         style={{ transform: `rotate(${angle}deg)` }}
       />
       {showValue && (
-        <span className="absolute left-1/2 -top-6 -translate-x-1/2 px-1 rounded bg-[var(--surface-3)] font-mono text-[10px] text-zinc-100 tabular-nums whitespace-nowrap pointer-events-none z-10">
+        <span className="absolute left-1/2 -top-6 -translate-x-1/2 px-1 rounded bg-[var(--surface-3)] font-mono text-[11px] text-zinc-100 tabular-nums whitespace-nowrap pointer-events-none z-10">
           {Math.round(value * 100)}%
         </span>
       )}
@@ -323,7 +323,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
             type="button"
             onClick={() => handleAddLane()}
             {...hintProps(tr('Add a drum lane'))}
-            className="studio-btn flex items-center gap-1 px-2 py-1 rounded text-[10px] font-medium text-zinc-200 cursor-pointer"
+            className="studio-btn flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium text-zinc-200 cursor-pointer"
           >
             <Plus className="w-3 h-3 text-amber-400" />
             {tr('Add Lane')}
@@ -333,7 +333,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
             value=""
             onChange={(e) => e.target.value && handleAddSynthLane(e.target.value)}
             {...hintProps(tr('Add a synth lane'), { shortcut: tr('Pick a waveform; the lane opens in the piano roll') })}
-            className="studio-well border border-white/12 text-[10px] text-zinc-200 rounded px-1.5 py-1 focus:outline-none focus:border-amber-400/70 cursor-pointer"
+            className="studio-well border border-white/12 text-[11px] text-zinc-200 rounded px-1.5 py-1 focus:outline-none focus:border-amber-400/70 cursor-pointer"
           >
             <option value="">{tr('+ Synth lane')}</option>
             {LANE_SYNTHS.map((w) => (
@@ -346,7 +346,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
             type="button"
             onClick={handleClear}
             {...hintProps(tr('Clear every step in this bar'), { tone: 'warn' })}
-            className="studio-btn px-2 py-1 rounded text-[10px] font-medium text-zinc-300 hover:text-rose-200 cursor-pointer"
+            className="studio-btn px-2 py-1 rounded text-[11px] font-medium text-zinc-300 hover:text-rose-200 cursor-pointer"
           >
             {tr('Clear')}
           </button>
@@ -361,7 +361,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
         <div data-step-grid className="flex flex-col gap-1.5" style={{ minWidth }}>
           {/* Step header numbers */}
           <div className="flex items-center gap-2">
-            <div className="sticky left-0 z-10 bg-[var(--surface-well)] w-[248px] shrink-0 text-[10px] text-zinc-500 pl-1">
+            <div className="sticky left-0 z-10 bg-[var(--surface-well)] w-[248px] shrink-0 text-[11px] text-zinc-500 pl-1">
               {tr('Sound')}
             </div>
             <div
@@ -374,7 +374,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                 return (
                   <div
                     key={stepIdx}
-                    className={`${isBeatStart && stepIdx > 0 ? 'ml-1 ' : ''}text-center font-mono text-[10px] py-0.5 rounded tabular-nums ${
+                    className={`${isBeatStart && stepIdx > 0 ? 'ml-1 ' : ''}text-center font-mono text-[11px] py-0.5 rounded tabular-nums ${
                       isPlayhead
                         ? 'bg-amber-500/25 text-amber-200 font-bold'
                         : isBeatStart

@@ -274,10 +274,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isPlaying, onPla
                 i === active ? 'bg-amber-500/15 text-zinc-100' : 'text-zinc-300'
               }`}
             >
-              <span className="w-16 shrink-0 text-[10px] text-zinc-500">{cmd.group}</span>
+              <span className="w-16 shrink-0 text-[11px] text-zinc-400">{cmd.group}</span>
               <span className="flex-1 truncate">{cmd.label}</span>
               {cmd.shortcut && (
-                <kbd className="studio-well border border-transparent rounded px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
+                <kbd className="studio-well border border-transparent rounded px-1.5 py-0.5 font-mono text-[11px] text-zinc-400">
                   {formatShortcut(cmd.shortcut)}
                 </kbd>
               )}

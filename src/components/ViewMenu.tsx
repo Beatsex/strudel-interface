@@ -47,7 +47,7 @@ export const ViewMenu: React.FC = () => {
             <label key={s.label} title={s.about} className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-[var(--surface-3)] cursor-pointer">
               <input type="checkbox" checked={s.on} onChange={s.toggle} className="accent-amber-500 cursor-pointer" />
               {s.label}
-              {s.shortcut && <kbd className="ml-auto font-mono text-[10px] text-zinc-400">{s.shortcut}</kbd>}
+              {s.shortcut && <kbd className="ml-auto font-mono text-[11px] text-zinc-400">{s.shortcut}</kbd>}
             </label>
           ))}
           <label className="flex items-center justify-between gap-2 px-2 py-1.5">

@@ -25,7 +25,7 @@ export interface ModContextValue {
 export const ModContext = React.createContext<ModContextValue | null>(null);
 
 const numInputClass =
-  'nodrag nowheel w-full studio-well border border-white/10 rounded px-1 py-0.5 font-mono text-[10px] text-zinc-200 focus:outline-none focus:border-amber-400/70';
+  'nodrag nowheel w-full studio-well border border-white/10 rounded px-1 py-0.5 font-mono text-[11px] text-zinc-200 focus:outline-none focus:border-amber-400/70';
 
 const LfoEditor: React.FC<{ mod: ParamMod; onChange: (mod: ParamMod) => void }> = ({ mod, onChange }) => (
   <div className="flex flex-col gap-1 pl-2">
@@ -168,7 +168,7 @@ export const SliderRow: React.FC<SliderRowProps> = ({
       className={knob ? 'grid grid-cols-[26px_1fr] items-center gap-x-2 gap-y-0.5' : 'flex flex-col gap-0.5'}
       title={showTips && help ? help.charAt(0).toUpperCase() + help.slice(1) : undefined}
     >
-      <div className={`flex items-center justify-between text-[10px] ${knob ? 'col-start-2 row-start-1' : ''}`}>
+      <div className={`flex items-center justify-between text-[11px] ${knob ? 'col-start-2 row-start-1' : ''}`}>
         <span className="text-zinc-400">{label}</span>
         <span className="flex items-center gap-1">
           {mod ? (
@@ -185,7 +185,7 @@ export const SliderRow: React.FC<SliderRowProps> = ({
               aria-label={tr('Modulate {0} with an LFO', label)}
               title={mod || wired ? tr('Remove LFO') : tr('Modulate with an LFO')}
               onClick={() => (mod ? modCtx!.setMod(modKey!, undefined) : modCtx!.toggleLfo(modKey!))}
-              className={`nodrag relative after:absolute after:-inset-x-1.5 after:-top-1.5 after:-bottom-0.5 px-1 rounded font-mono text-[10px] leading-none py-0.5 cursor-pointer border ${
+              className={`nodrag relative after:absolute after:-inset-x-1.5 after:-top-1.5 after:-bottom-0.5 px-1 rounded font-mono text-[11px] leading-none py-0.5 cursor-pointer border ${
                 mod || wired
                   ? 'bg-amber-500/20 text-amber-200 border-amber-400/40'
                   : 'text-zinc-500 border-transparent hover:text-zinc-200'
@@ -256,7 +256,7 @@ export function ChoiceRow<T extends string>({
   const showTips = useTooltips();
   return (
     <label className="flex items-center justify-between gap-2" title={showTips ? hint : undefined}>
-      <span className="text-[10px] text-zinc-400">{label}</span>
+      <span className="text-[11px] text-zinc-400">{label}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value as T)}

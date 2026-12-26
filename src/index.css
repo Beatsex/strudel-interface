@@ -276,10 +276,146 @@ html[data-theme='panel'] ::-webkit-scrollbar-thumb {
   background: #8f948c;
 }
 
+/* Yellow is invisible on the aluminium chrome: the active-tab marks use the theme's dark accent there */
+html[data-theme='panel'] span.bottom-0.bg-amber-400,
+html[data-theme='panel'] [id^='tab-'] svg.text-amber-400 {
+  --color-amber-400: #4f3800;
+}
+
+/* Frutiger Aero: sky and grass, glass panels with a glossy top highlight, aqua accent. Light, so white/black and zinc flip.
+ * Direction from github.com/Beatsex/aesthetics-skill (Aesthetics Wiki, https://aesthetics.fandom.com/wiki/Frutiger_Aero, CC BY-SA 3.0); hex colours are our own choice. */
+html[data-theme='aero'] {
+  color-scheme: light;
+  --font-sans: 'Frutiger', 'Hind', 'Segoe UI', 'Inter', sans-serif;
+  --surface-0: #cfeafb;
+  --surface-1: #e3f4fd;
+  --surface-2: #f3fbff;
+  --surface-3: #c4e6fa;
+  --surface-well: #fafdff;
+  --canvas: #e4f5ff;
+  --canvas-dots: #9fd0ee;
+  --border-subtle: rgba(12, 74, 116, 0.14);
+  --border-default: rgba(12, 74, 116, 0.28);
+  --border-strong: rgba(12, 74, 116, 0.55);
+  --text-primary: #08263d;
+  --text-secondary: #1d3f5a;
+  --text-muted: #34556e;
+  --accent-amber: #0067a8;
+  --accent-amber-soft: rgba(0, 150, 230, 0.18);
+  --color-white: #08263d;
+  --color-black: #ffffff;
+  --color-zinc-100: #08263d;
+  --color-zinc-200: #12314a;
+  --color-zinc-300: #1d3f5a;
+  --color-zinc-400: #2b4c66;
+  --color-zinc-500: #34556e;
+  --color-zinc-600: #5b7b93;
+  --color-zinc-950: #04121f;
+  --color-amber-100: #00466f;
+  --color-amber-200: #00466f;
+  --color-amber-300: #005489;
+  --color-amber-400: #35bdf2;
+  --color-amber-500: #35bdf2;
+  --color-amber-600: #1496d1;
+  --color-amber-950: #d9f2ff;
+  --color-emerald-100: #0b5a2e;
+  --color-emerald-200: #0b5a2e;
+  --color-emerald-300: #0d6535;
+  --color-emerald-400: #0f703b;
+  --color-sky-200: #0b4f7c;
+  --color-sky-300: #0b5a8c;
+  --color-sky-400: #0b649c;
+  --color-rose-200: #9b1335;
+  --color-rose-300: #a3163a;
+  --color-rose-400: #b01a40;
+  --radius-xs: 3px;
+  --radius-sm: 7px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --pr-key-black: #6f93ab;
+  --pr-key-white: #ffffff;
+  --pr-key-ink: #08263d;
+  --pr-out: #e8eef2;
+  --pr-black: #dcf0fc;
+  --pr-black-alt: #d2eafa;
+  --pr-white: #f6fcff;
+  --pr-white-alt: #edf8ff;
+  --step-off: #e6f5fe;
+  --step-off-alt: #cbe8fa;
+  --led-off: #9fbfd4;
+}
+
+html[data-theme='aero'] ::selection {
+  background: #9fdcff;
+  color: #04121f;
+}
+
+html[data-theme='aero'] ::-webkit-scrollbar-thumb {
+  background: #7fc4ea;
+}
+
+/* amber-400 is a bright aqua fill; as text or icon colour it needs the deep blue */
+html[data-theme='aero'] .text-amber-400 {
+  color: #005489;
+}
+
+html[data-theme='aero'] .studio-chassis {
+  background-image: linear-gradient(180deg, #fbfeff 0%, #e6f5fd 45%, #d3edfb 100%);
+  box-shadow: inset 0 1px 0 #ffffff;
+}
+
+html[data-theme='aero'] header {
+  background-image: linear-gradient(180deg, #ffffff 0%, #d5f0ff 49%, #b4e2fb 50%, #cdf3e4 100%);
+}
+
+html[data-theme='aero'] .studio-btn,
+html[data-theme='aero'] .studio-module {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.4) 49%, rgba(150, 215, 250, 0.22) 50%, rgba(255, 255, 255, 0.5) 100%);
+}
+
+html[data-theme='aero'] .studio-btn {
+  border-color: rgba(12, 74, 116, 0.22);
+  box-shadow: inset 0 1px 0 #ffffff, 0 1px 2px rgba(12, 74, 116, 0.18);
+}
+
+html[data-theme='aero'] .studio-module {
+  box-shadow: inset 0 1px 0 #ffffff, 0 0 0 1px rgba(12, 74, 116, 0.3), 0 10px 22px -10px rgba(12, 74, 116, 0.45);
+}
+
+/* the gel highlight on every filled accent button (play, limiter, strudel.cc) */
+html[data-theme='aero'] :is(.bg-amber-400, .bg-amber-500) {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0.3) 49%, rgba(255, 255, 255, 0) 50%, rgba(255, 255, 255, 0.35) 100%);
+}
+
+/* the patch screen is the one full picture (sky, hills, glass spheres); modules are the glass panels on it */
+html[data-theme='aero'] .react-flow {
+  --xy-background-color: transparent;
+  --xy-background-pattern-dots-color-default: transparent;
+  --xy-edge-stroke-default: #06456e;
+  --xy-edge-stroke-selected-default: #ffffff;
+  --xy-connectionline-stroke-default: #ffffff;
+  --xy-controls-button-background-color: #f3fbff;
+  --xy-controls-button-background-color-hover: #c4e6fa;
+  --xy-controls-button-color: #08263d;
+  background: url('./assets/aero-sky.svg') center bottom / cover;
+}
+
+html[data-theme='aero'] .react-flow .studio-module {
+  background-color: rgba(243, 251, 255, 0.9);
+}
+
 /* Notes sounding in the code panel; the same green on every theme, dark enough text to read on it */
 ::highlight(playing-notes) {
   background-color: #34d399;
   color: #06231a;
+}
+
+/* WCAG 2.5.8 target size. Excluded: buttons that enlarge their hit area with ::after, and inline value readouts */
+button:not([class*='after:absolute'], [class*='-my-']),
+select {
+  min-width: 24px;
+  min-height: 24px;
 }
 
 @media (prefers-reduced-motion: reduce) {

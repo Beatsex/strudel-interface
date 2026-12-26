@@ -394,7 +394,7 @@ export const MiniMetersDock: React.FC = () => {
           type="button"
           title={tr('Turns red when the master clips; click to reset')}
           aria-label={tr('Clip indicator, click to reset')}
-          className="h-3.5 rounded-sm text-[8px] font-bold uppercase leading-none tracking-wide cursor-pointer border border-[var(--border-subtle)] text-[var(--text-muted)] data-[on='1']:bg-red-500 data-[on='1']:text-white data-[on='1']:border-red-300"
+          className="h-3.5 rounded-sm text-[11px] font-bold uppercase leading-none tracking-wide cursor-pointer border border-[var(--border-subtle)] text-[var(--text-muted)] data-[on='1']:bg-red-500 data-[on='1']:text-white data-[on='1']:border-red-300"
         />
       </div>
     </section>

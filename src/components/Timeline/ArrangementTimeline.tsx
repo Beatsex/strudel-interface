@@ -433,7 +433,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
             {clip.name}
           </span>
           <span
-            className={`text-[10px] px-1 rounded shrink-0 ${
+            className={`text-[11px] px-1 rounded shrink-0 ${
               clip.mode === 'code'
                 ? 'bg-amber-500/20 text-amber-200'
                 : clip.mode === 'grid'
@@ -457,7 +457,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
 
         {/* Bottom: drawn notes, or a text summary when there is nothing to draw */}
         <ClipPreview track={track} clip={clip} barWidth={barWidth}>
-        <div className="text-[10px] font-mono text-zinc-400 truncate">
+        <div className="text-[11px] font-mono text-zinc-400 truncate">
           {clip.mode === 'audio'
             ? [...new Set(clip.regions?.map((r) => r.sample))].join(', ')
             : clip.mode === 'code'
@@ -504,7 +504,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
         {/* Track headers sit right of the lanes, Ableton-style */}
         <div className="order-last w-[300px] studio-chassis border-l border-transparent flex flex-col select-none">
           {/* Ruler corner */}
-          <div className="h-7 px-2.5 border-b border-transparent flex items-center justify-between text-[10px] font-semibold text-zinc-400">
+          <div className="h-7 px-2.5 border-b border-transparent flex items-center justify-between text-[11px] font-semibold text-zinc-400">
             <span>{tr('Arrangement')}</span>
             <div className="flex items-center gap-0.5">
               <button
@@ -535,12 +535,12 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                 onClick={zoomFit}
                 title={tr('Fit')}
                 aria-label={tr('Fit')}
-                className="studio-btn h-5 px-1.5 ml-0.5 rounded text-[10px] font-medium text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                className="studio-btn h-5 px-1.5 ml-0.5 rounded text-[11px] font-medium text-zinc-400 hover:text-zinc-100 cursor-pointer"
               >
                 {tr('Fit')}
               </button>
             </div>
-            <span className="font-mono text-zinc-500 tabular-nums">{project.tracks.length} {project.tracks.length === 1 ? tr('track') : tr('tracks')}</span>
+            <span className="font-mono text-zinc-500 tabular-nums whitespace-nowrap">{project.tracks.length} {project.tracks.length === 1 ? tr('track') : tr('tracks')}</span>
           </div>
 
           {/* Track headers */}
@@ -616,7 +616,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                     title={tr('Mute track')}
                     aria-label={`${tr('Mute track')}: ${track.name}`}
                     aria-pressed={track.mixer.muted}
-                    className={`w-6 h-6 rounded text-[10px] font-bold transition-colors cursor-pointer ${
+                    className={`w-6 h-6 rounded text-[11px] font-bold transition-colors cursor-pointer ${
                       track.mixer.muted
                         ? 'bg-amber-500 text-zinc-950 border border-amber-300/60'
                         : 'studio-btn text-zinc-400 hover:text-zinc-100'
@@ -633,7 +633,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                     title={tr('Solo track')}
                     aria-label={`${tr('Solo track')}: ${track.name}`}
                     aria-pressed={track.mixer.solo}
-                    className={`w-6 h-6 rounded text-[10px] font-bold transition-colors cursor-pointer ${
+                    className={`w-6 h-6 rounded text-[11px] font-bold transition-colors cursor-pointer ${
                       track.mixer.solo
                         ? 'bg-sky-400 text-zinc-950 border border-sky-200/60'
                         : 'studio-btn text-zinc-400 hover:text-zinc-100'
@@ -667,7 +667,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
               id="add-synth-track-btn"
               type="button"
               onClick={() => addTrack('synth')}
-              className="studio-btn flex-1 flex items-center justify-center gap-1 py-1 rounded text-[10px] font-medium text-zinc-300 hover:text-white cursor-pointer"
+              className="studio-btn flex-1 flex items-center justify-center gap-1 py-1 rounded text-[11px] font-medium text-zinc-300 hover:text-white cursor-pointer"
             >
               <Music className="w-3 h-3 text-sky-400" />
               {tr('Synth')}
@@ -676,7 +676,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
               id="add-drums-track-btn"
               type="button"
               onClick={() => addTrack('drums')}
-              className="studio-btn flex-1 flex items-center justify-center gap-1 py-1 rounded text-[10px] font-medium text-zinc-300 hover:text-white cursor-pointer"
+              className="studio-btn flex-1 flex items-center justify-center gap-1 py-1 rounded text-[11px] font-medium text-zinc-300 hover:text-white cursor-pointer"
             >
               <Drum className="w-3 h-3 text-amber-400" />
               {tr('Drums')}
@@ -685,7 +685,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
               id="add-code-track-btn"
               type="button"
               onClick={() => addTrack('code')}
-              className="studio-btn flex-1 flex items-center justify-center gap-1 py-1 rounded text-[10px] font-medium text-zinc-300 hover:text-white cursor-pointer"
+              className="studio-btn flex-1 flex items-center justify-center gap-1 py-1 rounded text-[11px] font-medium text-zinc-300 hover:text-white cursor-pointer"
             >
               <Code2 className="w-3 h-3 text-emerald-400" />
               {tr('Code')}
@@ -712,7 +712,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                 <div
                   key={barIdx}
                   style={{ width: barWidth }}
-                  className={`border-r px-1.5 pt-1 text-[10px] font-mono shrink-0 tabular-nums ${
+                  className={`border-r px-1.5 pt-1 text-[11px] font-mono shrink-0 tabular-nums ${
                     (barIdx + 1) % 4 === 0
                       ? 'border-transparent text-zinc-300'
                       : 'border-transparent text-zinc-500'
@@ -836,7 +836,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
               })}
 
               {/* Hint row matching add-track bar */}
-              <div className="sticky left-0 w-fit max-w-[100cqw] h-[34px] px-3 flex items-center gap-2 text-[10px] text-zinc-500">
+              <div className="sticky left-0 w-fit max-w-[100cqw] h-[34px] px-3 flex items-center gap-2 text-[11px] text-zinc-500">
                 <Plus className="w-3 h-3 shrink-0" />
                 {/* Two lines fit the row; a hint that would need a third is left out whole */}
                 <span className="flex flex-wrap gap-x-4 min-w-0 max-h-[30px] leading-[15px] overflow-hidden whitespace-nowrap">

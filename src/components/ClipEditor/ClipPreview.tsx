@@ -48,7 +48,7 @@ export const ClipPreview: React.FC<{ grid: ClipGrid; color: string }> = ({ grid,
           .filter((l) => l.steps.length > 0)
           .map((lane) => (
             <div key={lane.id} className="flex items-center gap-2 h-6">
-              <div className="w-24 shrink-0 truncate text-right text-[10px] font-medium text-zinc-400">{laneName(lane)}</div>
+              <div className="w-24 shrink-0 truncate text-right text-[11px] font-medium text-zinc-400">{laneName(lane)}</div>
               <div className={`flex-1 min-w-0 h-full flex ${stepsPerBar > 32 ? 'gap-px' : 'gap-0.5'}`}>
                 {Array.from({ length: stepsPerBar }, (_, step) => (
                   <div

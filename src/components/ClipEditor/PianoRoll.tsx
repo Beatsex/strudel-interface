@@ -153,7 +153,7 @@ const RollSelect: React.FC<{ label: string; value: string | number; onChange: (v
   children,
 }) => (
   <label className="flex items-center gap-1.5">
-    <span className="text-[10px] font-semibold text-zinc-400">{label}</span>
+    <span className="text-[11px] font-semibold text-zinc-400">{label}</span>
     <select
       value={value}
       onChange={(e) => onChange(e.target.value)}
@@ -886,11 +886,11 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                 type="button"
                 onClick={stampProgression}
                 title={tr('Stamp this progression across {0} (Enter). Add *2 to give a chord twice the length, e.g. I*2 V vi IV', spanAll ? tr('the whole clip') : tr('the visible bar'))}
-                className="px-2 py-1 rounded text-[10px] font-semibold text-zinc-950 bg-amber-400 hover:bg-amber-300 cursor-pointer"
+                className="px-2 py-1 rounded text-[11px] font-semibold text-zinc-950 bg-amber-400 hover:bg-amber-300 cursor-pointer"
               >
                 {spanAll ? tr('Stamp clip') : tr('Stamp bar')}
               </button>
-              <label className="flex items-center gap-1 text-[10px] font-semibold text-zinc-400 cursor-pointer">
+              <label className="flex items-center gap-1 text-[11px] font-semibold text-zinc-400 cursor-pointer">
                 <input
                   type="checkbox"
                   aria-label={spanAll ? tr('Replace clip contents') : tr('Replace bar contents')}
@@ -919,7 +919,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
 
           {/* Scale Highlight selector */}
           <div className="flex items-center gap-1.5">
-            <span className="text-[10px] font-semibold text-zinc-400">
+            <span className="text-[11px] font-semibold text-zinc-400">
               {tr('Scale')}
             </span>
             <select
@@ -956,18 +956,18 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
           {preview !== undefined && (
           <code
             title={preview || tr('Empty clip')}
-            className="font-mono text-[10px] text-sky-200 studio-well border border-transparent rounded px-1.5 py-0.5 max-w-[320px] truncate"
+            className="font-mono text-[11px] text-sky-200 studio-well border border-transparent rounded px-1.5 py-0.5 max-w-[320px] truncate"
           >
             {preview ? `note("${preview}")` : tr('empty')}
           </code>
           )}
-          <span title={tr(tools.find((t) => t.id === tool)?.hint ?? '')} className="min-w-0 truncate text-[10px] text-zinc-500">
+          <span title={tr(tools.find((t) => t.id === tool)?.hint ?? '')} className="min-w-0 truncate text-[11px] text-zinc-500">
             {tr(tools.find((t) => t.id === tool)?.hint ?? '')}. {tr('Right-click or right-drag erases notes.')}
           </span>
           <button
             type="button"
             onClick={handleClear}
-            className="studio-btn px-2 py-1 rounded text-[10px] font-medium text-zinc-300 hover:text-rose-200 cursor-pointer"
+            className="studio-btn px-2 py-1 rounded text-[11px] font-medium text-zinc-300 hover:text-rose-200 cursor-pointer"
           >
             {tr('Clear')}
           </button>
@@ -979,7 +979,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
         <div className="flex flex-col" style={{ minWidth: Math.max(580, 56 + cells.length * 16) }}>
           {/* Sticky step numbers header */}
           <div className="sticky top-0 z-20 flex bg-[var(--surface-1)] border-b border-transparent">
-            <div className="w-14 shrink-0 border-r border-transparent px-2 py-1 text-[10px] text-zinc-500">
+            <div className="w-14 shrink-0 border-r border-transparent px-2 py-1 text-[11px] text-zinc-500">
               {tr('Key')}
             </div>
             <div
@@ -993,7 +993,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                 return (
                   <div
                     key={stepIdx}
-                    className={`text-center font-mono text-[10px] py-1 border-r border-transparent tabular-nums ${
+                    className={`text-center font-mono text-[11px] py-1 border-r border-transparent tabular-nums ${
                       isPlayhead
                         ? 'bg-amber-500/25 text-amber-200 font-bold'
                         : isBeatStart
@@ -1047,7 +1047,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                     aria-label={tr('Audition {0}', row.label)}
                     onClick={() => auditionPitch(row.pitch)}
                     title={tr('Click to audition {0}', row.label)}
-                    className={`w-14 shrink-0 border-r border-transparent px-2 flex items-center justify-between font-mono text-[10px] cursor-pointer transition-colors hover:bg-amber-500/20 hover:text-white ${
+                    className={`w-14 shrink-0 border-r border-transparent px-2 flex items-center justify-between font-mono text-[11px] cursor-pointer transition-colors hover:bg-amber-500/20 hover:text-white ${
                       row.isBlack
                         ? 'bg-[var(--pr-key-black,#0e1015)] text-zinc-500'
                         : 'bg-[var(--pr-key-white,#1c2028)] text-[var(--pr-key-ink,var(--color-zinc-200))]'
@@ -1167,7 +1167,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                             boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.32)',
                           }}
                           title={tr('{0}, step {1}, {2} steps, velocity {3}%. Drag to move, right-click or right-drag to erase, drag the right edge to resize.', row.label, readable(localStep + 1), readable(note.length), Math.round((note.velocity ?? 1) * 100))}
-                          className={`absolute top-0.5 bottom-0.5 rounded-[3px] border flex items-center justify-between px-1.5 text-[10px] font-mono font-bold text-zinc-950 touch-none z-10 overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-400 ${tool === 'slice' ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'} ${
+                          className={`absolute top-0.5 bottom-0.5 rounded-[3px] border flex items-center justify-between px-1.5 text-[11px] font-mono font-bold text-zinc-950 touch-none z-10 overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-400 ${tool === 'slice' ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'} ${
                             selected.has(note.id) ? 'border-amber-400 ring-2 ring-amber-400' : isSounding ? 'border-white' : 'border-black/30'
                           }`}
                         >
@@ -1198,7 +1198,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
           {/* Velocity lane: drag up or down over a note's start step */}
           {showVelocity && (
           <div className="sticky bottom-0 z-20 flex h-16 bg-[var(--surface-1)] border-t border-white/10">
-            <div className="w-14 shrink-0 px-2 py-1 text-[10px] text-zinc-500">{tr('Velocity')}</div>
+            <div className="w-14 shrink-0 px-2 py-1 text-[11px] text-zinc-500">{tr('Velocity')}</div>
             <div
               role="group"
               aria-label={tr('Note velocity. Drag over a note\'s start to set it.')}
