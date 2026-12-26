@@ -12,6 +12,7 @@ import { useViewStore } from '../../store/useViewStore';
 import { hintProps } from '../../tooltips';
 import { CLIP_MODE_LABELS, createDefaultGrid, detectTrackGridKind, patternBar, type ClipGrid, type GridKind } from '../../types/project';
 import { LanePianoRoll } from './LanePianoRoll';
+import { ClipPreview, hasPreview } from './ClipPreview';
 import { PianoRoll } from './PianoRoll';
 import { ghostNotesFor } from './rollMath';
 import { StepSequencer } from './StepSequencer';
@@ -112,9 +113,9 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
 
   const detectedKind = track ? detectTrackGridKind(track) : 'drums';
   const converted = useMemo(() => (track && clip && clip.mode !== 'grid' ? gridFromClip(track, clip) : null), [track, clip]);
-  const sourcePatternPreview = converted?.source ?? '';
-  // Lossy hint only when there is a source the grid would change; chord modules etc. have none
-  const sourceIsLossy = Boolean(converted?.source) && clip?.mode !== 'code' && !converted?.lossless;
+  const source = converted?.source ?? '';
+  // What the Clip would look like as a Grid; chord modules, most code etc. give nothing to draw
+  const previewGrid = converted && hasPreview(converted.grid) ? converted.grid : null;
 
   // Only trigger a React update when the active bar or step actually changes
   useEffect(() => {
@@ -470,37 +471,25 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
 
       {/* Body */}
       {clip.mode !== 'grid' || !grid ? (
-        <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
-          {!sourceIsLossy ? (
-            <div className="text-xs text-zinc-300 max-w-lg">
-              {trNodes(
-                detectedKind === 'drums'
-                  ? '{0} is in {1} mode. Convert it to a visual Grid to edit it in the Step Sequencer.'
-                  : '{0} is in {1} mode. Convert it to a visual Grid to edit it in the Piano Roll.',
-                <strong className="text-zinc-100">{clip.name}</strong>,
-                <span className="font-mono text-amber-300">{modeLabel}</span>,
-              )}
-            </div>
-          ) : (
-            <div className="text-xs text-zinc-300 max-w-lg">
-              {tr('The grid can\'t hold everything this clip plays. Converting rounds uneven rhythms and leaves out sources it has no lanes for.')}
-            </div>
-          )}
-          {sourcePatternPreview && (
-            <div className="max-w-lg px-3 py-1.5 rounded studio-well border border-transparent font-mono text-[11px] text-amber-200/90 break-all">
-              {`"${sourcePatternPreview}"`}
-            </div>
-          )}
+        <div className="flex-1 shrink-0 flex flex-col items-center justify-center gap-3 p-4 text-center">
+          {previewGrid && <ClipPreview grid={previewGrid} color={track.color} />}
+          <div className="text-xs text-zinc-300 max-w-lg">
+            {previewGrid
+              ? tr('You can listen to this clip. To change it, make it editable.')
+              : tr('This clip can\'t be shown as a grid. An empty grid replaces what it plays; Undo brings it back.')}
+          </div>
           <div className="flex items-center gap-2">
-            <button
-              id="convert-to-grid-btn"
-              type="button"
-              onClick={() => handleConvertToGrid(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 cursor-pointer"
-            >
-              <Grid3X3 className="w-3.5 h-3.5" />
-              {sourceIsLossy ? tr('Convert anyway') : tr('Convert to Grid')}
-            </button>
+            {previewGrid && (
+              <button
+                id="convert-to-grid-btn"
+                type="button"
+                onClick={() => handleConvertToGrid(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 cursor-pointer"
+              >
+                <Grid3X3 className="w-3.5 h-3.5" />
+                {tr('Make editable')}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => handleConvertToGrid(false)}
@@ -509,6 +498,21 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
               {tr('Start Empty Grid')}
             </button>
           </div>
+          {previewGrid && (clip.mode === 'code' || !converted?.lossless) && (
+            <div className="text-[11px] text-zinc-400 max-w-lg">
+              {clip.mode === 'code'
+                ? tr('Only the first pattern in the code is taken over; the rest stops playing. Undo brings it back.')
+                : tr('Uneven rhythms are rounded and some sounds may be left out. Undo brings them back.')}
+            </div>
+          )}
+          {source && (
+            <details key={clip.id} className="max-w-lg text-[11px] text-zinc-400">
+              <summary className="cursor-pointer hover:text-zinc-200">{tr('Show code')}</summary>
+              <div className="mt-1 px-3 py-1.5 rounded studio-well border border-white/10 font-mono text-amber-200/90 break-all">
+                {`"${source}"`}
+              </div>
+            </details>
+          )}
           <div className="text-[11px] text-zinc-400">{tr('Variations (busier, sparser, half-time…) need a Grid first.')}</div>
         </div>
       ) : (

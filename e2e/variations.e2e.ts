@@ -7,7 +7,7 @@ test('try a variation while playing, cancel it, then keep one as a single undo s
   await page.goto('/');
   await page.getByRole('button', { name: 'Clip Editor' }).click();
   await expect(page.getByText('need a Grid first')).toBeVisible();
-  await page.getByRole('button', { name: /^Convert/ }).click();
+  await page.getByRole('button', { name: 'Make editable' }).click();
 
   const code = page.getByRole('complementary', { name: 'Compiled Strudel Code Inspector' }).locator('pre');
   const own = await code.innerText();
