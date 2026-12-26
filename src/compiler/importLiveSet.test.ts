@@ -101,7 +101,6 @@ describe('Live Set import', () => {
     const song = await parseLiveSet(liveSet(lead(simplerOf(fileRef('Samples/Imported/lead.wav', 10))) + audio), folder('P/Samples/Imported/lead.wav'));
     expect(song.files).toEqual(['P/Samples/Imported/lead.wav']);
     expect(song.lost).toContain(NOT_FOUND + 'vox.wav');
-    expect(song.lost).toContain('Audio clips are not imported yet: 1');
     expect(JSON.stringify(song)).not.toContain('/Users/');
   });
 
@@ -130,5 +129,111 @@ describe('Live Set import', () => {
   it('keeps today’s result for a Set without sound files', async () => {
     const song = await parseLiveSet(liveSet(lead('')));
     expect(song.lost!.join('\n')).not.toContain('sound files');
+  });
+});
+
+describe('Live folder samples', () => {
+  // Live 11's Simpler: 1000 frames long, played from a quarter in, one octave-and-a-bit tuning
+  const part = (file: string, extra = '') =>
+    `<MultiSamplePart>${v('RootKey', 48)}${v('Detune', 0)}${v('SampleStart', 250)}${v('SampleEnd', 1000)}<SampleRef>${fileRef(file, 10)}${v('DefaultDuration', 1000)}</SampleRef>${extra}</MultiSamplePart>`;
+  const simpler = (file: string, { mode = 0, transpose = 0, volume = -6 } = {}) =>
+    `<OriginalSimpler><Player><MultiSampleMap><SampleParts>${part(file)}</SampleParts></MultiSampleMap></Player><Pitch>${manual('TransposeKey', transpose)}</Pitch><VolumeAndPan>${manual('Volume', volume)}<Envelope>${manual('AttackTime', 2)}${manual('DecayTime', 100)}${manual('SustainLevel', 0.5)}${manual('ReleaseTime', 250)}</Envelope></VolumeAndPan><Globals>${v('PlaybackMode', mode)}</Globals></OriginalSimpler>`;
+  /** As the app does: every sample's audio was read. */
+  const load = async (tracks: string, ...paths: string[]) => {
+    const song = await parseLiveSet(liveSet(tracks), folder(...paths));
+    song.samples!.forEach((s, i) => Object.assign(s, { file: new Blob(), id: `smp${i}` }));
+    return { song, doc: addMidiToProject(emptyProject(), song, makeId) };
+  };
+
+  it('plays a Simpler with its own sample, tuned, trimmed and shaped as in Live, keeping the written notes', async () => {
+    const { song, doc } = await load(lead(simpler('Samples/My Pluck.wav', { transpose: 2 })), 'P/Samples/My Pluck.wav');
+    expect(doc.customSamples).toEqual([{ id: 'smp0', kind: 'file', name: 'my_pluck', fileName: 'My Pluck.wav', root: 46 }]);
+    const code = compileProject(doc).cleanCode;
+    expect(code).toContain(`.s('my_pluck')`);
+    expect(code).toContain('c4');
+    expect(code).toContain('.begin(0.25)');
+    expect(code).toContain('.adsr("0.002:0.1:0.5:0.25")');
+    expect(doc.tracks[0].mixer.gain).toBeCloseTo(10 ** (-6 / 20));
+    expect(song.lost!.join()).not.toContain('Similar sounds');
+  });
+
+  it('lets a one-shot ring out', async () => {
+    const { doc } = await load(lead(simpler('a.wav', { mode: 1 })), 'P/a.wav');
+    expect(doc.tracks[0].nodes.map((n) => n.type)).not.toContain('envelope');
+  });
+
+  it('gives each Drum Rack pad its own sample, choke group and level', async () => {
+    const pad = (name: string, key: number, file: string) =>
+      `<DrumBranch><Name>${v('EffectiveName', name)}</Name><BranchInfo>${v('ReceivingNote', 128 - key)}${v('ChokeGroup', 1)}</BranchInfo><DeviceChain>${simpler(file)}</DeviceChain></DrumBranch>`;
+    const devices = `<DrumGroupDevice><Branches>${pad('Kick', 36, 'x/kick.wav')}${pad('Kick 2', 35, 'y/kick.wav')}</Branches></DrumGroupDevice>`;
+    const { doc } = await load(track({ name: 'Kit', devices, arranged: clip({ key: 36, notes: note(0, 1) }) + clip({ key: 35, notes: note(1, 1) }) }), 'P/x/kick.wav', 'P/y/kick.wav');
+    const lanes = doc.tracks[0].clips[0].grid!.drumLanes;
+    expect(lanes.map((l) => l.sound).sort()).toEqual(['kick', 'kick_2']);
+    expect(lanes[0]).toMatchObject({ ownSound: true, cut: 1, begin: 0.25, gain: 0.5 });
+    // Pad root 48 is an octave below Live's middle C: at C2 it plays an octave up
+    expect(doc.customSamples![0]).toMatchObject({ root: 24 });
+    expect(compileProject(doc).cleanCode).toContain('.begin(0.25).cut(1)');
+  });
+
+  it('keeps the stand-in sound when the audio could not be read', async () => {
+    const song = await parseLiveSet(liveSet(lead(simpler('a.wav'))), folder('P/a.wav'));
+    const doc = addMidiToProject(emptyProject(), song, makeId);
+    expect(doc.customSamples ?? []).toEqual([]);
+    expect(compileProject(doc).cleanCode).toContain('gm_');
+  });
+});
+
+describe('Live folder audio clips', () => {
+  const marker = (sec: number, beat: number) => `<WarpMarker Id="0" SecTime="${sec}" BeatTime="${beat}" />`;
+  const audio = (c: { start?: number; end?: number; loop: [number, number]; loops?: boolean; warp?: string[]; mode?: number; pitch?: number; file?: string }) =>
+    `<AudioClip Id="0">${v('CurrentStart', c.start ?? 0)}${v('CurrentEnd', c.end ?? 4)}<Loop>${v('LoopStart', c.loop[0])}${v('LoopEnd', c.loop[1])}${v('StartRelative', 0)}${v('LoopOn', c.loops ?? false)}</Loop>${v('Disabled', false)}${v('IsWarped', !!c.warp)}${v('WarpMode', c.mode ?? 4)}<WarpMarkers>${(c.warp ?? []).join('')}</WarpMarkers>${v('PitchCoarse', c.pitch ?? 0)}${v('PitchFine', 0)}${v('SampleVolume', 0.5)}<SampleRef>${fileRef(c.file ?? 'a.wav', 10)}</SampleRef></AudioClip>`;
+  /** The project is at 120 BPM: one bar of 4/4 lasts two seconds. The file lasts ten. */
+  const load = async (clips: string) => {
+    const song = await parseLiveSet(liveSet(audioTrack(clips), { bpm: 120 }), folder('P/a.wav'));
+    song.samples?.forEach((s, i) => Object.assign(s, { file: new Blob(), id: `smp${i}`, seconds: 10 }));
+    const doc = addMidiToProject(emptyProject(), song, makeId);
+    return { song, doc, code: compileProject(doc).cleanCode };
+  };
+
+  it('places an unwarped clip off the bar line, one event per bar at its own place in the file', async () => {
+    const { doc, code } = await load(audio({ start: 2, end: 8, loop: [1, 4] }));
+    expect(doc.tracks[0].clips).toMatchObject([{ mode: 'audio', startBar: 0, lengthBars: 2, regions: [{ sample: 'a', at: 0.5, start: 1, seconds: 3, gain: 0.5 }] }]);
+    expect(code).toContain('cat(s("a").begin(0.1).end(0.2).attack(0.01).release(0.01).postgain(0.5).compress(0.5, 1), s("a").begin(0.2).end(0.4).attack(0.01).release(0.01).postgain(0.5))');
+  });
+
+  it('lets an unwarped pitch change the speed', async () => {
+    const { code } = await load(audio({ loop: [0, 2], pitch: 12 }));
+    // Twice as fast: two seconds of file in half a bar
+    expect(code).toContain('s("a").begin(0).end(0.2).attack(0.01).release(0.01).speed(2).postgain(0.5).compress(0, 0.5)');
+  });
+
+  it('stretches a warped clip to the tempo, keeps its pitch, and repeats its loop', async () => {
+    // Four beats in one second of file: 240 BPM, so half speed at 120
+    const clips = audio({ end: 8, loop: [0, 4], loops: true, warp: [marker(0, 0), marker(1, 4)] });
+    const { code, doc, song } = await load(clips);
+    expect(doc.tracks[0].clips[0].regions).toHaveLength(2);
+    expect(code).toContain('cat(s("a").begin(0).end(0.1).attack(0.025).release(0.04).speed(0.5).stretch(1).postgain(0.5), s("a").begin(0).end(0.1).attack(0.025).release(0.04).speed(0.5).stretch(1).postgain(0.5))');
+    expect(song.lost!.join()).not.toContain('unevenly');
+  });
+
+  it('lets Re-Pitch move the pitch with the speed, and names unevenly warped clips', async () => {
+    const { code, song } = await load(audio({ loop: [0, 4], mode: 3, warp: [marker(0, 0), marker(1, 4)] }));
+    expect(code).toContain('.speed(0.5)');
+    expect(code).not.toContain('stretch');
+    const uneven = await load(audio({ loop: [0, 4], warp: [marker(0, 0), marker(1, 2), marker(3, 4)] }));
+    expect(uneven.song.lost).toContain('Stretched unevenly in Live, so timing may drift on: Track 1'.replace('Track', 'Audio'));
+    expect(song.lost!.join()).not.toContain('Audio clips');
+  });
+
+  it('puts clips that share a bar into one Clip and keeps others apart', async () => {
+    const { doc } = await load(audio({ start: 0, end: 1, loop: [0, 0.5] }) + audio({ start: 2, end: 3, loop: [1, 1.5] }) + audio({ start: 8, end: 9, loop: [0, 0.5] }));
+    expect(doc.tracks[0].clips.map((c) => [c.startBar, c.lengthBars, c.regions!.length])).toEqual([[0, 1, 2], [2, 1, 1]]);
+    expect(compileProject(doc).warnings).toEqual([]);
+  });
+
+  it('keeps what a Project file claims from reaching the code', async () => {
+    const { doc } = await load(audio({ loop: [0, 2] }));
+    Object.assign(doc.tracks[0].clips[0].regions![0], { sample: 'a");alert(1)//' });
+    expect(compileProject(doc).cleanCode).not.toContain('alert');
   });
 });

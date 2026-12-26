@@ -1,3 +1,4 @@
+import { importSong } from '../store/localSamples';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMenu } from './useMenu';
 import { Search } from 'lucide-react';
@@ -98,7 +99,7 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
           .then(async (result) => {
             if (!result) return;
             if ('error' in result) alert(trMessage(result.error));
-            else if ('midi' in result) s().importMidi(result.midi);
+            else if ('midi' in result) void importSong(result.midi);
             else if (await confirmCode(result.doc)) s().importProject(result.doc);
           })
           .catch((err) => console.error('[openFile] could not open project', err)),
@@ -114,7 +115,7 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
           .then((result) => {
             if (!result) return;
             if ('error' in result) alert(trMessage(result.error));
-            else if ('midi' in result) s().importMidi(result.midi);
+            else if ('midi' in result) void importSong(result.midi);
           })
           .catch(() => console.error('[openLiveFolder] could not read the folder')),
     },

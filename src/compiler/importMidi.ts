@@ -1,4 +1,4 @@
-import type { ClipGrid, DrumLane, MelodicNote, PatchNode, ProjectDocument, TimelineClip, Track } from '../types/project';
+import { LANE_SYNTHS, NODE_TEMPLATES, sanitizeSampleName, type AudioRegion, type ClipGrid, type CustomSampleSource, type DrumLane, type MelodicNote, type PatchNode, type ProjectDocument, type TimelineClip, type Track } from '../types/project';
 import { createTrack } from '../store/newTrack';
 import { roundStep } from './resolution';
 
@@ -16,11 +16,60 @@ export interface MidiPart {
   /** General MIDI program, 0..127. */
   program: number;
   notes: MidiNote[];
+  /** The project folder's sample the whole part plays. */
+  play?: SamplePlay;
+  /** Drum parts: the sample each key plays. */
+  pads?: Record<number, SamplePlay>;
+  /** An audio track's clips. */
+  audio?: AudioHit[];
   /** Level, place and mute, where the file knows them. */
   mixer?: { gain: number; pan: number; muted: boolean };
 }
 
+/** An `AudioRegion` as the Set places it: in quarter notes from the song's start, not yet tied to bars or a sample name. */
+export interface AudioHit {
+  sample: number;
+  /** The Live clip it comes from: the repeats of its loop stay in one Clip. */
+  group: number;
+  beat: number;
+  beats: number;
+  start: number;
+  seconds?: number;
+  /** Warped: seconds of the file per quarter note. */
+  beatSeconds?: number;
+  repitch?: boolean;
+  pitch?: number;
+  gain?: number;
+}
+
+/** A sound file of the project folder that becomes a local sample of the Project. */
+export interface SongSample {
+  path: string;
+  fileName: string;
+  /** MIDI note at which the file plays untouched; without one that is C2. */
+  root?: number;
+  /** Length of the audio, known once it was decoded. */
+  seconds?: number;
+  /** The audio and the id it is stored under; the pure reader has neither. */
+  file?: Blob;
+  id?: string;
+}
+
+/** How a part or pad plays one of `MidiSong.samples`. */
+export interface SamplePlay {
+  sample: number;
+  gain: number;
+  speed?: number;
+  begin?: number;
+  end?: number;
+  loop?: { begin: number; end: number };
+  /** Set when the sound stops with its note; times in seconds. */
+  envelope?: { attack: number; decay: number; sustain: number; release: number };
+  cut?: number;
+}
+
 export interface MidiSong {
+  samples?: SongSample[];
   bpm: number;
   /** Quarter notes per bar. */
   beatsPerBar: number;
@@ -158,14 +207,16 @@ interface PlacedNote extends MidiNote {
   bars: number;
 }
 
-function clipGrid(kind: ClipGrid['kind'], notes: PlacedNote[], firstBar: number, bars: ClipGrid['bars'], makeId: (p: string) => string, stepsPerBar: number): ClipGrid {
+function clipGrid(kind: ClipGrid['kind'], notes: PlacedNote[], firstBar: number, bars: ClipGrid['bars'], makeId: (p: string) => string, stepsPerBar: number, pads: Record<number, DrumLane> = {}): ClipGrid {
   const last = bars * stepsPerBar;
   const step = (n: PlacedNote) => Math.max(0, Math.min(last - 1, Math.round((n.bar - firstBar) * stepsPerBar)));
   if (kind === 'drums') {
     const lanes = new Map<string, DrumLane>();
     for (const n of notes) {
-      const sound = DRUM_KEYS[n.key] ?? 'misc';
-      if (!lanes.has(sound)) lanes.set(sound, { id: makeId('lane'), sound, steps: [] });
+      const own = pads[n.key];
+      // A pad with its own sample gets its own lane, even when two pads share a name
+      const sound = own ? `pad ${n.key}` : (DRUM_KEYS[n.key] ?? 'misc');
+      if (!lanes.has(sound)) lanes.set(sound, { ...(own ?? { sound }), id: makeId('lane'), steps: [] });
       const lane = lanes.get(sound)!;
       if (!lane.steps.includes(step(n))) lane.steps.push(step(n));
     }
@@ -190,12 +241,46 @@ function clipGrid(kind: ClipGrid['kind'], notes: PlacedNote[], firstBar: number,
   return { kind, bars, stepsPerBar: 16, drumLanes: [], notes: [...placed.values()] };
 }
 
+/** An audio part as a Track; clips that share a bar become Regions of one Clip, as Clips are bounded by bars. */
+function audioTrack(
+  project: ProjectDocument,
+  part: MidiPart,
+  hits: AudioHit[],
+  names: Array<string | undefined>,
+  samples: SongSample[],
+  beatsPerBar: number,
+  makeId: (prefix: string) => string,
+): Track | undefined {
+  const clips: Array<TimelineClip & { regions: AudioRegion[] }> = [];
+  let group = -1;
+  for (const { sample, group: from, beat, beats, beatSeconds, ...hit } of [...hits].sort((a, b) => a.beat - b.beat)) {
+    const name = names[sample];
+    const duration = samples[sample]?.seconds;
+    if (!name || !duration) continue;
+    const at = Math.max(0, beat / beatsPerBar);
+    const startBar = Math.floor(at + 1e-6);
+    const endBar = Math.max(startBar + 1, Math.ceil((beat + beats) / beatsPerBar - 1e-6));
+    let clip = clips[clips.length - 1];
+    if (!clip || (from !== group && startBar >= clip.startBar + clip.lengthBars)) {
+      clip = { id: makeId('clip'), name: samples[sample].fileName.replace(/\.[^.]+$/, ''), startBar, lengthBars: endBar - startBar, mode: 'audio', patternOverride: '', rawCode: '', regions: [] };
+      clips.push(clip);
+    } else clip.lengthBars = Math.max(clip.lengthBars, endBar - clip.startBar);
+    group = from;
+    clip.regions.push({ sample: name, at: at - clip.startBar, duration, ...hit, ...(beatSeconds ? { bars: beats / beatsPerBar, barSeconds: beatSeconds * beatsPerBar } : {}) });
+  }
+  if (!clips.length) return undefined;
+  const base = createTrack(project, 'drums', makeId);
+  const source: PatchNode = { ...base.nodes[0], params: { pattern: clips[0].regions[0].sample, bank: '' } };
+  const out = { ...base.nodes.find((n) => n.type === 'trackOut')!, position: { x: 420, y: 130 } };
+  return { ...base, name: part.name, nodes: [source, out], edges: [{ id: makeId('e'), source: source.id, target: out.id }], clips, mixer: { ...base.mixer, ...part.mixer } };
+}
+
 /**
  * Adds a MIDI song to the Project, one Track per part, as Clips the piano roll and step sequencer can edit.
  * An empty Project also takes over the song's tempo, time signature and length.
  * shortcut: only the first tempo and time signature count; following changes needs a tempo track in the Project.
  */
-export function addMidiToProject(project: ProjectDocument, song: MidiSong, makeId: (prefix: string) => string): ProjectDocument {
+export function addMidiToProject(project: ProjectDocument, song: MidiSong, makeId: (prefix: string) => string, reserved: Iterable<string> = []): ProjectDocument {
   const empty = project.tracks.length === 0;
   const beatsPerCycle = empty ? song.beatsPerBar : project.beatsPerCycle;
   let next: ProjectDocument = empty
@@ -203,7 +288,30 @@ export function addMidiToProject(project: ProjectDocument, song: MidiSong, makeI
     : project;
   let end = 0;
 
+  // A local sample takes the place of a built-in sound of the same name, so no import may use one
+  // shortcut: pack names are only known once audio has started (`reserved`); list the default packs here if a clash shows up
+  const taken = new Set<string>([...Object.values(DRUM_KEYS), ...LANE_SYNTHS, ...reserved]);
+  for (const s of project.customSamples ?? []) if (s.kind === 'file') taken.add(s.name);
+  const names = (song.samples ?? []).map((s) => {
+    if (!s.file || !s.id) return undefined;
+    const stem = sanitizeSampleName(s.fileName);
+    let name = stem;
+    for (let i = 2; taken.has(name); i++) name = `${stem}_${i}`;
+    taken.add(name);
+    return name;
+  });
+  const added: CustomSampleSource[] = (song.samples ?? []).flatMap((s, i) =>
+    names[i] ? [{ id: s.id!, kind: 'file' as const, name: names[i]!, fileName: s.fileName, ...(s.root === undefined ? {} : { root: s.root }) }] : []);
+  if (added.length) next = { ...next, customSamples: [...(next.customSamples ?? []), ...added] };
+
   for (const part of song.parts) {
+    if (part.audio) {
+      const track = audioTrack(next, part, part.audio, names, song.samples ?? [], beatsPerCycle, makeId);
+      if (!track) continue;
+      end = Math.max(end, ...track.clips.map((c) => c.startBar + c.lengthBars));
+      next = { ...next, tracks: [...next.tracks, track] };
+      continue;
+    }
     const isDrums = part.channel === DRUM_CHANNEL;
     const kind = isDrums ? 'drums' : 'melodic';
     const steps = gridSteps(part.notes.map((n) => n.start / beatsPerCycle));
@@ -211,7 +319,20 @@ export function addMidiToProject(project: ProjectDocument, song: MidiSong, makeI
     const notes: PlacedNote[] = part.notes.map((n) => ({ ...n, bar: Math.round((n.start / beatsPerCycle) * steps) / steps, bars: n.length / beatsPerCycle }));
 
     const base = createTrack(next, isDrums ? 'drums' : 'synth', makeId);
-    const sound = programSound(part.program);
+    const own = part.play && names[part.play.sample];
+    const sound = own || programSound(part.program);
+    const pads = Object.fromEntries(Object.entries(part.pads ?? {}).flatMap(([key, p]) => {
+      const name = names[p.sample];
+      if (!name) return [];
+      const lane: DrumLane = {
+        id: '', sound: name, ownSound: true, steps: [],
+        ...(p.gain < 1 ? { gain: Math.round(p.gain * 100) / 100 } : {}),
+        ...(p.begin ? { begin: p.begin } : {}),
+        ...(p.end !== undefined && p.end < 1 ? { end: p.end } : {}),
+        ...(p.cut ? { cut: p.cut } : {}),
+      };
+      return [[key, lane]];
+    }));
     const source: PatchNode = isDrums
       ? { ...base.nodes[0], params: { pattern: 'bd ~ sd ~', bank: '' } }
       : { ...base.nodes[0], label: 'MIDI Notes', params: { ...base.nodes[0].params, synth: sound } };
@@ -237,17 +358,37 @@ export function addMidiToProject(project: ProjectDocument, song: MidiSong, makeI
           mode: 'grid',
           patternOverride: '',
           rawCode: '',
-          grid: clipGrid(kind, inBlock, startBar, bars, makeId, steps),
+          grid: clipGrid(kind, inBlock, startBar, bars, makeId, steps, pads),
         };
       });
 
+    // A sampled instrument: the start, end and loop of its sample, and Live's envelope, as Modules
+    const modules: PatchNode[] = [];
+    const add = (type: 'sampler' | 'envelope', params: PatchNode['params']) =>
+      modules.push({ id: makeId(type), type, label: NODE_TEMPLATES[type].label, position: { x: 0, y: 130 }, params: { ...NODE_TEMPLATES[type].defaultParams, ...params } });
+    const play = own && !isDrums ? part.play! : undefined;
+    if (play && (play.begin || (play.end ?? 1) < 1 || play.loop || play.speed || play.cut)) {
+      add('sampler', {
+        begin: play.begin ?? 0,
+        end: play.end ?? 1,
+        speed: play.speed ?? 1,
+        cutGroup: play.cut ?? 0,
+        ...(play.loop ? { loop: true, loopBegin: play.loop.begin, loopEnd: play.loop.end } : {}),
+      });
+    }
+    if (play?.envelope) add('envelope', play.envelope);
+    const chain = [source, ...modules, out].map((n, i) => ({ ...n, position: i === 0 ? n.position : { x: 420 + (i - 1) * 300, y: 130 } }));
+
+    const mixer = { ...base.mixer, ...part.mixer };
+    if (play) mixer.gain = Math.min(2, mixer.gain * play.gain);
+
     const track: Track = {
       ...base,
-      name: part.name || (isDrums ? base.name : sound.slice(3).replace(/_/g, ' ')),
-      nodes: [source, { ...out, position: { x: 420, y: 130 } }],
-      edges: [{ id: makeId('e'), source: source.id, target: out.id }],
+      name: part.name || (isDrums ? base.name : sound.replace(/^gm_/, '').replace(/_/g, ' ')),
+      nodes: chain,
+      edges: chain.slice(1).map((n, i) => ({ id: makeId('e'), source: chain[i].id, target: n.id })),
       clips,
-      ...(part.mixer ? { mixer: { ...base.mixer, ...part.mixer } } : {}),
+      mixer,
     };
     next = { ...next, tracks: [...next.tracks, track] };
   }
