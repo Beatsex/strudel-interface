@@ -390,12 +390,13 @@ export interface PatchEdge {
   param?: string;
 }
 
-export type ClipMode = 'track' | 'pattern' | 'grid' | 'code';
+export type ClipMode = 'track' | 'pattern' | 'grid' | 'code' | 'audio';
 export const CLIP_MODE_LABELS: Record<ClipMode, string> = {
   track: 'Track Patch',
   pattern: 'Pattern Override',
   grid: 'Grid',
   code: 'Raw Strudel Code',
+  audio: 'Audio',
 };
 
 export type GridKind = 'drums' | 'melodic';
@@ -419,6 +420,11 @@ export interface DrumLane {
   muted?: boolean;
   /** Lane volume 0..1 (default 1), played as velocity so the mixer's gain doesn't overwrite it. */
   gain?: number;
+  /** Where in the sample the hit starts and ends, 0..1; missing means all of it. */
+  begin?: number;
+  end?: number;
+  /** Lanes with the same cut group silence each other. */
+  cut?: number;
 }
 
 export interface MelodicNote {
@@ -481,6 +487,30 @@ export interface TimelineClip {
   patternOverride: string;
   rawCode: string;
   grid?: ClipGrid;
+  /** What an audio Clip plays, through the Track's Patch. */
+  regions?: AudioRegion[];
+}
+
+/** A stretch of a sound file placed in an audio Clip. */
+export interface AudioRegion {
+  /** Name of a local sample of the Project. */
+  sample: string;
+  /** Where it starts, in bars from the Clip's first bar. */
+  at: number;
+  /** Where in the file it starts, and how long the file is, in seconds. */
+  start: number;
+  duration: number;
+  /** Unwarped: the seconds of the file that play, at the file's own speed. */
+  seconds?: number;
+  /** Warped: the length in bars, and the seconds of the file that fill one bar, so it follows the tempo. */
+  bars?: number;
+  barSeconds?: number;
+  /** Warped in Re-Pitch mode: the pitch moves with the speed. */
+  repitch?: boolean;
+  /** Semitones. */
+  pitch?: number;
+  /** Linear level, 1 is untouched. */
+  gain?: number;
 }
 
 /** The bar of the Clip's pattern that plays at `bar` of the Arrangement. */
@@ -527,6 +557,8 @@ export type CustomSampleSource =
       kind: 'file';
       name: string;
       fileName: string;
+      /** MIDI note at which the file plays untouched; missing means C2. */
+      root?: number;
     };
 
 export function sanitizeSampleName(raw: string): string {

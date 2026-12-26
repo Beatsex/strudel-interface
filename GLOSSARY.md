@@ -32,6 +32,10 @@ _Avoid_: Node, device
 What the whole mix runs through last: soft clipper, stereo width, fader and limiter. Belongs to the **Project**, not to a **Track**, and is no **Module**.
 _Avoid_: Master track, main bus
 
+**Region**:
+A stretch of one sound file placed in an audio **Clip**: where it starts in the Clip and in the file, how fast it plays, its pitch and its level. A **Clip** of **Regions** plays through the **Track**'s **Patch**, like a **Grid**, and compiles one-way.
+_Avoid_: Slice, event
+
 **Grid**:
 Structured note or drum-step data owned by a **Clip** that compiles one-way into Strudel mini-notation.
 _Avoid_: Sequence data, MIDI clip

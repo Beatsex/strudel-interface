@@ -206,7 +206,15 @@ export type GridLayer = {
   clip?: boolean;
   /** The track's drum bank does not apply to these sounds. */
   noBank?: boolean;
+  /** Calls for the lanes' own sample start, end and cut group. */
+  sample?: string;
 };
+
+/** Only finite numbers reach the code: a Project file can come from anyone. */
+function laneSample(lane: DrumLane): string {
+  const call = (name: string, v: number | undefined) => (typeof v === 'number' && Number.isFinite(v) ? `.${name}(${Math.round(v * 1e5) / 1e5})` : '');
+  return call('begin', lane.begin) + call('end', lane.end) + call('cut', lane.cut);
+}
 
 /** One bar of a tuned lane as parallel sound/note token lists of identical shape. */
 function tunedBar(lane: DrumLane, token: string, barIndex: number, res: Resolution) {
@@ -253,6 +261,7 @@ function compileTunedLane(grid: ClipGrid, lane: DrumLane): GridLayer | null {
     velocity: Math.round(Math.max(0, Math.min(1, lane.gain ?? 1)) * 100) / 100,
     clip: Object.values(lane.length ?? {}).some((l) => l !== 1),
     ...(laneUsesBank(lane) ? {} : { noBank: true }),
+    ...(laneSample(lane) ? { sample: laneSample(lane) } : {}),
   };
 }
 
@@ -262,22 +271,22 @@ function compileTunedLane(grid: ClipGrid, lane: DrumLane): GridLayer | null {
  * Tuned drum lanes (per-step pitch/length) get their own `s().note()` layer after the grouped ones.
  */
 export function compileGridLayers(grid: ClipGrid): GridLayer[] {
-  const groups = new Map<string, { velocity: number; noBank: boolean; grid: ClipGrid }>();
-  const group = (v: number | undefined, noBank = false) => {
+  const groups = new Map<string, { velocity: number; noBank: boolean; sample: string; grid: ClipGrid }>();
+  const group = (v: number | undefined, noBank = false, sample = '') => {
     const velocity = Math.round(Math.max(0, Math.min(1, v ?? 1)) * 100) / 100;
-    const key = `${velocity}:${noBank}`;
-    if (!groups.has(key)) groups.set(key, { velocity, noBank, grid: { ...grid, drumLanes: [], notes: [] } });
+    const key = `${velocity}:${noBank}:${sample}`;
+    if (!groups.has(key)) groups.set(key, { velocity, noBank, sample, grid: { ...grid, drumLanes: [], notes: [] } });
     return groups.get(key)!.grid;
   };
   const tuned: DrumLane[] = [];
   if (grid.kind === 'drums') {
     for (const lane of grid.drumLanes) {
       if (isTunedLane(lane)) tuned.push(lane);
-      else group(lane.gain, !laneUsesBank(lane)).drumLanes.push(lane);
+      else group(lane.gain, !laneUsesBank(lane), laneSample(lane)).drumLanes.push(lane);
     }
   } else for (const note of grid.notes) group(note.velocity).notes.push(note);
   const plain: GridLayer[] = [...groups.values()]
-    .map(({ velocity, noBank, grid: g }) => ({ mini: compileGridToMini(g), velocity, ...(noBank ? { noBank } : {}) }))
+    .map(({ velocity, noBank, sample, grid: g }) => ({ mini: compileGridToMini(g), velocity, ...(noBank ? { noBank } : {}), ...(sample ? { sample } : {}) }))
     .filter((l) => l.mini);
   const tunedLayers = tuned.map((l) => compileTunedLane(grid, l)).filter((l): l is GridLayer => !!l);
   return [...plain, ...tunedLayers];

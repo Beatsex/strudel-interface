@@ -1,3 +1,4 @@
+import { importSong } from '../store/localSamples';
 import React, { useEffect, useState } from 'react';
 import { readLiveFolder, readProjectFile } from '../platform/openProjectFile';
 import { foldersFromDrop } from '../platform/readFolder';
@@ -46,7 +47,7 @@ export const MidiDrop: React.FC = () => {
             continue;
           }
           if ('midi' in result) {
-            useProjectStore.getState().importMidi(result.midi);
+            void importSong(result.midi);
             hint({ label: tr('Added {0}', result.setPath?.split('/').pop() ?? name), value: tr('{0} tracks', result.midi.parts.length), shortcut: tr('Ctrl+Z removes them'), tone: 'active' });
           } else if ('error' in result) hint({ label: `${name}: ${trMessage(result.error)}`, tone: 'warn' });
           else useHintStore.getState().clearHint();
@@ -58,7 +59,7 @@ export const MidiDrop: React.FC = () => {
       for (const file of files) {
         const result = await readProjectFile(file);
         if ('midi' in result) {
-          useProjectStore.getState().importMidi(result.midi);
+          void importSong(result.midi);
           hint({ label: tr('Added {0}', file.name), value: tr('{0} tracks', result.midi.parts.length), shortcut: tr('Ctrl+Z removes them'), tone: 'active' });
         } else if ('error' in result) hint({ label: `${file.name}: ${trMessage(result.error)}`, tone: 'warn' });
       }

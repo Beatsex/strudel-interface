@@ -470,7 +470,30 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
       </div>
 
       {/* Body */}
-      {clip.mode !== 'grid' || !grid ? (
+      {clip.mode === 'audio' ? (
+        <div className="flex-1 overflow-auto p-4">
+          <table className="text-[11px] text-zinc-300 text-left [&_th]:pr-6 [&_th]:font-medium [&_th]:text-zinc-500 [&_td]:pr-6">
+            <thead>
+              <tr>
+                <th>{tr('Sample')}</th>
+                <th>{tr('Bar')}</th>
+                <th>{tr('Semitones')}</th>
+                <th>{tr('Level')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(clip.regions ?? []).map((r, i) => (
+                <tr key={i}>
+                  <td className="font-mono">{r.sample}</td>
+                  <td>{(clip.startBar + r.at + 1).toFixed(2)}</td>
+                  <td>{r.pitch ?? 0}</td>
+                  <td>{Math.round((r.gain ?? 1) * 100)}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : clip.mode !== 'grid' || !grid ? (
         <div className="flex-1 shrink-0 flex flex-col items-center justify-center gap-3 p-4 text-center">
           {previewGrid && <ClipPreview grid={previewGrid} color={track.color} />}
           <div className="text-xs text-zinc-300 max-w-lg">

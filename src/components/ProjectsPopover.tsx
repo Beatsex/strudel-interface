@@ -1,3 +1,4 @@
+import { importSong } from '../store/localSamples';
 import React, { useState } from 'react';
 import { LocalFilesNote } from './LocalFilesNote';
 import { useDismiss, useMenu } from './useMenu';
@@ -30,7 +31,6 @@ export function saveCurrentProject(name = useProjectStore.getState().project.nam
 export const ProjectsPopover: React.FC = () => {
   const project = useProjectStore((s) => s.project);
   const importProject = useProjectStore((s) => s.importProject);
-  const importMidi = useProjectStore((s) => s.importMidi);
 
   const [open, setOpen] = useMenu();
   const ref = useDismiss<HTMLDivElement>(open, setOpen);
@@ -77,7 +77,7 @@ export const ProjectsPopover: React.FC = () => {
         if (!result) return;
         if ('error' in result) return setStatus({ text: trMessage(result.error), error: true });
         if ('midi' in result) {
-          importMidi(result.midi);
+          void importSong(result.midi);
           setOpen(false);
         }
       })

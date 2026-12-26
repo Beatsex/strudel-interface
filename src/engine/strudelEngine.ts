@@ -82,7 +82,7 @@ class StrudelEngine {
   private loopLength = 1;
   private multiChannelOrbits = false;
   private exporting = false;
-  private localSounds: Promise<Record<string, string>> = Promise.resolve({});
+  private localSounds: Promise<Record<string, string | Record<string, string>>> = Promise.resolve({});
   /** Registered local sounds and what each replaced (the kit's `bd`, say), to bring that back. */
   private localEntries = new Map<string, { own: object; replaced: object | undefined }>();
 
@@ -562,7 +562,7 @@ class StrudelEngine {
   }
 
   /** The open project's own audio files, as sound name to URL. They win over pack sounds of the same name. */
-  setLocalSounds(sounds: Promise<Record<string, string>>): void {
+  setLocalSounds(sounds: Promise<Record<string, string | Record<string, string>>>): void {
     this.localSounds = sounds;
     if (this.scopeReady) void this.registerLocalSounds();
   }
