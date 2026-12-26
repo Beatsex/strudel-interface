@@ -1061,5 +1061,6 @@
   "The Live Set has {0} BPM. Tempos from 30 to 240 BPM are possible, so it plays at {1}": "Le Live Set est à {0} BPM. Les tempos vont de 30 à 240 BPM, il est donc joué à {1}",
   "Show or hide soft clipper, stereo width and limiter settings": "Afficher ou masquer le soft clipper, la largeur stéréo et les réglages du limiteur",
   "Less": "Moins",
-  "More": "Plus"
+  "More": "Plus",
+  "This project contains code that runs when you play it or show its visuals. The code can read your saved projects. Open it only if you trust where it comes from.": "Ce projet contient du code qui s’exécute à la lecture ou à l’affichage de ses visuels. Ce code peut lire vos projets enregistrés. Ne l’ouvrez que si vous faites confiance à sa provenance."
 }

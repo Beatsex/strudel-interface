@@ -46,6 +46,8 @@ npm run agent -- render beat.json --tracks        # also each track alone (slow)
 
 It renders the loop offline in Node (`node-web-audio-api` stands in for WebAudio; sample packs are fetched on first use) and writes `<name>.wav`, `<name>-spectrogram.png` and `<name>-analysis.json` to `<name>-render/` next to the project, or to `--out`. The result reads out peak and RMS level, loudness (LUFS), clipped samples, silent stretches (with the bar where they start), the balance between low, mid and high energy, and how many hits sit on the 16th-note grid. The spectrogram runs time left to right and frequency bottom to top, so a model that can see images can look at it. Muted tracks are silent in the render and solo works as in the app; `--tracks` measures every track either way. Patterns with `?` or `a|b` choices sound a little different on every render. `npm run test:render` renders a real loop as a smoke test.
 
+Rendering evaluates the project, so code modules, code clips and Hydra sketches in it would run on your computer with full access. `render` therefore refuses such a project unless you add `--allow-code` (MCP: `allow-code: true`). Add it only for code you wrote or have read. An agent can set the flag itself, so over MCP it is a reminder rather than a barrier.
+
 On Linux, rendering needs the PipeWire library; if `libpipewire-0.3.so.0` is reported missing, install it (`libpipewire-0.3-0t64` on Ubuntu 24.04).
 
 To listen yourself, open the project file in the app (Import).

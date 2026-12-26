@@ -46,11 +46,20 @@ suite('the render operation', () => {
     const spec = OPERATIONS.find((o) => o.name === 'render');
     expect(spec).toBeDefined();
     expect(spec!.changes).toBe(false);
-    expect(spec!.params.map((p) => p.name)).toEqual(['out', 'tracks']);
+    expect(spec!.params.map((p) => p.name)).toEqual(['out', 'tracks', 'allow-code']);
   });
   it('refuses a project without tracks', async () => {
     const result = await render(base(), { projectPath: '/tmp/none.json' });
     expect(result.ok).toBe(false);
+  });
+
+  it('refuses to run the code a project carries unless told to', async () => {
+    const track = trackAdd(base(), { name: 'Lead', kind: 'code' }).project;
+    const project = clipAdd(track, { track: 'Lead', startBar: 1, lengthBars: 1, code: 'globalThis.ran = 1' }).project;
+    const result = await render(project, { projectPath: '/tmp/none.json' });
+    expect(result.ok).toBe(false);
+    expect(result.summary).toContain('allow-code');
+    expect(globalThis).not.toHaveProperty('ran');
   });
 
   it('renders muted and not soloed tracks at gain 0, as the app plays them', () => {
@@ -69,7 +78,7 @@ suite('the render operation', () => {
       let project = trackAdd(base(), { name: 'Lead', kind: 'code' }).project;
       project = clipAdd(project, { track: 'Lead', startBar: 5, lengthBars: 1, code: 's("sawtooth").note("c3 e3 g3 c4")' }).project;
       project = { ...project, loopEnabled: true, loopStart: 4, loopEnd: 5 };
-      const result = await render(project, { projectPath: join(dir, 'song.json'), out: dir });
+      const result = await render(project, { projectPath: join(dir, 'song.json'), out: dir, allowCode: true });
       expect(result.ok).toBe(true);
       const files = (result.data as { files: Record<string, string> }).files;
       for (const f of Object.values(files)) expect(existsSync(f)).toBe(true);
