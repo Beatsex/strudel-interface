@@ -79,7 +79,7 @@ interface ViewState {
 export const useViewStore = create<ViewState>((set, get) => ({
   autosaveFailed: null,
   showMiniMeters: readFlag(KEY, false),
-  showBrowser: readFlag(BROWSER_KEY, true),
+  showBrowser: readFlag(BROWSER_KEY, false),
   toggleBrowser: () => set({ showBrowser: saveFlag(BROWSER_KEY, !get().showBrowser) }),
   browserWidth: readBrowserWidth(),
   setBrowserWidth: (w) => {
