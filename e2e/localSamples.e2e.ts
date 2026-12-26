@@ -29,6 +29,7 @@ async function openToneProject(page: Page, sound = 'my_tone') {
     track.clips = [{ ...track.clips[0], startBar: 0, lengthBars: 1, mode: 'code', rawCode: `s("${sound}*4")` }];
     return { ...project, id: 'prj_tone', name: 'Tone', tracks: [track], loopStart: 0, loopEnd: 1, loopEnabled: true };
   }, sound);
+  page.once('dialog', (dialog) => void dialog.accept()); // the Project brings code
   await choose(page, '#import-json-btn', { name: 'tone.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(doc)) });
   await expect(page.locator('#preset-select')).toHaveValue('custom');
 }
@@ -234,6 +235,7 @@ test('a share link that replaces the restored Project keeps its files for undo',
   await savedToAutosave(page);
 
   await page.goto('about:blank');
+  page.once('dialog', (dialog) => void dialog.accept()); // the Project brings code
   await page.goto(link);
   await expect(page.locator('#undo-btn')).toBeEnabled();
   await savedToAutosave(page);

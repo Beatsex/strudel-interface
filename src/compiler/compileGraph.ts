@@ -3,7 +3,7 @@ import { compileGridLayers, type GridLayer } from './compileGrid';
 import { orderDspChain } from './dspOrder';
 import { liveCalls, wireModulators, type WiredMod } from './modulators';
 import { SIMPLE_MODULES } from './simpleModules';
-import { PARAM_REST } from '../types/moduleParams';
+import { MODULE_PARAMS, PARAM_REST, type ParamName } from '../types/moduleParams';
 import { DELAY_SYNCS, LFO_SHAPES, NODE_TEMPLATES, type ClipGrid, type DrumLane, type NodeParamValues, type ParamMod, type PatchEdge, type PatchNode, type Track } from '../types/project';
 
 export type CompileMode = 'clean' | 'runtime';
@@ -64,7 +64,8 @@ const ENV_FN = { lpf: 'lpenv', hpf: 'hpenv', bpf: 'bpenv' } as const;
 function filterModel(p: PatchNode['params'], ft: 'lpf' | 'hpf' | 'bpf'): '24db' | 'ladder' | undefined {
   const model = p.ftype ?? (p.ladder ? 'ladder' : '12db');
   // The ladder only exists as a low-pass
-  return model === '12db' || (model === 'ladder' && ft !== 'lpf') ? undefined : model;
+  if (model === '24db') return model;
+  return model === 'ladder' && ft === 'lpf' ? model : undefined;
 }
 
 /** Each echo as a note of its own, quieter and, if wanted, to the side, darker or higher than the one before. */
@@ -734,6 +735,22 @@ export interface GraphSourceReplacement {
 }
 
 /**
+ * A project file can hold anything. Choices the Module does not offer are dropped, because the compiler writes
+ * them into the code as they stand, and so are `live` and `signal` calls, which only `wireModulators` may set.
+ */
+function sanitized(node: PatchNode): PatchNode {
+  const params: Record<string, unknown> = { ...node.params };
+  for (const [name, value] of Object.entries(params)) {
+    const spec = MODULE_PARAMS[node.type]?.[name as ParamName];
+    if (spec?.kind === 'choice' && !spec.options.includes(String(value))) delete params[name];
+  }
+  if (node.params.mods) {
+    params.mods = Object.fromEntries(Object.entries(node.params.mods).map(([name, mod]) => [name, { ...mod, live: undefined, signal: undefined }]));
+  }
+  return { ...node, params };
+}
+
+/**
  * Compile a track's per-track node DAG backwards from its `trackOut` node into a Strudel expression.
  * Optionally substitutes `patternOverride` into the primary pattern source node, OR replaces the
  * entire upstream source layer when compiling a Grid Clip (`sourceReplacement`).
@@ -745,7 +762,7 @@ export function compileTrackGraph(
   sourceReplacement?: GraphSourceReplacement,
   orbits?: OrbitPlan,
 ): GraphCompileResult {
-  track = wireModulators(track);
+  track = wireModulators({ ...track, nodes: track.nodes.map(sanitized) });
   const warnings: string[] = [];
   const overwrites: Record<string, string[]> = {};
   const nodeMap = new Map<string, PatchNode>(track.nodes.map((n) => [n.id, n]));

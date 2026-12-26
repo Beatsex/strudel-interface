@@ -1055,6 +1055,7 @@
   "Show or hide soft clipper, stereo width and limiter settings": "Soft-Clipper, Stereobreite und Limiter-Einstellungen ein- oder ausblenden",
   "Less": "Weniger",
   "More": "Mehr",
+  "This project contains code that runs when you play it or show its visuals. The code can read your saved projects. Open it only if you trust where it comes from.": "Dieses Projekt enthält Code, der beim Abspielen oder beim Anzeigen der Visuals ausgeführt wird. Der Code kann deine gespeicherten Projekte lesen. Öffne es nur, wenn du der Quelle vertraust.",
   "Make editable": "Bearbeitbar machen",
   "Bar {0} of {1}": "Takt {0} von {1}",
   "Show code": "Code anzeigen",
