@@ -1066,5 +1066,6 @@
   "Stretched unevenly in Live, so timing may drift on: {0}": "In Live ungleichmäßig gestreckt, das Timing kann abweichen bei: {0}",
   "Audio": "Audio",
   "Sample": "Sample",
-  "Semitones": "Halbtöne"
+  "Semitones": "Halbtöne",
+  "This project contains code that runs when you play it or show its visuals. The code can read your saved projects. Open it only if you trust where it comes from.": "Dieses Projekt enthält Code, der beim Abspielen oder beim Anzeigen der Visuals ausgeführt wird. Der Code kann deine gespeicherten Projekte lesen. Öffne es nur, wenn du der Quelle vertraust."
 }

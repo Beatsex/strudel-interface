@@ -277,15 +277,16 @@ export const OPERATIONS: OperationSpec[] = [
   {
     name: 'render',
     description:
-      'Render the loop to a WAV file and measure it (level, loudness, clipping, silence, frequency balance, hits against the tempo) with a spectrogram PNG; the way to check what you made. Takes about twice the length of the music; with tracks it renders every track alone too',
+      'Render the loop to a WAV file and measure it (level, loudness, clipping, silence, frequency balance, hits against the tempo) with a spectrogram PNG; the way to check what you made. Takes about twice the length of the music; with tracks it renders every track alone too. Rendering runs the code a project carries (code modules and clips) with full access to this computer',
     params: [
       { name: 'out', type: 'string', description: 'Folder for the files (default: <project>-render next to the project file)' },
       { name: 'tracks', type: 'boolean', description: 'Also render each track alone and compare their levels (slow)' },
+      { name: 'allow-code', type: 'boolean', description: 'Run the code the project carries; only for a project whose code you wrote or have read' },
     ],
     changes: false,
     run: async (p, a, ctx) => {
       const { render } = await import('./render/renderOperation');
-      return render(p, { projectPath: ctx.path, out: a.out ? resolve(ctx.cwd, String(a.out)) : undefined, tracks: a.tracks === true });
+      return render(p, { projectPath: ctx.path, out: a.out ? resolve(ctx.cwd, String(a.out)) : undefined, tracks: a.tracks === true, allowCode: a['allow-code'] === true });
     },
   },
   {

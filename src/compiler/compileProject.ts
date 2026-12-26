@@ -58,7 +58,8 @@ function fmtNum(val: number): string {
 }
 
 function sanitizeComment(value: string): string {
-  return value.replace(/[\r\n]+/g, ' ').replace(/\*\//g, '* /');
+  // U+2028 and U+2029 end a line in JavaScript too
+  return value.replace(/[\r\n\u2028\u2029]+/g, ' ').replace(/\*\//g, '* /');
 }
 
 interface ArrangementSegment {

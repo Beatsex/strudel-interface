@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
+import { carriesCode } from '../../store/carriesCode';
 import type { ProjectDocument } from '../../types/project';
 import { failResult, okResult, type OperationResult } from '../core/result';
 import { analyze, decodeWav, type Analysis } from './analyze';
@@ -11,6 +12,8 @@ export interface RenderOptions {
   out?: string;
   /** Also render each track alone and compare their loudness. */
   tracks?: boolean;
+  /** Run the code the Project carries, which has the same access as this process. */
+  allowCode?: boolean;
 }
 
 const fmt = (x: number | null, unit = '') => (x === null ? 'silent' : `${x}${unit}`);
@@ -46,6 +49,11 @@ export function describe(project: ProjectDocument, a: Analysis): string[] {
 /** The `render` Operation: WAV, spectrogram and measurements for a Project file, so an agent can check what it made. */
 export async function render(project: ProjectDocument, opts: RenderOptions): Promise<OperationResult> {
   if (!project.tracks.length) return failResult('The project has no tracks to render');
+  if (!opts.allowCode && carriesCode(project)) {
+    return failResult(
+      'This project carries code (a code module, code clip or Hydra sketch), and rendering would run it on this computer with full access. If you wrote or have read that code, render again with allow-code (on the command line: --allow-code).',
+    );
+  }
   // The Node audio stand-in loads on demand: reading and editing projects never needs it
   let renderProjectWav: typeof import('./nodeAudio').renderProjectWav;
   try {

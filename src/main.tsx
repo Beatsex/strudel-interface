@@ -6,6 +6,7 @@ import { useProjectStore } from './store/useProjectStore';
 import { startLocalSamples } from './store/localSamples';
 import { useViewStore } from './store/useViewStore';
 import { decodeShareCode, readAutosave, readShareCodeFromUrl, writeAutosave } from './store/persistence';
+import { confirmCode } from './platform/confirmCode';
 import { installWebMidiBridge } from './platform/webMidiBridge';
 import { restoreTheme } from './theme';
 import './index.css';
@@ -25,11 +26,14 @@ if (autosaved) {
 }
 startLocalSamples();
 
+const languageReady = restoreLanguage();
+
 const shareCode = readShareCodeFromUrl();
 if (shareCode) {
-  void decodeShareCode(shareCode).then((doc) => {
-    if (doc) useProjectStore.getState().importProject(doc);
-    else alert(tr('This share link is broken or not a Strudel Interface song.'));
+  // After the language, so the questions below are asked in it
+  void Promise.all([decodeShareCode(shareCode), languageReady]).then(async ([doc]) => {
+    if (!doc) alert(tr('This share link is broken or not a Strudel Interface song.'));
+    else if (await confirmCode(doc)) useProjectStore.getState().importProject(doc);
     history.replaceState(null, '', window.location.pathname + window.location.search);
   });
 }
@@ -48,7 +52,7 @@ useProjectStore.subscribe((state, prev) => {
 
 installWebMidiBridge();
 
-void restoreLanguage().then(() =>
+void languageReady.then(() =>
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
       <ErrorScreen>

@@ -1068,5 +1068,6 @@
   "Stretched unevenly in Live, so timing may drift on: {0}": "Étiré de façon irrégulière dans Live, le timing peut dériver sur : {0}",
   "Audio": "Audio",
   "Sample": "Échantillon",
-  "Semitones": "Demi-tons"
+  "Semitones": "Demi-tons",
+  "This project contains code that runs when you play it or show its visuals. The code can read your saved projects. Open it only if you trust where it comes from.": "Ce projet contient du code qui s’exécute à la lecture ou à l’affichage de ses visuels. Ce code peut lire vos projets enregistrés. Ne l’ouvrez que si vous faites confiance à sa provenance."
 }
