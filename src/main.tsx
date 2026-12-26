@@ -8,11 +8,13 @@ import { useViewStore } from './store/useViewStore';
 import { decodeShareCode, readAutosave, readShareCodeFromUrl, writeAutosave } from './store/persistence';
 import { confirmCode } from './platform/confirmCode';
 import { installWebMidiBridge } from './platform/webMidiBridge';
+import { installSoundCache } from './platform/soundCache';
 import { restoreTheme } from './theme';
 import './index.css';
 import { restoreLanguage, tr } from './i18n';
 
 restoreTheme();
+installSoundCache(); // before anything asks for a sample
 
 // Restore the last session, then let a share link (if any) override it.
 const autosaved = readAutosave();
