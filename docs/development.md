@@ -12,7 +12,7 @@ src/
   components/ arrangement, patcher, clip editor, mixer, code panel
 ```
 
-Domain terms are in [GLOSSARY.md](../GLOSSARY.md). Background research: [Strudel technical notes](research/strudel.md) and [Strudel architecture, in German](research/strudel-architektur-de.md).
+Domain terms are in [GLOSSARY.md](../GLOSSARY.md). Rules for changes: [product](principles/product.md), [design](principles/design.md) and [security](principles/security.md). Background research: [Strudel technical notes](research/strudel.md) and [Strudel architecture, in German](research/strudel-architektur-de.md).
 
 ## Desktop app
 

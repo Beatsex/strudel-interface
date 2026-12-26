@@ -187,7 +187,7 @@ export const OPERATIONS: OperationSpec[] = [
   {
     name: 'module add',
     description:
-      'Add a module and wire it in: a source plays alongside the others, anything else goes behind --after, or in front of Track Out',
+      'Add a module and wire it in: a source plays alongside the others, anything else goes behind --after, or in front of Track Out; an lfo or modEnv waits for module connect',
     params: [
       track,
       { name: 'type', type: 'string', required: true, oneOf: MODULE_TYPES, description: 'Module type' },
@@ -262,10 +262,10 @@ export const OPERATIONS: OperationSpec[] = [
   },
   {
     name: 'module connect',
-    description: 'Run a cable between two modules; a module with one input loses its old cable',
-    params: [track, from, to],
+    description: 'Run a cable between two modules; a module with one input loses its old cable. From an lfo or modEnv the cable moves a parameter',
+    params: [track, from, to, { name: 'param', type: 'string', description: 'What an lfo or modEnv moves on it, marked ~ in module types; pan or volume on Track Out' }],
     changes: true,
-    run: (p, a) => moduleConnect(p, { track: str(a, 'track'), from: str(a, 'from'), to: str(a, 'to') }),
+    run: (p, a) => moduleConnect(p, { track: str(a, 'track'), from: str(a, 'from'), to: str(a, 'to'), param: a.param as string | undefined }),
   },
   {
     name: 'module disconnect',

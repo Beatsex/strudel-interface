@@ -43,6 +43,17 @@ describe('tr', () => {
 
   it('recognises finished messages', () => {
     expect(trMessage('Clip "A" on "Drums" is hidden by an overlapping clip.')).toBe('Clip „A“ auf „Drums“ wird von einem überlappenden Clip verdeckt.');
+    expect(trMessage('Sound files not found in the project folder. Collect All and Save in Live, then import again: a.wav, b.wav and 12 more')).toBe(
+      'Klangdateien im Projektordner nicht gefunden. In Live „Collect All and Save“ ausführen und dann erneut importieren: a.wav, b.wav und 12 weitere',
+    );
     expect(trMessage('something from the engine')).toBe('something from the engine');
+  });
+
+  it.each([
+    ['es', 'Archivos de sonido no encontrados en la carpeta del proyecto. Usa «Collect All and Save» en Live y vuelve a importar: a.wav, b.wav y 12 más'],
+    ['fr', 'Fichiers son introuvables dans le dossier du projet. Utilise « Collect All and Save » dans Live, puis réimporte : a.wav, b.wav et 12 de plus'],
+  ] as const)('translates the "and {1} more" line to %s', async (language, expected) => {
+    await setLanguage(language);
+    expect(trMessage('Sound files not found in the project folder. Collect All and Save in Live, then import again: a.wav, b.wav and 12 more')).toBe(expected);
   });
 });

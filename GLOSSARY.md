@@ -28,6 +28,10 @@ _Avoid_: Node graph, chain
 A single source, combiner, transform, FX, or output unit inside a **Patch**.
 _Avoid_: Node, device
 
+**Master**:
+What the whole mix runs through last: soft clipper, stereo width, fader and limiter. Belongs to the **Project**, not to a **Track**, and is no **Module**.
+_Avoid_: Master track, main bus
+
 **Grid**:
 Structured note or drum-step data owned by a **Clip** that compiles one-way into Strudel mini-notation.
 _Avoid_: Sequence data, MIDI clip
@@ -35,6 +39,10 @@ _Avoid_: Sequence data, MIDI clip
 **Lane**:
 One sound row of a drum **Grid**: the steps where that sound plays, with optional per-step chance, pitch and length. A **Lane** on a pitched instrument (oscillator, soundfont, wavetable) can hold chords.
 _Avoid_: Channel, row, Track
+
+**Modulator**:
+A **Module** that carries no sound but moves a parameter of the modules it is wired to: an LFO or a Mod Envelope.
+_Avoid_: Automation, controller
 
 **Step Sequencer**:
 The drum-oriented editor view for a **Grid**, arranged as **Lanes** across quantized steps, from 1/64 to one bar, straight, dotted or triplet.
