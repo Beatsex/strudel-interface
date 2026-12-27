@@ -85,17 +85,17 @@ Draw notes, stamp chords, or type a progression like `ii7 V7 I`. Scale highlight
 ![Piano roll with a lead melody and velocity lane](docs/screenshots/piano-roll.png)
 
 <details>
-<summary><b>Six themes</b></summary>
+<summary><b>Seven themes</b></summary>
 
-Graphite and five more, in the *View* menu above the patcher.
+Graphite and six more, in the *View* menu above the patcher.
 
 | Studio Grey | Night Steel |
 | --- | --- |
 | ![Studio Grey](docs/screenshots/theme-studio-grey.png) | ![Night Steel](docs/screenshots/theme-night-steel.png) |
 | **Vellum** | **Patch Panel** |
 | ![Vellum](docs/screenshots/theme-vellum.png) | ![Patch Panel](docs/screenshots/theme-patch-panel.png) |
-| **Frutiger Aero** | |
-| ![Frutiger Aero](docs/screenshots/theme-frutiger-aero.png) | |
+| **Frutiger Aero** | **Frutiger Aero Dark** |
+| ![Frutiger Aero](docs/screenshots/theme-frutiger-aero.png) | ![Frutiger Aero Dark](docs/screenshots/theme-frutiger-aero-dark.png) |
 
 </details>
 
