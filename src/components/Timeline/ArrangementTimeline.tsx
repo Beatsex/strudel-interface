@@ -25,6 +25,7 @@ import {
   zoomAround,
   type TimelineZoomAction,
 } from './timelineZoom';
+import { BarCount } from './BarCount';
 import { tr } from '../../i18n';
 
 const ZOOM_STORAGE_KEY = 'patchcycle.timelineZoom.v1';
@@ -505,7 +506,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
         <div className="order-last w-[300px] studio-chassis border-l border-transparent flex flex-col select-none">
           {/* Ruler corner */}
           <div className="h-7 px-2.5 border-b border-transparent flex items-center justify-between text-[11px] font-semibold text-zinc-400">
-            <span>{tr('Arrangement')}</span>
+            <BarCount />
             <div className="flex items-center gap-0.5">
               <button
                 type="button"
@@ -540,7 +541,6 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                 {tr('Fit')}
               </button>
             </div>
-            <span className="font-mono text-zinc-500 tabular-nums whitespace-nowrap">{project.tracks.length} {project.tracks.length === 1 ? tr('track') : tr('tracks')}</span>
           </div>
 
           {/* Track headers */}

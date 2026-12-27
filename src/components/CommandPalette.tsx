@@ -135,6 +135,7 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
     { id: 'timeline.zoomOut', group: tr('Timeline'), label: tr('Zoom out'), shortcut: 'Mod+-', run: () => zoomTimeline('out') },
     { id: 'timeline.zoomReset', group: tr('Timeline'), label: tr('Reset zoom'), shortcut: 'Mod+0', run: () => zoomTimeline('reset') },
     { id: 'timeline.fit', group: tr('Timeline'), label: tr('Fit'), run: () => zoomTimeline('fit') },
+    { id: 'timeline.bars', group: tr('Timeline'), label: tr('Set the number of bars'), run: () => setTimeout(() => document.querySelector<HTMLInputElement>('#bar-count-input')?.select()) },
     ...(Object.keys(NODE_TEMPLATES) as PatchNodeType[]).map((type) => ({
       id: `module.add.${type}`,
       group: tr('Module'),
