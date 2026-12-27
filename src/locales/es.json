@@ -1114,5 +1114,20 @@
   "Insert empty bars at the selection or playhead": "Insertar compases vacíos en la selección o el cursor",
   "Duplicate the selected bars or the bar at the playhead": "Duplicar los compases seleccionados o el del cursor",
   "Delete the selected bars or the bar at the playhead": "Eliminar los compases seleccionados o el del cursor",
-  "The Arrangement would be longer than {0} bars": "El arreglo superaría los {0} compases"
+  "The Arrangement would be longer than {0} bars": "El arreglo superaría los {0} compases",
+  "Sections": "Secciones",
+  "Section {0}": "Sección {0}",
+  "Section name": "Nombre de la sección",
+  "Add section at bar {0}": "Añadir sección en el compás {0}",
+  "Rename section": "Renombrar sección",
+  "Remove section": "Quitar sección",
+  "Go to section": "Ir a la sección",
+  "Select its bars": "Seleccionar sus compases",
+  "Add section at the playhead": "Añadir sección en el cabezal",
+  "Go to next section": "Ir a la sección siguiente",
+  "Go to previous section": "Ir a la sección anterior",
+  "Rename section at the playhead": "Renombrar la sección en el cabezal",
+  "Remove section at the playhead": "Quitar la sección en el cabezal",
+  "{0}: click to play from here, double-click to rename, right-click for more": "{0}: clic para reproducir desde aquí, doble clic para renombrar, clic derecho para más",
+  "A Section starts at bar {0}. Remove it to make the Project shorter than that.": "Una sección empieza en el compás {0}. Quítala para acortar más el proyecto."
 }

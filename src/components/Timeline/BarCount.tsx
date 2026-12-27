@@ -1,16 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useProjectStore } from '../../store/useProjectStore';
-import { lastClipEnd, MAX_BARS } from '../../types/project';
+import { contentEnd, lastClipEnd, MAX_BARS } from '../../types/project';
 import { tr } from '../../i18n';
 
 /** How many bars the Project has. Typing commits on Enter or on leaving the field, the arrows at once. */
 export const BarCount: React.FC = () => {
   const totalBars = useProjectStore((s) => s.project.totalBars);
   const setTotalBars = useProjectStore((s) => s.setTotalBars);
-  const clipEnd = useProjectStore((s) => lastClipEnd(s.project));
+  const usedEnd = useProjectStore((s) => contentEnd(s.project));
   const input = useRef<HTMLInputElement>(null);
-  /** Set when a Clip kept the song longer than was asked for; `end` is the bar where the last one ends. */
-  const [stopped, setStopped] = useState<{ end: number } | null>(null);
+  /** Set when a Clip or Section kept the song longer than was asked for; `end` is the bar line it could be shortened to. */
+  const [stopped, setStopped] = useState<{ end: number; clip: boolean } | null>(null);
 
   useEffect(() => {
     if (input.current) input.current.value = String(totalBars);
@@ -18,8 +18,8 @@ export const BarCount: React.FC = () => {
 
   // The message stays until it is clicked away or what it says stops being true
   useEffect(() => {
-    if (stopped && (stopped.end !== totalBars || stopped.end !== clipEnd)) setStopped(null);
-  }, [stopped, totalBars, clipEnd]);
+    if (stopped && (stopped.end !== totalBars || stopped.end !== usedEnd)) setStopped(null);
+  }, [stopped, totalBars, usedEnd]);
 
   // React's onChange fires on every keystroke; the native `change` waits until the number is finished
   useEffect(() => {
@@ -28,9 +28,9 @@ export const BarCount: React.FC = () => {
     const commit = () => {
       const { project } = useProjectStore.getState();
       const wanted = Math.round(Number(el.value));
-      const end = lastClipEnd(project);
+      const end = contentEnd(project);
       if (wanted >= 1) setTotalBars(wanted);
-      setStopped(wanted >= 1 && wanted < end ? { end } : null);
+      setStopped(wanted >= 1 && wanted < end ? { end, clip: lastClipEnd(project) === end } : null);
       el.value = String(useProjectStore.getState().project.totalBars);
     };
     el.addEventListener('change', commit);
@@ -63,7 +63,10 @@ export const BarCount: React.FC = () => {
             title={tr('Click to dismiss')}
             className="rounded px-2 py-1 text-left text-[11px] font-normal bg-rose-500/20 text-rose-200 border border-rose-500/35 cursor-pointer"
           >
-            {tr('A Clip ends at bar {0}. Move, shorten or delete it to make the Project shorter than that.', stopped.end)} ×
+            {stopped.clip
+              ? tr('A Clip ends at bar {0}. Move, shorten or delete it to make the Project shorter than that.', stopped.end)
+              : tr('A Section starts at bar {0}. Remove it to make the Project shorter than that.', stopped.end)}{' '}
+            ×
           </button>
         </div>
       )}

@@ -628,6 +628,34 @@ export interface ProjectDocument {
   hydraCode?: string;
   /** Add inline `._punchcard()` visuals to every track in the strudel.cc export. */
   exportVisuals?: boolean;
+  /** Named parts of the song, shown above the Arrangement; they do not change the sound. Read them with `sectionsOf`. */
+  sections?: Section[];
+}
+
+/** A named part of the song: it starts at bar `startBar`, counted from 0, and lasts until the next one. */
+export interface Section {
+  id: string;
+  name: string;
+  startBar: number;
+}
+
+/** The Project's Sections in order, at most one per bar, leaving out whatever an imported file holds that is none. */
+export function sectionsOf(project: Pick<ProjectDocument, 'sections' | 'totalBars'>): Section[] {
+  const given: unknown = project.sections;
+  if (!Array.isArray(given)) return [];
+  const byBar = new Map<number, Section>();
+  for (const s of given as Partial<Record<keyof Section, unknown>>[]) {
+    const { id, name, startBar } = s ?? {};
+    if (typeof id !== 'string' || typeof name !== 'string' || typeof startBar !== 'number') continue;
+    if (Number.isInteger(startBar) && startBar >= 0 && startBar < project.totalBars) byBar.set(startBar, { id, name, startBar });
+  }
+  return [...byBar.values()].sort((a, b) => a.startBar - b.startBar);
+}
+
+/** The bar line behind the last Clip or Section start: a Project cannot be made shorter than this without losing one. */
+export function contentEnd(project: ProjectDocument): number {
+  const last = sectionsOf(project).at(-1);
+  return Math.max(lastClipEnd(project), last ? last.startBar + 1 : 0);
 }
 
 /** The longest the interface makes a Project; an import may be longer. */

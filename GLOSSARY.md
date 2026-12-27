@@ -12,6 +12,10 @@ _Avoid_: Song, session, document
 The multi-track bar/cycle timeline and active loop window that sequences **Clips** across time.
 _Avoid_: Timeline, song
 
+**Section**:
+A named part of the song (intro, verse, chorus) that starts at a bar of the **Arrangement** and lasts until the next one. It marks and does not change the sound.
+_Avoid_: Marker, locator, part, scene
+
 **Track**:
 A horizontal strip in an **Arrangement** owning one **Patch**, one mixer strip/orbit, and zero or more **Clips**.
 _Avoid_: Channel, lane

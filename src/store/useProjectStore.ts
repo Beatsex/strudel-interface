@@ -21,7 +21,7 @@ import {
   type TrackMixer,
   masterOf,
   type MasterSettings,
-  lastClipEnd,
+  contentEnd,
   MAX_BARS,
 } from '../types/project';
 import { gridFromClip } from '../compiler/seedGrid';
@@ -235,7 +235,7 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
   setTotalBars: (bars) =>
     set((state) => {
       const { project } = state;
-      const totalBars = Math.min(Math.max(MAX_BARS, project.totalBars), Math.max(1, Math.min(lastClipEnd(project), project.totalBars), Math.round(bars)));
+      const totalBars = Math.min(Math.max(MAX_BARS, project.totalBars), Math.max(1, Math.min(contentEnd(project), project.totalBars), Math.round(bars)));
       if (!Number.isFinite(totalBars) || totalBars === project.totalBars) return state;
       // A loop that reaches the end of the song keeps doing so; any other stays unless the song gets too short for it
       const loopEnd = project.loopEnd >= project.totalBars ? totalBars : Math.min(project.loopEnd, totalBars);

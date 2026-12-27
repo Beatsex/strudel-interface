@@ -29,6 +29,10 @@ import { splitBarAt } from '../../compiler/splitClip';
 import { BarCount } from './BarCount';
 import { BarRangeBar } from './BarRangeBar';
 import { barActions } from './barMenu';
+import { SectionStrip } from './SectionStrip';
+import { sectionMenu } from './sectionMenu';
+import { SHOW_BAR_EVENT } from '../../store/sections';
+import { sectionsOf } from '../../types/project';
 import { barsWithin, selectBars, useBarRangeStore } from '../../store/barRange';
 import { tr } from '../../i18n';
 
@@ -261,7 +265,20 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
     return () => window.removeEventListener(TIMELINE_ZOOM_EVENT, onZoom);
   }, [zoomTo]);
 
+  // A jump to a Section brings its first bar into view
+  useEffect(() => {
+    const show = (e: Event) => {
+      const el = scrollRef.current;
+      if (!el) return;
+      const x = (e as CustomEvent<number>).detail * (BASE_BAR_WIDTH * zoomRef.current);
+      if (x < el.scrollLeft || x > el.scrollLeft + el.clientWidth - BASE_BAR_WIDTH) el.scrollLeft = x;
+    };
+    window.addEventListener(SHOW_BAR_EVENT, show);
+    return () => window.removeEventListener(SHOW_BAR_EVENT, show);
+  }, []);
+
   const totalWidth = project.totalBars * barWidth;
+  const sections = sectionsOf(project);
   const effectiveStart = project.loopEnabled ? project.loopStart : 0;
   const labelEvery = rulerLabelEvery(zoom);
 
@@ -272,7 +289,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
       const bar = effectiveStart + (loopLength > 0 ? cycle % loopLength : 0);
       playheadRef.current.style.transform = `translateX(${bar * barWidth}px)`;
     };
-    setPos(0);
+    setPos(strudelEngine.position());
     return strudelEngine.subscribeTelemetry((frame) => setPos(frame.cycle));
   }, [effectiveStart, loopLength, barWidth]);
 
@@ -526,6 +543,8 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
       <div className="flex-1 grid grid-cols-[minmax(0,1fr)_auto] min-h-0 overflow-y-auto">
         {/* Track headers sit right of the lanes, Ableton-style */}
         <div className="order-last w-[300px] studio-chassis border-l border-transparent flex flex-col select-none">
+          {/* Level with the Section names left of it */}
+          {sections.length > 0 && <div className="h-5 shrink-0 px-2.5 flex items-center text-[11px] font-semibold text-zinc-400">{tr('Sections')}</div>}
           {/* Ruler corner */}
           <div className="h-7 px-2.5 border-b border-transparent flex items-center justify-between text-[11px] font-semibold text-zinc-400">
             <BarCount />
@@ -718,6 +737,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
         {/* Right Scrollable Arrangement Grid */}
         <div ref={scrollRef} className="screen [container-type:inline-size] overflow-x-auto relative bg-[var(--surface-well)]">
           <div style={{ width: totalWidth }} className="relative min-h-full flex flex-col">
+            {sections.length > 0 && <SectionStrip sections={sections} totalBars={project.totalBars} barWidth={barWidth} openMenu={contextMenu.open} />}
             {/* Bar Ruler + Draggable Loop Bracket; click or drag on it to move the playhead */}
             <div
               className="h-7 border-b border-transparent bg-[var(--surface-1)] relative flex select-none cursor-pointer"
@@ -743,7 +763,9 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                 const inside = barRange && bar >= barRange.from && bar < barRange.to;
                 const range = inside ? barRange : { from: bar, to: bar + 1 };
                 selectBars(range);
-                contextMenu.open(e, barActions(range, project.totalBars));
+                // A bar that was only selected for this menu does not stay selected after naming a Section there
+                const items = sectionMenu(sections, range.from).map((item) => (inside ? item : { ...item, run: () => (selectBars(null), item.run()) }));
+                contextMenu.open(e, [...items, ...barActions(range, project.totalBars)]);
               }}
             >
               {Array.from({ length: project.totalBars }, (_, barIdx) => (
@@ -917,6 +939,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
               {/* Live Playhead Needle */}
               <div
                 ref={playheadRef}
+                data-testid="playhead"
                 style={{
                   transform: `translateX(${effectiveStart * barWidth}px)`,
                   height: project.tracks.length * ROW_HEIGHT,

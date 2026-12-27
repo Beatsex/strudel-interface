@@ -1092,5 +1092,20 @@
   "Insert empty bars at the selection or playhead": "Insérer des mesures vides à la sélection ou à la tête de lecture",
   "Duplicate the selected bars or the bar at the playhead": "Dupliquer les mesures sélectionnées ou celle de la tête de lecture",
   "Delete the selected bars or the bar at the playhead": "Supprimer les mesures sélectionnées ou celle de la tête de lecture",
-  "The Arrangement would be longer than {0} bars": "L'arrangement dépasserait {0} mesures"
+  "The Arrangement would be longer than {0} bars": "L'arrangement dépasserait {0} mesures",
+  "Sections": "Sections",
+  "Section {0}": "Section {0}",
+  "Section name": "Nom de la section",
+  "Add section at bar {0}": "Ajouter une section à la mesure {0}",
+  "Rename section": "Renommer la section",
+  "Remove section": "Retirer la section",
+  "Go to section": "Aller à la section",
+  "Select its bars": "Sélectionner ses mesures",
+  "Add section at the playhead": "Ajouter une section à la tête de lecture",
+  "Go to next section": "Aller à la section suivante",
+  "Go to previous section": "Aller à la section précédente",
+  "Rename section at the playhead": "Renommer la section à la tête de lecture",
+  "Remove section at the playhead": "Retirer la section à la tête de lecture",
+  "{0}: click to play from here, double-click to rename, right-click for more": "{0} : clic pour jouer d’ici, double-clic pour renommer, clic droit pour plus",
+  "A Section starts at bar {0}. Remove it to make the Project shorter than that.": "Une section commence à la mesure {0}. Retirez-la pour raccourcir davantage le projet."
 }

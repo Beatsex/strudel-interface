@@ -1090,5 +1090,20 @@
   "Insert empty bars at the selection or playhead": "Leere Takte an der Auswahl oder Abspielposition einfügen",
   "Duplicate the selected bars or the bar at the playhead": "Gewählte Takte oder den Takt an der Abspielposition verdoppeln",
   "Delete the selected bars or the bar at the playhead": "Gewählte Takte oder den Takt an der Abspielposition löschen",
-  "The Arrangement would be longer than {0} bars": "Das Arrangement würde länger als {0} Takte"
+  "The Arrangement would be longer than {0} bars": "Das Arrangement würde länger als {0} Takte",
+  "Sections": "Abschnitte",
+  "Section {0}": "Abschnitt {0}",
+  "Section name": "Name des Abschnitts",
+  "Add section at bar {0}": "Abschnitt bei Takt {0} hinzufügen",
+  "Rename section": "Abschnitt umbenennen",
+  "Remove section": "Abschnitt entfernen",
+  "Go to section": "Zum Abschnitt springen",
+  "Select its bars": "Seine Takte auswählen",
+  "Add section at the playhead": "Abschnitt am Abspielkopf hinzufügen",
+  "Go to next section": "Zum nächsten Abschnitt",
+  "Go to previous section": "Zum vorherigen Abschnitt",
+  "Rename section at the playhead": "Abschnitt am Abspielkopf umbenennen",
+  "Remove section at the playhead": "Abschnitt am Abspielkopf entfernen",
+  "{0}: click to play from here, double-click to rename, right-click for more": "{0}: Klick spielt ab hier, Doppelklick benennt um, Rechtsklick zeigt mehr",
+  "A Section starts at bar {0}. Remove it to make the Project shorter than that.": "Bei Takt {0} beginnt ein Abschnitt. Entferne ihn, um das Projekt kürzer zu machen."
 }
