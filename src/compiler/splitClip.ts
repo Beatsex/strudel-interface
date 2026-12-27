@@ -50,16 +50,16 @@ export function splitBarForPlayhead(clip: Span, playhead: number): number | null
   return splitBarAt(clip, inside ? line : clip.startBar + Math.floor(clip.lengthBars / 2));
 }
 
-/** A fade-in belongs to where a Clip begins and a fade-out to where it ends, so a cut takes neither along (#64). */
-type Faded = TimelineClip & { fadeInBars?: number; fadeOutBars?: number };
-
-/** Two Clips that together play what `clip` played, meeting at the bar line `atBar`; null if it is not inside. */
+/**
+ * Two Clips that together play what `clip` played, meeting at the bar line `atBar`; null if it is not inside.
+ * A fade-in belongs to where a Clip begins and a fade-out to where it ends, so a cut takes neither along.
+ */
 export function splitClip(clip: TimelineClip, atBar: number, newId: string): [TimelineClip, TimelineClip] | null {
   const first = atBar - clip.startBar;
   if (!Number.isInteger(first) || first < 1 || first > clip.lengthBars - 1) return null;
   const { from, of } = cutOf(clip) ?? { from: 0, of: clip.lengthBars };
-  const left: Faded = { ...clip, lengthBars: first, cut: { from, of } };
-  const right: Faded = { ...clip, id: newId, startBar: atBar, lengthBars: clip.lengthBars - first, cut: { from: from + first, of } };
+  const left: TimelineClip = { ...clip, lengthBars: first, cut: { from, of } };
+  const right: TimelineClip = { ...clip, id: newId, startBar: atBar, lengthBars: clip.lengthBars - first, cut: { from: from + first, of } };
   delete left.fadeOutBars;
   delete right.fadeInBars;
   return [left, right];
@@ -71,7 +71,7 @@ const continues = (a: TimelineClip, b: TimelineClip): boolean => {
   const left = cutOf(a);
   const right = cutOf(b);
   // A fade at the join was asked for, so the two stay apart
-  if ((a as Faded).fadeOutBars || (b as Faded).fadeInBars) return false;
+  if (a.fadeOutBars || b.fadeInBars) return false;
   return Boolean(left && right) && b.startBar === a.startBar + a.lengthBars && right!.from === left!.from + a.lengthBars
     && a.cut!.of === b.cut!.of && content(a) === content(b);
 };
@@ -85,8 +85,8 @@ export function rejoinClips(clips: TimelineClip[]): { clip: TimelineClip; ids: s
   for (const clip of clips) {
     const before = joined[joined.length - 1];
     if (before && continues(before.last, clip)) {
-      const joinedClip: Faded = { ...before.clip, lengthBars: before.clip.lengthBars + clip.lengthBars };
-      if ((clip as Faded).fadeOutBars) joinedClip.fadeOutBars = (clip as Faded).fadeOutBars;
+      const joinedClip: TimelineClip = { ...before.clip, lengthBars: before.clip.lengthBars + clip.lengthBars };
+      if (clip.fadeOutBars) joinedClip.fadeOutBars = clip.fadeOutBars;
       before.clip = joinedClip;
       before.ids.push(clip.id);
       before.last = clip;
