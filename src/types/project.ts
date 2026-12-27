@@ -483,6 +483,9 @@ export interface TimelineClip {
   lengthBars: number;
   /** Set on recorded Clips: the bars of the pattern that come before the Clip's first bar, since a recording can begin in the middle of one. */
   offsetBars?: number;
+  /** Bars over which the Clip comes in from silence and goes out to it; see `clipFades`. */
+  fadeInBars?: number;
+  fadeOutBars?: number;
   /** Set on split Clips: this one starts at bar `from` of the `of` bars of the Clip it was cut from. */
   cut?: { from: number; of: number };
   mode: ClipMode;
