@@ -8,6 +8,7 @@ import { createDefaultGrid, type ProjectDocument, type TimelineClip } from '../t
 import { compileLiveRuntime, compileProject, type LiveSlot } from './compileProject';
 import { placeTake } from './recordLive';
 import { splitBarAt, splitBarForPlayhead, splitClip } from './splitClip';
+import { gridFromClip } from './seedGrid';
 
 // Not in the app's hand-written @strudel/core typings
 const strudel = core as unknown as {
@@ -133,5 +134,18 @@ describe('splitting a Clip', () => {
     const code = compileProject(song([clip('a', 0, 4, { patternOverride: 'bd', cut })])).runtimeCode;
     expect(code).not.toContain('exit');
     expect(code).toContain('arrange(');
+  });
+});
+
+describe('a Grid made from a split half', () => {
+  it('reaches as far as the half reads', async () => {
+    const content = { patternOverride: '<bd hh sd rim>' };
+    const project = split(song([clip('a', 0, 4, content)]), 'a', 2);
+    const half = project.tracks[0].clips[1];
+    const { grid, lossless } = gridFromClip(project.tracks[0], half);
+    expect(lossless).toBe(true);
+    const made = { ...project, tracks: [{ ...project.tracks[0], clips: [project.tracks[0].clips[0], { ...half, mode: 'grid' as const, grid }] }] };
+    const onsets = async (p: ProjectDocument) => (await heard(p, 8)).map((n) => n.replace(/ \S+ /, ' ').replace(/,"(gain|pan|orbit|bank)":[^,}]+/g, ''));
+    expect(await onsets(made)).toEqual(await onsets(project));
   });
 });

@@ -274,6 +274,9 @@
   "Delete selected track": "Eliminar la pista seleccionada",
   "Duplicate selected clip": "Duplicar el clip seleccionado",
   "Delete selected clip": "Eliminar el clip seleccionado",
+  "Split before bar {0}": "Dividir antes del compás {0}",
+  "Split selected clip at the playhead": "Dividir el clip seleccionado en el cursor de reproducción",
+  "Split clip at the playhead, or in the middle (Ctrl+E)": "Dividir el clip en el cursor de reproducción o por la mitad (Ctrl+E)",
   "Project": "Proyecto",
   "Save project in this browser": "Guardar el proyecto en este navegador",
   "Save project to file…": "Guardar el proyecto en un archivo…",
@@ -1099,8 +1102,5 @@
   "Only the first pattern in the code is taken over; the rest stops playing. Undo brings it back.": "Solo se conserva el primer patrón del código; el resto deja de sonar. Deshacer lo recupera.",
   "How many bars the Project has. Type a number, or use the up and down arrows.": "Cuántos compases tiene el proyecto. Escribe un número o usa las flechas arriba y abajo.",
   "A Clip ends at bar {0}. Move, shorten or delete it to make the Project shorter than that.": "Un Clip termina en el compás {0}. Muévelo, acórtalo o bórralo para acortar más el proyecto.",
-  "Set the number of bars": "Definir el número de compases",
-  "Split before bar {0}": "Dividir antes del compás {0}",
-  "Split selected clip at the playhead": "Dividir el clip seleccionado en el cursor de reproducción",
-  "Split clip at the playhead, or in the middle (Ctrl+E)": "Dividir el clip en el cursor de reproducción o por la mitad (Ctrl+E)"
+  "Set the number of bars": "Definir el número de compases"
 }

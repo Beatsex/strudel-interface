@@ -269,6 +269,9 @@
   "Delete selected track": "Gewählte Spur löschen",
   "Duplicate selected clip": "Gewählten Clip duplizieren",
   "Delete selected clip": "Gewählten Clip löschen",
+  "Split before bar {0}": "Vor Takt {0} teilen",
+  "Split selected clip at the playhead": "Gewählten Clip an der Abspielposition teilen",
+  "Split clip at the playhead, or in the middle (Ctrl+E)": "Clip an der Abspielposition oder in der Mitte teilen (Strg+E)",
   "Project": "Projekt",
   "Save project in this browser": "Projekt in diesem Browser speichern",
   "Save project to file…": "Projekt als Datei speichern…",
@@ -1075,8 +1078,5 @@
   "Only the first pattern in the code is taken over; the rest stops playing. Undo brings it back.": "Nur das erste Pattern im Code wird übernommen; der Rest spielt nicht mehr. Rückgängig stellt ihn wieder her.",
   "How many bars the Project has. Type a number, or use the up and down arrows.": "Wie viele Takte das Projekt hat. Zahl eintippen oder die Pfeiltasten hoch und runter nutzen.",
   "A Clip ends at bar {0}. Move, shorten or delete it to make the Project shorter than that.": "Ein Clip endet bei Takt {0}. Verschiebe, kürze oder lösche ihn, um das Projekt kürzer zu machen.",
-  "Set the number of bars": "Anzahl der Takte festlegen",
-  "Split before bar {0}": "Vor Takt {0} teilen",
-  "Split selected clip at the playhead": "Gewählten Clip an der Abspielposition teilen",
-  "Split clip at the playhead, or in the middle (Ctrl+E)": "Clip an der Abspielposition oder in der Mitte teilen (Strg+E)"
+  "Set the number of bars": "Anzahl der Takte festlegen"
 }

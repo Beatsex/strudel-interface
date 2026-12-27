@@ -270,6 +270,9 @@
   "Delete selected track": "Supprimer la piste sélectionnée",
   "Duplicate selected clip": "Dupliquer le clip sélectionné",
   "Delete selected clip": "Supprimer le clip sélectionné",
+  "Split before bar {0}": "Couper avant la mesure {0}",
+  "Split selected clip at the playhead": "Couper le clip sélectionné à la tête de lecture",
+  "Split clip at the playhead, or in the middle (Ctrl+E)": "Couper le clip à la tête de lecture ou au milieu (Ctrl+E)",
   "Project": "Projet",
   "Save project in this browser": "Enregistrer le projet dans ce navigateur",
   "Save project to file…": "Enregistrer le projet dans un fichier…",
@@ -1077,8 +1080,5 @@
   "Only the first pattern in the code is taken over; the rest stops playing. Undo brings it back.": "Seul le premier motif du code est repris ; le reste ne joue plus. Annuler le rétablit.",
   "How many bars the Project has. Type a number, or use the up and down arrows.": "Nombre de mesures du projet. Saisis un nombre ou utilise les flèches haut et bas.",
   "A Clip ends at bar {0}. Move, shorten or delete it to make the Project shorter than that.": "Un Clip finit à la mesure {0}. Déplace-le, raccourcis-le ou supprime-le pour raccourcir davantage le projet.",
-  "Set the number of bars": "Définir le nombre de mesures",
-  "Split before bar {0}": "Couper avant la mesure {0}",
-  "Split selected clip at the playhead": "Couper le clip sélectionné à la tête de lecture",
-  "Split clip at the playhead, or in the middle (Ctrl+E)": "Couper le clip à la tête de lecture ou au milieu (Ctrl+E)"
+  "Set the number of bars": "Définir le nombre de mesures"
 }

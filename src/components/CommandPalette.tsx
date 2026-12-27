@@ -58,6 +58,13 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
     { id: 'track.add.code', group: tr('Track'), label: tr('Add code track'), run: () => s().addTrack('code') },
     { id: 'track.delete', group: tr('Track'), label: tr('Delete selected track'), run: () => s().deleteTrack(s().selectedTrackId) },
     {
+      id: 'clip.split',
+      group: tr('Clip'),
+      label: tr('Split selected clip at the playhead'),
+      shortcut: 'Mod+E',
+      run: () => s().splitSelectedClip(),
+    },
+    {
       id: 'clip.duplicate',
       group: tr('Clip'),
       label: tr('Duplicate selected clip'),
@@ -67,13 +74,6 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
         const { selectedTrackId, selectedClipId, duplicateClip } = s();
         if (selectedClipId) duplicateClip(selectedTrackId, selectedClipId);
       },
-    },
-    {
-      id: 'clip.split',
-      group: tr('Clip'),
-      label: tr('Split selected clip at the playhead'),
-      shortcut: 'Mod+E',
-      run: () => s().splitSelectedClip(),
     },
     {
       id: 'clip.delete',
