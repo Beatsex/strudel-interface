@@ -566,8 +566,6 @@
   "{0} bars": "{0} Takte",
   "Drag to resize clip": "Ziehen, um die Cliplänge zu ändern",
   "Arrangement Timeline": "Arrangement-Timeline",
-  "track": "Spur",
-  "tracks": "Spuren",
   "Rename": "Umbenennen",
   "Unsolo": "Solo aufheben",
   "Delete track": "Spur löschen",
@@ -1074,5 +1072,8 @@
   "Clap": "Clap",
   "Hi-hat": "Hi-Hat",
   "Open hat": "Offene Hi-Hat",
-  "Only the first pattern in the code is taken over; the rest stops playing. Undo brings it back.": "Nur das erste Pattern im Code wird übernommen; der Rest spielt nicht mehr. Rückgängig stellt ihn wieder her."
+  "Only the first pattern in the code is taken over; the rest stops playing. Undo brings it back.": "Nur das erste Pattern im Code wird übernommen; der Rest spielt nicht mehr. Rückgängig stellt ihn wieder her.",
+  "How many bars the Project has. Type a number, or use the up and down arrows.": "Wie viele Takte das Projekt hat. Zahl eintippen oder die Pfeiltasten hoch und runter nutzen.",
+  "A Clip ends at bar {0}. Move, shorten or delete it to make the Project shorter than that.": "Ein Clip endet bei Takt {0}. Verschiebe, kürze oder lösche ihn, um das Projekt kürzer zu machen.",
+  "Set the number of bars": "Anzahl der Takte festlegen"
 }

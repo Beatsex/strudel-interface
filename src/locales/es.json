@@ -580,9 +580,6 @@
   "{0} bars": "{0} compases",
   "Drag to resize clip": "Arrastra para cambiar la duración del clip",
   "Arrangement Timeline": "Línea de tiempo del arreglo",
-  "Arrangement": "Arreglo",
-  "track": "pista",
-  "tracks": "pistas",
   "Rename": "Renombrar",
   "Unsolo": "Quitar solo",
   "Delete track": "Eliminar pista",
@@ -1099,5 +1096,8 @@
   "Clap": "Palmas",
   "Hi-hat": "Hi-hat",
   "Open hat": "Hi-hat abierto",
-  "Only the first pattern in the code is taken over; the rest stops playing. Undo brings it back.": "Solo se conserva el primer patrón del código; el resto deja de sonar. Deshacer lo recupera."
+  "Only the first pattern in the code is taken over; the rest stops playing. Undo brings it back.": "Solo se conserva el primer patrón del código; el resto deja de sonar. Deshacer lo recupera.",
+  "How many bars the Project has. Type a number, or use the up and down arrows.": "Cuántos compases tiene el proyecto. Escribe un número o usa las flechas arriba y abajo.",
+  "A Clip ends at bar {0}. Move, shorten or delete it to make the Project shorter than that.": "Un Clip termina en el compás {0}. Muévelo, acórtalo o bórralo para acortar más el proyecto.",
+  "Set the number of bars": "Definir el número de compases"
 }

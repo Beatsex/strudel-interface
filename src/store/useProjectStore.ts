@@ -21,6 +21,8 @@ import {
   type TrackMixer,
   masterOf,
   type MasterSettings,
+  lastClipEnd,
+  MAX_BARS,
 } from '../types/project';
 import { gridFromClip } from '../compiler/seedGrid';
 import type { TimeSignature } from '../compiler/timeSignature';
@@ -62,6 +64,8 @@ interface ProjectStoreState {
   dismissImportNotes: () => void;
   setBpm: (bpm: number) => void;
   setTimeSignature: (signature: TimeSignature) => void;
+  /** Longer or shorter; never shorter than the last Clip. */
+  setTotalBars: (bars: number) => void;
   setLoopRange: (start: number, end: number) => void;
   toggleLoop: () => void;
   addCustomSample: (sample: Omit<Extract<CustomSampleSource, { kind: 'url' }>, 'id'> | Extract<CustomSampleSource, { kind: 'file' }>) => void;
@@ -221,6 +225,20 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
     set((state) => {
       const [beats, beatUnit] = signature.split('/').map(Number);
       return { project: { ...state.project, beatsPerCycle: (beats * 4) / beatUnit, beatUnit } };
+    }),
+
+  setTotalBars: (bars) =>
+    set((state) => {
+      const { project } = state;
+      const totalBars = Math.min(Math.max(MAX_BARS, project.totalBars), Math.max(1, Math.min(lastClipEnd(project), project.totalBars), Math.round(bars)));
+      if (!Number.isFinite(totalBars) || totalBars === project.totalBars) return state;
+      // A loop that reaches the end of the song keeps doing so; any other stays unless the song gets too short for it
+      const loopEnd = project.loopEnd >= project.totalBars ? totalBars : Math.min(project.loopEnd, totalBars);
+      const loopStart = Math.min(project.loopStart, loopEnd - 1);
+      return {
+        project: { ...project, totalBars, loopStart, loopEnd },
+        structureVersion: state.structureVersion + 1,
+      };
     }),
 
   setLoopRange: (start, end) =>

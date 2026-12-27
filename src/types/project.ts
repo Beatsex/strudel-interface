@@ -627,6 +627,14 @@ export interface ProjectDocument {
   exportVisuals?: boolean;
 }
 
+/** The longest the interface makes a Project; an import may be longer. */
+export const MAX_BARS = 999;
+
+/** The bar line where the last Clip ends: a Project cannot be made shorter than this without cutting it. */
+export function lastClipEnd(project: ProjectDocument): number {
+  return Math.max(0, ...project.tracks.flatMap((t) => t.clips.map((c) => c.startBar + c.lengthBars)));
+}
+
 /** Whether a Track sounds in the mix: while any Track is soloed only soloed ones do, otherwise all but the muted. */
 export function isTrackAudible(tracks: Track[], track: Track): boolean {
   return tracks.some((t) => t.mixer.solo) ? track.mixer.solo : !track.mixer.muted;
