@@ -575,7 +575,6 @@
   "Click to patch track, double-click to rename": "Klicken öffnet den Patch, Doppelklick benennt um",
   "Mute track": "Spur stummschalten",
   "Solo track": "Spur solo schalten",
-  "Click or drag to move the playhead": "Klicken oder ziehen, um die Abspielposition zu setzen",
   "Drag loop start": "Loop-Anfang ziehen",
   "Drag loop end": "Loop-Ende ziehen",
   "Add clip at bar {0}": "Clip bei Takt {0} hinzufügen",
@@ -1078,5 +1077,18 @@
   "Only the first pattern in the code is taken over; the rest stops playing. Undo brings it back.": "Nur das erste Pattern im Code wird übernommen; der Rest spielt nicht mehr. Rückgängig stellt ihn wieder her.",
   "How many bars the Project has. Type a number, or use the up and down arrows.": "Wie viele Takte das Projekt hat. Zahl eintippen oder die Pfeiltasten hoch und runter nutzen.",
   "A Clip ends at bar {0}. Move, shorten or delete it to make the Project shorter than that.": "Ein Clip endet bei Takt {0}. Verschiebe, kürze oder lösche ihn, um das Projekt kürzer zu machen.",
-  "Set the number of bars": "Anzahl der Takte festlegen"
+  "Set the number of bars": "Anzahl der Takte festlegen",
+  "Insert empty bars": "Leere Takte einfügen",
+  "Duplicate bars": "Takte verdoppeln",
+  "Delete bars": "Takte löschen",
+  "Selected bars": "Ausgewählte Takte",
+  "Bar {0}": "Takt {0}",
+  "Bars {0}–{1}": "Takte {0}–{1}",
+  "on all tracks": "auf allen Spuren",
+  "Clear bar selection": "Taktauswahl aufheben",
+  "Click or drag to move the playhead. Shift+drag selects bars, right-click edits them.": "Klicken oder ziehen setzt die Abspielposition. Umschalt+Ziehen wählt Takte, Rechtsklick bearbeitet sie.",
+  "Insert empty bars at the selection or playhead": "Leere Takte an der Auswahl oder Abspielposition einfügen",
+  "Duplicate the selected bars or the bar at the playhead": "Gewählte Takte oder den Takt an der Abspielposition verdoppeln",
+  "Delete the selected bars or the bar at the playhead": "Gewählte Takte oder den Takt an der Abspielposition löschen",
+  "The Arrangement would be longer than {0} bars": "Das Arrangement würde länger als {0} Takte"
 }

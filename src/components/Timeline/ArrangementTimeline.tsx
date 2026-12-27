@@ -27,6 +27,9 @@ import {
 } from './timelineZoom';
 import { splitBarAt } from '../../compiler/splitClip';
 import { BarCount } from './BarCount';
+import { BarRangeBar } from './BarRangeBar';
+import { barActions } from './barMenu';
+import { barsWithin, selectBars, useBarRangeStore } from '../../store/barRange';
 import { tr } from '../../i18n';
 
 const ZOOM_STORAGE_KEY = 'patchcycle.timelineZoom.v1';
@@ -161,6 +164,10 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
   const contextMenu = useContextMenu();
   const updateClip = useProjectStore((s) => s.updateClip);
   const setLoopRange = useProjectStore((s) => s.setLoopRange);
+
+  const barRange = barsWithin(useBarRangeStore((s) => s.range), project.totalBars);
+  // The bar a Shift+drag on the ruler started on
+  const rangeAnchorRef = useRef<number | null>(null);
 
   const [editingTrackId, setEditingTrackId] = useState<string | null>(null);
   const dragRef = useRef<DragState | null>(null);
@@ -323,6 +330,16 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
     const windowEnd = project.loopEnabled ? project.loopEnd : project.totalBars;
     const clamped = Math.min(Math.max(bar, effectiveStart), windowEnd - 1 / beats);
     strudelEngine.seek(clamped - effectiveStart);
+  };
+
+  const rulerBar = (e: React.MouseEvent<HTMLDivElement>) => {
+    const x = e.clientX - e.currentTarget.getBoundingClientRect().left;
+    return Math.max(0, Math.min(project.totalBars - 1, Math.floor(x / barWidth)));
+  };
+
+  const selectTo = (bar: number) => {
+    const anchor = rangeAnchorRef.current;
+    if (anchor !== null) selectBars({ from: Math.min(anchor, bar), to: Math.max(anchor, bar) + 1 });
   };
 
   const endPointerDrag = () => {
@@ -704,13 +721,29 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
             {/* Bar Ruler + Draggable Loop Bracket; click or drag on it to move the playhead */}
             <div
               className="h-7 border-b border-transparent bg-[var(--surface-1)] relative flex select-none cursor-pointer"
-              title={tr('Click or drag to move the playhead')}
+              title={tr('Click or drag to move the playhead. Shift+drag selects bars, right-click edits them.')}
               onPointerDown={(e) => {
+                if (e.button !== 0) return;
                 e.currentTarget.setPointerCapture(e.pointerId);
-                scrubTo(e);
+                // Not Ctrl: on a Mac that is a right click, and has to leave the selection to its menu
+                const selecting = e.shiftKey || e.metaKey;
+                const bar = rulerBar(e);
+                // Shift+click next to a selection stretches it from its far end
+                rangeAnchorRef.current = !selecting ? null : e.shiftKey && barRange ? (bar < barRange.from ? barRange.to - 1 : barRange.from) : bar;
+                if (selecting) selectTo(bar);
+                else scrubTo(e);
               }}
               onPointerMove={(e) => {
-                if (e.currentTarget.hasPointerCapture(e.pointerId)) scrubTo(e);
+                if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+                if (rangeAnchorRef.current === null) scrubTo(e);
+                else selectTo(rulerBar(e));
+              }}
+              onContextMenu={(e) => {
+                const bar = rulerBar(e);
+                const inside = barRange && bar >= barRange.from && bar < barRange.to;
+                const range = inside ? barRange : { from: bar, to: bar + 1 };
+                selectBars(range);
+                contextMenu.open(e, barActions(range, project.totalBars));
               }}
             >
               {Array.from({ length: project.totalBars }, (_, barIdx) => (
@@ -726,6 +759,14 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                   {barIdx % labelEvery === 0 ? barIdx + 1 : null}
                 </div>
               ))}
+
+              {barRange && (
+                <div
+                  data-testid="bar-selection"
+                  style={{ left: barRange.from * barWidth, width: (barRange.to - barRange.from) * barWidth }}
+                  className="absolute top-0 bottom-0 bg-white/20 border-x border-white/70 pointer-events-none"
+                />
+              )}
 
               {/* Loop Region Bracket */}
               {project.loopEnabled && (
@@ -770,6 +811,14 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
 
             {/* Track Lanes */}
             <div className="relative flex-1 flex flex-col">
+              {barRange && (
+                <div
+                  aria-hidden
+                  style={{ left: barRange.from * barWidth, width: (barRange.to - barRange.from) * barWidth }}
+                  className="absolute top-0 bottom-0 bg-white/[0.07] border-x border-white/50 pointer-events-none z-10"
+                />
+              )}
+
               {/* Shaded outside-loop overlay */}
               {project.loopEnabled && (
                 <>
@@ -880,6 +929,8 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
           </div>
         </div>
       </div>
+
+      {barRange && <BarRangeBar range={barRange} totalBars={project.totalBars} />}
 
       {/* Inline Clip Editor Bar when a clip is selected */}
       {selectedTrack && selectedClip && (

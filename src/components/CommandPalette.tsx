@@ -17,6 +17,7 @@ import { useViewStore } from '../store/useViewStore';
 import { NODE_TEMPLATES, type PatchNodeType } from '../types/project';
 import { TIMELINE_ZOOM_EVENT, type TimelineZoomAction } from './Timeline/timelineZoom';
 import { tr, trMessage } from '../i18n';
+import { editSelectedBars } from '../store/barRange';
 import { confirmCode } from '../platform/confirmCode';
 
 interface CommandPaletteProps {
@@ -74,6 +75,24 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
         const { selectedTrackId, selectedClipId, duplicateClip } = s();
         if (selectedClipId) duplicateClip(selectedTrackId, selectedClipId);
       },
+    },
+    {
+      id: 'bars.insert',
+      group: tr('Bars'),
+      label: tr('Insert empty bars at the selection or playhead'),
+      run: () => editSelectedBars('insert'),
+    },
+    {
+      id: 'bars.duplicate',
+      group: tr('Bars'),
+      label: tr('Duplicate the selected bars or the bar at the playhead'),
+      run: () => editSelectedBars('duplicate'),
+    },
+    {
+      id: 'bars.delete',
+      group: tr('Bars'),
+      label: tr('Delete the selected bars or the bar at the playhead'),
+      run: () => editSelectedBars('delete'),
     },
     {
       id: 'clip.delete',

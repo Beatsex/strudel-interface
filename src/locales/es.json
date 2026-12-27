@@ -589,7 +589,6 @@
   "Click to patch track, double-click to rename": "Clic para abrir el patch, doble clic para renombrar",
   "Mute track": "Silenciar pista",
   "Solo track": "Pista en solo",
-  "Click or drag to move the playhead": "Haz clic o arrastra para mover el cursor de reproducción",
   "Drag loop start": "Arrastrar el inicio del loop",
   "Drag loop end": "Arrastrar el final del loop",
   "Add clip at bar {0}": "Añadir clip en el compás {0}",
@@ -1102,5 +1101,18 @@
   "Only the first pattern in the code is taken over; the rest stops playing. Undo brings it back.": "Solo se conserva el primer patrón del código; el resto deja de sonar. Deshacer lo recupera.",
   "How many bars the Project has. Type a number, or use the up and down arrows.": "Cuántos compases tiene el proyecto. Escribe un número o usa las flechas arriba y abajo.",
   "A Clip ends at bar {0}. Move, shorten or delete it to make the Project shorter than that.": "Un Clip termina en el compás {0}. Muévelo, acórtalo o bórralo para acortar más el proyecto.",
-  "Set the number of bars": "Definir el número de compases"
+  "Set the number of bars": "Definir el número de compases",
+  "Insert empty bars": "Insertar compases vacíos",
+  "Duplicate bars": "Duplicar compases",
+  "Delete bars": "Eliminar compases",
+  "Selected bars": "Compases seleccionados",
+  "Bar {0}": "Compás {0}",
+  "Bars {0}–{1}": "Compases {0}–{1}",
+  "on all tracks": "en todas las pistas",
+  "Clear bar selection": "Quitar la selección de compases",
+  "Click or drag to move the playhead. Shift+drag selects bars, right-click edits them.": "Haz clic o arrastra para mover el cursor. Mayús+arrastrar selecciona compases y el clic derecho los edita.",
+  "Insert empty bars at the selection or playhead": "Insertar compases vacíos en la selección o el cursor",
+  "Duplicate the selected bars or the bar at the playhead": "Duplicar los compases seleccionados o el del cursor",
+  "Delete the selected bars or the bar at the playhead": "Eliminar los compases seleccionados o el del cursor",
+  "The Arrangement would be longer than {0} bars": "El arreglo superaría los {0} compases"
 }
