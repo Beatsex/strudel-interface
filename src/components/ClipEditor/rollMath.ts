@@ -25,7 +25,7 @@ export function ghostNotesFor(
   const loop = activeClip.grid?.bars ?? 1;
   const out: GhostNote[] = [];
   const seen = new Set<string>();
-  const firstShown = (((activeBar - (activeClip.offsetBars ?? 0)) % loop) + loop) % loop;
+  const firstShown = (((activeBar - patternBar(activeClip, activeClip.startBar)) % loop) + loop) % loop;
   for (let k = firstShown; k < activeClip.lengthBars; k += loop) {
     const absBar = activeClip.startBar + k;
     for (const t of tracks) {

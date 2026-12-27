@@ -69,6 +69,13 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
       },
     },
     {
+      id: 'clip.split',
+      group: tr('Clip'),
+      label: tr('Split selected clip at the playhead'),
+      shortcut: 'Mod+E',
+      run: () => s().splitSelectedClip(),
+    },
+    {
       id: 'clip.delete',
       group: tr('Clip'),
       label: tr('Delete selected clip'),

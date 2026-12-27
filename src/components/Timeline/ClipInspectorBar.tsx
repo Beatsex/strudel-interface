@@ -1,5 +1,5 @@
 import React from 'react';
-import { Copy, Trash2, X } from 'lucide-react';
+import { Copy, Scissors, Trash2, X } from 'lucide-react';
 import { describeResolution, gridResolution } from '../../compiler/resolution';
 import { extractClipSourcePattern, gridFromClip } from '../../compiler/seedGrid';
 import { useProjectStore } from '../../store/useProjectStore';
@@ -15,6 +15,7 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
   const updateClip = useProjectStore((s) => s.updateClip);
   const deleteClip = useProjectStore((s) => s.deleteClip);
   const duplicateClip = useProjectStore((s) => s.duplicateClip);
+  const splitSelectedClip = useProjectStore((s) => s.splitSelectedClip);
   const selectClip = useProjectStore((s) => s.selectClip);
   const bottomTab = useProjectStore((s) => s.bottomTab);
   const asPatch = { ...clip, mode: 'track' as const };
@@ -137,6 +138,16 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
 
       {/* Actions */}
       <div className="flex items-center gap-1 shrink-0">
+        <button
+          type="button"
+          onClick={splitSelectedClip}
+          disabled={clip.lengthBars < 2}
+          title={tr('Split clip at the playhead, or in the middle (Ctrl+E)')}
+          aria-label={tr('Split clip at the playhead, or in the middle (Ctrl+E)')}
+          className="studio-btn p-1 rounded text-zinc-300 hover:text-white cursor-pointer disabled:opacity-40 disabled:cursor-default"
+        >
+          <Scissors className="w-3.5 h-3.5" />
+        </button>
         <button
           type="button"
           onClick={() => duplicateClip(track.id, clip.id)}
