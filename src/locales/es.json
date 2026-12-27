@@ -1099,5 +1099,17 @@
   "Only the first pattern in the code is taken over; the rest stops playing. Undo brings it back.": "Solo se conserva el primer patrón del código; el resto deja de sonar. Deshacer lo recupera.",
   "How many bars the Project has. Type a number, or use the up and down arrows.": "Cuántos compases tiene el proyecto. Escribe un número o usa las flechas arriba y abajo.",
   "A Clip ends at bar {0}. Move, shorten or delete it to make the Project shorter than that.": "Un Clip termina en el compás {0}. Muévelo, acórtalo o bórralo para acortar más el proyecto.",
-  "Set the number of bars": "Definir el número de compases"
+  "Set the number of bars": "Definir el número de compases",
+  "Ctrl+C": "Ctrl+C",
+  "Paste after this clip": "Pegar después de este clip",
+  "Paste clip at bar {0}": "Pegar clip en el compás {0}",
+  "Copy selected clip": "Copiar el clip seleccionado",
+  "Paste clip": "Pegar clip",
+  "Not enough bars left for this clip": "No quedan compases suficientes para este clip",
+  "Another clip is already on these bars": "Ya hay otro clip en estos compases",
+  "This track has no sound source for the clip": "Esta pista no tiene una fuente de sonido para el clip",
+  "These drum hits need a drum track": "Estos golpes necesitan una pista de batería",
+  "These notes need a synth track": "Estas notas necesitan una pista de sintetizador",
+  "This clip plays its track's patch, which cannot be copied to another track exactly": "Este clip toca el patch de su pista, que no se puede copiar exactamente a otra pista",
+  "The clip is a Grid clip now, so it keeps its notes on this track.": "El clip ahora es un clip Grid, así conserva sus notas en esta pista."
 }
