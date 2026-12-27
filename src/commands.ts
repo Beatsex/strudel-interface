@@ -8,6 +8,8 @@ export interface Command {
   keys?: string[];
   /** Run even if another handler already called preventDefault (the patch canvas does for Delete). */
   evenIfHandled?: boolean;
+  /** While false the keys are left to the browser. */
+  when?: () => boolean;
   run: () => void;
 }
 

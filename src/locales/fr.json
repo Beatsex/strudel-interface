@@ -1077,5 +1077,17 @@
   "Only the first pattern in the code is taken over; the rest stops playing. Undo brings it back.": "Seul le premier motif du code est repris ; le reste ne joue plus. Annuler le rétablit.",
   "How many bars the Project has. Type a number, or use the up and down arrows.": "Nombre de mesures du projet. Saisis un nombre ou utilise les flèches haut et bas.",
   "A Clip ends at bar {0}. Move, shorten or delete it to make the Project shorter than that.": "Un Clip finit à la mesure {0}. Déplace-le, raccourcis-le ou supprime-le pour raccourcir davantage le projet.",
-  "Set the number of bars": "Définir le nombre de mesures"
+  "Set the number of bars": "Définir le nombre de mesures",
+  "Ctrl+C": "Ctrl+C",
+  "Paste after this clip": "Coller après ce clip",
+  "Paste clip at bar {0}": "Coller le clip à la mesure {0}",
+  "Copy selected clip": "Copier le clip sélectionné",
+  "Paste clip": "Coller le clip",
+  "Not enough bars left for this clip": "Il ne reste pas assez de mesures pour ce clip",
+  "Another clip is already on these bars": "Un autre clip occupe déjà ces mesures",
+  "This track has no sound source for the clip": "Cette piste n'a pas de source sonore pour le clip",
+  "These drum hits need a drum track": "Ces frappes ont besoin d’une piste de batterie",
+  "These notes need a synth track": "Ces notes ont besoin d’une piste de synthé",
+  "This clip plays its track's patch, which cannot be copied to another track exactly": "Ce clip joue le patch de sa piste, qui ne peut pas être copié à l’identique sur une autre piste",
+  "The clip is a Grid clip now, so it keeps its notes on this track.": "Le clip est maintenant un clip Grid et garde ainsi ses notes sur cette piste."
 }
