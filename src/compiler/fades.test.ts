@@ -4,6 +4,7 @@ import * as mini from '@strudel/mini';
 import { transpiler } from '@strudel/transpiler';
 import { compileLiveRuntime, compileProject } from './compileProject';
 import { clipFades, FADE_HELPER } from './fades';
+import { splitClip } from './splitClip';
 import { clonePreset } from '../store/presets';
 import { DEFAULT_MASTER, type ProjectDocument, type TimelineClip } from '../types/project';
 
@@ -86,6 +87,12 @@ describe('Clip fades', () => {
   it('multiplies a level the note already has', async () => {
     const haps = await play(project([clip({ rawCode: 's("bd*2").postgain(0.5)', lengthBars: 2, fadeOutBars: 2 })]), 0, 2);
     expect(levels(haps)).toEqual([0.5, 0.375, 0.25, 0.125]);
+  });
+
+  it('keeps the code of a faded Clip that was only split', async () => {
+    const faded = clip({ fadeInBars: 3, fadeOutBars: 1 });
+    const halves = splitClip(faded, 2, 'b')!;
+    expect(compileProject(project(halves)).cleanCode).toBe(compileProject(project([faded])).cleanCode);
   });
 
   it('leaves a muted note muted', async () => {

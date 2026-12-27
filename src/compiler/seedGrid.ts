@@ -223,12 +223,13 @@ export function isLosslessGrid(source: string, kind: GridKind, grid: ClipGrid, b
  */
 export function gridFromClip(
   track: Pick<Track, 'nodes' | 'edges'>,
-  clip: Pick<TimelineClip, 'mode' | 'patternOverride' | 'rawCode' | 'lengthBars'>,
+  clip: Pick<TimelineClip, 'mode' | 'patternOverride' | 'rawCode' | 'lengthBars' | 'cut'>,
 ): { grid: ClipGrid; source: string; lossless: boolean } {
   const kind = detectTrackGridKind(track);
   const source = extractClipSourcePattern(track, clip, kind);
   // The pattern goes on where it stopped each time the song loops, so one pass of the clip does not show all of it
-  const bars = Math.max(8, 2 * clip.lengthBars);
+  // A split half reads on from where it was cut, so the grid has to reach that far
+  const bars = Math.max(8, 2 * (clip.lengthBars + (clip.cut?.from ?? 0)));
   const grid = seedGridFromPattern(source, kind, 16, bars);
   if (!source) return { grid, source, lossless: false };
 

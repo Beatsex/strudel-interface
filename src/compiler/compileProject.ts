@@ -3,6 +3,7 @@ import { compileTrackGraph, controlsInCode, escapeStr, type CompileMode, type Or
 import { compileRegions } from './compileAudio';
 import { compileGridLayers, compileGridToMini } from './compileGrid';
 import { clipFades, FADE_HELPER } from './fades';
+import { audioBars, audioRegions, cutOf, rejoinClips } from './splitClip';
 import { barQuarters, signatureLabel } from './timeSignature';
 
 export interface CompiledTrackResult {
@@ -86,7 +87,7 @@ function compileClipExpression(
   orbits?: OrbitPlan,
 ): { expression: string; hasCycle: boolean } {
   if (clip.mode === 'audio') {
-    const expression = compileRegions(Array.isArray(clip.regions) ? clip.regions : [], clip.lengthBars, secondsPerBar);
+    const expression = compileRegions(audioRegions(clip), audioBars(clip), secondsPerBar);
     if (expression === 'silence') return { expression, hasCycle: false };
     const res = compileTrackGraph(track, mode, undefined, { kind: 'drums', mini: '', expression }, orbits);
     for (const w of res.warnings) {
@@ -120,9 +121,30 @@ function compileClipExpression(
   return { expression: res.expression, hasCycle: res.hasCycle };
 }
 
-function clipPiece(track: Track, clip: TimelineClip, expression: string): CodePiece {
-  const code = clip.offsetBars && expression !== 'silence' ? `(${expression}).early(${fmtNum(clip.offsetBars)})` : expression;
-  return { code, clips: [{ trackId: track.id, clipId: clip.id, start: 0, end: code.length }] };
+/**
+ * A split half in the Arrangement: `arrange` gives a section its own clock, which moves on by the section's length with
+ * every pass. The half has to move on by the whole Clip's length instead, to hit the same alternations and chance.
+ */
+function cutExpression(expression: string, cut: { from: number; of: number }, bars: number): string {
+  if (cut.from === 0 && cut.of === bars) return expression;
+  const of = fmtNum(cut.of);
+  return `(${expression}).fast(${of}).zoom(${fmtNum(cut.from)}/${of}, ${fmtNum(cut.from + bars)}/${of}).slow(${fmtNum(bars)})`;
+}
+
+/** `bars` is the length of the Clip's section in the Arrangement; a Live slot has none. */
+function clipPiece(track: Track, clip: TimelineClip, expression: string, bars?: number, ids = [clip.id]): CodePiece {
+  let code = expression;
+  // A split audio Clip has its cut in the Regions already, unless it is a recording
+  const cut = clip.mode === 'audio' && clip.offsetBars === undefined ? null : cutOf(clip);
+  if (expression !== 'silence') {
+    // A recording repeats as it was played (see the ribbon below), so like a Live slot it only needs the start
+    if (cut && clip.offsetBars === undefined && bars !== undefined) code = cutExpression(expression, cut, bars);
+    else {
+      const early = (clip.offsetBars ?? 0) + (cut?.from ?? 0);
+      if (early) code = `(${expression}).early(${fmtNum(early)})`;
+    }
+  }
+  return { code, clips: ids.map((clipId) => ({ trackId: track.id, clipId, start: 0, end: code.length })) };
 }
 
 /** The Clip's piece with its fades, when the Arrangement plays `span` bars of it after leaving out the first `skip`. */
@@ -152,9 +174,9 @@ function buildTrackSegments(
   let hasCycle = false;
   let hasFade = false;
 
-  const overlappingClips = track.clips
-    .filter((c) => c.lengthBars > 0 && c.startBar < windowEnd && c.startBar + c.lengthBars > windowStart)
-    .sort((a, b) => a.startBar - b.startBar);
+  // Split halves are joined up first: the loop may start or end inside a Clip
+  const overlappingClips = rejoinClips(track.clips.filter((c) => c.lengthBars > 0).sort((a, b) => a.startBar - b.startBar))
+    .filter(({ clip: c }) => c.startBar < windowEnd && c.startBar + c.lengthBars > windowStart);
 
   if (overlappingClips.length === 0) {
     return { segments: [{ lengthBars: windowLength, piece: plain('silence') }], hasCycle: false, hasFade: false };
@@ -163,13 +185,13 @@ function buildTrackSegments(
   const segments: ArrangementSegment[] = [];
   let cursor = windowStart;
 
-  const compileClipExpr = (clip: TimelineClip): CodePiece => {
+  const compileClipExpr = (clip: TimelineClip, bars: number, ids: string[]): CodePiece => {
     const res = compileClipExpression(track, clip, mode, warnings, secondsPerBar, orbits);
     if (res.hasCycle) hasCycle = true;
-    return clipPiece(track, clip, res.expression);
+    return clipPiece(track, clip, res.expression, bars, ids);
   };
 
-  for (const clip of overlappingClips) {
+  for (const { clip, ids } of overlappingClips) {
     const clipStart = Math.max(windowStart, clip.startBar);
     const clipEnd = Math.min(windowEnd, clip.startBar + clip.lengthBars);
     if (clipEnd <= cursor) {
@@ -186,7 +208,7 @@ function buildTrackSegments(
     const effectiveStart = Math.max(cursor, clipStart);
     const len = clipEnd - effectiveStart;
     if (len > 0) {
-      const piece = compileClipExpr(clip);
+      const piece = compileClipExpr(clip, len, ids);
       const faded = fadePiece(track, clip, piece, len, effectiveStart - clip.startBar, secondsPerBar);
       if (faded !== piece) hasFade = true;
       segments.push({ lengthBars: len, piece: faded });
