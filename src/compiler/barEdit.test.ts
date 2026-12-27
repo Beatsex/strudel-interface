@@ -63,6 +63,7 @@ const KINDS: Record<string, Partial<TimelineClip>> = {
   'a grid': { mode: 'grid', grid: { ...grid, bars: 4, drumLanes: [{ id: 'l', sound: 'bd', steps: [0, 20, 40, 57] }] } as unknown as TimelineClip['grid'] },
   'the Patch': { mode: 'track' },
   audio: { mode: 'audio', regions: [{ sample: 'take', at: 0, start: 0, duration: 30, seconds: 30 }] },
+  'a faded Clip': { patternOverride: '<bd hh sd rim cp> hh*4', fadeInBars: 1, fadeOutBars: 1 },
   'a recording': { patternOverride: '<bd hh sd rim cp lt>', offsetBars: 2 },
 };
 const EDITS: BarEdit[] = ['insert', 'delete', 'duplicate'];
@@ -100,10 +101,10 @@ describe('editing bars on all Tracks', () => {
   });
 
   it('leaves each fade (#64) at its own end of a Clip it cuts or copies', () => {
-    const faded = clip('a', 0, 8, { fadeInBars: 1, fadeOutBars: 2 } as Partial<TimelineClip>);
+    const faded = clip('a', 0, 8, { fadeInBars: 1, fadeOutBars: 2 });
     const fades = (edit: BarEdit, from: number, to: number) => editBars(song([[faded]]), edit, { from, to }, makeId)!.tracks[0].clips
       .sort((a, b) => a.startBar - b.startBar)
-      .map((c) => { const f = c as { fadeInBars?: number; fadeOutBars?: number }; return [f.fadeInBars ?? 0, f.fadeOutBars ?? 0]; });
+      .map((c) => { return [c.fadeInBars ?? 0, c.fadeOutBars ?? 0]; });
     expect(fades('insert', 4, 5)).toEqual([[1, 0], [0, 2]]);
     expect(fades('delete', 3, 5)).toEqual([[1, 0], [0, 2]]);
     // The copied stretch is from the middle: no fade in it

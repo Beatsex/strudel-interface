@@ -32,6 +32,9 @@ const PALETTE_SHORTCUT = 'Mod+K';
 /** Dispatch on window to open the palette from a button. */
 export const OPEN_PALETTE_EVENT = 'patchcycle:open-command-palette';
 
+/** The fade fields are in the bar of the selected Clip; without one there is nothing to fade. */
+const focusFade = (id: string) => setTimeout(() => document.querySelector<HTMLInputElement>(`#${id}`)?.select());
+
 const selectedClipExists = () => {
   const { project, selectedTrackId, selectedClipId } = useProjectStore.getState();
   return Boolean(project.tracks.find((t) => t.id === selectedTrackId)?.clips.some((c) => c.id === selectedClipId));
@@ -81,6 +84,17 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
       run: () => {
         const { selectedTrackId, selectedClipId, duplicateClip } = s();
         if (selectedClipId) duplicateClip(selectedTrackId, selectedClipId);
+      },
+    },
+    { id: 'clip.fadeIn', group: tr('Clip'), label: tr('Fade in selected clip'), run: () => focusFade('clip-fade-in') },
+    { id: 'clip.fadeOut', group: tr('Clip'), label: tr('Fade out selected clip'), run: () => focusFade('clip-fade-out') },
+    {
+      id: 'clip.removeFades',
+      group: tr('Clip'),
+      label: tr('Remove fades'),
+      run: () => {
+        const { selectedTrackId, selectedClipId, updateClip } = s();
+        if (selectedClipId) updateClip(selectedTrackId, selectedClipId, { fadeInBars: undefined, fadeOutBars: undefined });
       },
     },
     {

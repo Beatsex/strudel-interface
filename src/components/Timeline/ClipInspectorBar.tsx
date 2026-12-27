@@ -5,6 +5,7 @@ import { extractClipSourcePattern, gridFromClip } from '../../compiler/seedGrid'
 import { useProjectStore } from '../../store/useProjectStore';
 import { CLIP_MODE_LABELS, detectTrackGridKind, type ClipMode, type TimelineClip, type Track } from '../../types/project';
 import { tr, trNodes } from '../../i18n';
+import { FadeField } from './FadeField';
 
 interface ClipInspectorBarProps {
   track: Track;
@@ -65,6 +66,11 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
             {tr(CLIP_MODE_LABELS[modeKey])}
           </button>
         ))}
+      </div>
+
+      <div className="flex items-center gap-2">
+        <FadeField key={`in-${clip.id}`} trackId={track.id} clip={clip} side="fadeIn" />
+        <FadeField key={`out-${clip.id}`} trackId={track.id} clip={clip} side="fadeOut" />
       </div>
 
       {/* Mode-specific inline editor */}
