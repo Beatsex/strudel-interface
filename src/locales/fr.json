@@ -1092,5 +1092,17 @@
   "Insert empty bars at the selection or playhead": "Insérer des mesures vides à la sélection ou à la tête de lecture",
   "Duplicate the selected bars or the bar at the playhead": "Dupliquer les mesures sélectionnées ou celle de la tête de lecture",
   "Delete the selected bars or the bar at the playhead": "Supprimer les mesures sélectionnées ou celle de la tête de lecture",
-  "The Arrangement would be longer than {0} bars": "L'arrangement dépasserait {0} mesures"
+  "The Arrangement would be longer than {0} bars": "L'arrangement dépasserait {0} mesures",
+  "Ctrl+C": "Ctrl+C",
+  "Paste after this clip": "Coller après ce clip",
+  "Paste clip at bar {0}": "Coller le clip à la mesure {0}",
+  "Copy selected clip": "Copier le clip sélectionné",
+  "Paste clip": "Coller le clip",
+  "Not enough bars left for this clip": "Il ne reste pas assez de mesures pour ce clip",
+  "Another clip is already on these bars": "Un autre clip occupe déjà ces mesures",
+  "This track has no sound source for the clip": "Cette piste n'a pas de source sonore pour le clip",
+  "These drum hits need a drum track": "Ces frappes ont besoin d’une piste de batterie",
+  "These notes need a synth track": "Ces notes ont besoin d’une piste de synthé",
+  "This clip plays its track's patch, which cannot be copied to another track exactly": "Ce clip joue le patch de sa piste, qui ne peut pas être copié à l’identique sur une autre piste",
+  "The clip is a Grid clip now, so it keeps its notes on this track.": "Le clip est maintenant un clip Grid et garde ainsi ses notes sur cette piste."
 }

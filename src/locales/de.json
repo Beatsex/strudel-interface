@@ -1090,5 +1090,17 @@
   "Insert empty bars at the selection or playhead": "Leere Takte an der Auswahl oder Abspielposition einfügen",
   "Duplicate the selected bars or the bar at the playhead": "Gewählte Takte oder den Takt an der Abspielposition verdoppeln",
   "Delete the selected bars or the bar at the playhead": "Gewählte Takte oder den Takt an der Abspielposition löschen",
-  "The Arrangement would be longer than {0} bars": "Das Arrangement würde länger als {0} Takte"
+  "The Arrangement would be longer than {0} bars": "Das Arrangement würde länger als {0} Takte",
+  "Ctrl+C": "Strg+C",
+  "Paste after this clip": "Hinter diesem Clip einfügen",
+  "Paste clip at bar {0}": "Clip bei Takt {0} einfügen",
+  "Copy selected clip": "Ausgewählten Clip kopieren",
+  "Paste clip": "Clip einfügen",
+  "Not enough bars left for this clip": "Für diesen Clip sind nicht genug Takte übrig",
+  "Another clip is already on these bars": "Auf diesen Takten liegt schon ein Clip",
+  "This track has no sound source for the clip": "Diese Spur hat keine Klangquelle für den Clip",
+  "These drum hits need a drum track": "Diese Schläge brauchen eine Drum-Spur",
+  "These notes need a synth track": "Diese Noten brauchen eine Synth-Spur",
+  "This clip plays its track's patch, which cannot be copied to another track exactly": "Dieser Clip spielt den Patch seiner Spur, der sich nicht genau auf eine andere Spur übertragen lässt",
+  "The clip is a Grid clip now, so it keeps its notes on this track.": "Der Clip ist jetzt ein Grid-Clip und behält so seine Noten auf dieser Spur."
 }
