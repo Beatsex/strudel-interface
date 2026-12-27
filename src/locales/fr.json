@@ -1077,5 +1077,13 @@
   "Only the first pattern in the code is taken over; the rest stops playing. Undo brings it back.": "Seul le premier motif du code est repris ; le reste ne joue plus. Annuler le rétablit.",
   "How many bars the Project has. Type a number, or use the up and down arrows.": "Nombre de mesures du projet. Saisis un nombre ou utilise les flèches haut et bas.",
   "A Clip ends at bar {0}. Move, shorten or delete it to make the Project shorter than that.": "Un Clip finit à la mesure {0}. Déplace-le, raccourcis-le ou supprime-le pour raccourcir davantage le projet.",
-  "Set the number of bars": "Définir le nombre de mesures"
+  "Set the number of bars": "Définir le nombre de mesures",
+  "Fade in": "Fondu d’entrée",
+  "Fade out": "Fondu de sortie",
+  "Bars over which the Clip comes in from silence. 0 removes the fade. Live mode plays no fades.": "Mesures pendant lesquelles le clip monte depuis le silence. 0 retire le fondu. Le mode Live ne joue pas les fondus.",
+  "Bars over which the Clip goes out to silence. 0 removes the fade. Live mode plays no fades.": "Mesures pendant lesquelles le clip descend jusqu’au silence. 0 retire le fondu. Le mode Live ne joue pas les fondus.",
+  "Remove fades": "Retirer les fondus",
+  "Fade in selected clip": "Fondu d’entrée du clip sélectionné",
+  "Fade out selected clip": "Fondu de sortie du clip sélectionné",
+  "Type a number, 0 removes it": "Saisir un nombre, 0 le retire"
 }

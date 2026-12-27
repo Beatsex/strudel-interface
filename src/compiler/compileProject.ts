@@ -2,6 +2,7 @@ import { detectTrackGridKind, masterOf, type ProjectDocument, type TimelineClip,
 import { compileTrackGraph, controlsInCode, escapeStr, type CompileMode, type OrbitPlan } from './compileGraph';
 import { compileRegions } from './compileAudio';
 import { compileGridLayers, compileGridToMini } from './compileGrid';
+import { clipFades, FADE_HELPER } from './fades';
 import { barQuarters, signatureLabel } from './timeSignature';
 
 export interface CompiledTrackResult {
@@ -124,6 +125,16 @@ function clipPiece(track: Track, clip: TimelineClip, expression: string): CodePi
   return { code, clips: [{ trackId: track.id, clipId: clip.id, start: 0, end: code.length }] };
 }
 
+/** The Clip's piece with its fades, when the Arrangement plays `span` bars of it after leaving out the first `skip`. */
+function fadePiece(track: Track, clip: TimelineClip, piece: CodePiece, span: number, skip: number, secondsPerBar: number): CodePiece {
+  const { fadeIn, fadeOut } = clipFades(clip);
+  if ((!fadeIn && !fadeOut) || piece.code === 'silence') return piece;
+  // MIDI and OSC notes never pass through the app's own gain stage
+  const control = track.output && track.output.target !== 'audio' ? 'velocity' : 'postgain';
+  const numbers = [span, skip, clip.lengthBars, fadeIn, fadeOut, secondsPerBar].map(fmtNum).join(', ');
+  return wrap('fadeClip(', piece, `, ${numbers}, '${control}')`);
+}
+
 /**
  * Slice a track's clips onto [windowStart, windowEnd), clamping overlaps cleanly
  * and inserting `silence` gaps where no clip is active.
@@ -136,16 +147,17 @@ function buildTrackSegments(
   warnings: string[],
   secondsPerBar: number,
   orbits?: OrbitPlan,
-): { segments: ArrangementSegment[]; hasCycle: boolean } {
+): { segments: ArrangementSegment[]; hasCycle: boolean; hasFade: boolean } {
   const windowLength = Math.max(1, windowEnd - windowStart);
   let hasCycle = false;
+  let hasFade = false;
 
   const overlappingClips = track.clips
     .filter((c) => c.lengthBars > 0 && c.startBar < windowEnd && c.startBar + c.lengthBars > windowStart)
     .sort((a, b) => a.startBar - b.startBar);
 
   if (overlappingClips.length === 0) {
-    return { segments: [{ lengthBars: windowLength, piece: plain('silence') }], hasCycle: false };
+    return { segments: [{ lengthBars: windowLength, piece: plain('silence') }], hasCycle: false, hasFade: false };
   }
 
   const segments: ArrangementSegment[] = [];
@@ -174,7 +186,10 @@ function buildTrackSegments(
     const effectiveStart = Math.max(cursor, clipStart);
     const len = clipEnd - effectiveStart;
     if (len > 0) {
-      segments.push({ lengthBars: len, piece: compileClipExpr(clip) });
+      const piece = compileClipExpr(clip);
+      const faded = fadePiece(track, clip, piece, len, effectiveStart - clip.startBar, secondsPerBar);
+      if (faded !== piece) hasFade = true;
+      segments.push({ lengthBars: len, piece: faded });
       cursor = clipEnd;
     }
   }
@@ -183,7 +198,7 @@ function buildTrackSegments(
     segments.push({ lengthBars: windowEnd - cursor, piece: plain('silence') });
   }
 
-  return { segments, hasCycle };
+  return { segments, hasCycle, hasFade };
 }
 
 /** One track's slot in live performance mode. */
@@ -371,6 +386,7 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: R
   const trackResults: CompiledTrackResult[] = [];
   const activeTrackBlocks: CodePiece[] = [];
   const usedLabels = new Set<string>();
+  let usesFades = false;
 
   for (const track of project.tracks) {
     const trackWarnings = duckWarnings(track);
@@ -384,6 +400,7 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: R
       const built = buildTrackSegments(track, windowStart, windowEnd, mode, trackWarnings, 60 / cpm, orbits);
       warnings.push(...trackWarnings);
       hasCycle = built.hasCycle;
+      usesFades ||= built.hasFade;
       arranged = arrangeSegments(built.segments);
       // Patterns run on when the song repeats; a recording has to repeat as it was played
       if (arranged.code !== 'silence' && track.clips.some((c) => c.offsetBars !== undefined)) arranged = wrap('', arranged, `.ribbon(0, ${fmtNum(loopLength)})`);
@@ -446,8 +463,11 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: R
   if (mode === 'clean') {
     const appOnly = [master.clip && 'soft clipper', Math.abs(master.width - 1) > 0.005 && 'stereo width', master.limit && 'limiter'].filter(Boolean);
     if (appOnly.length > 0) headerLines.push(`// The master ${appOnly.join(' and ')} only run${appOnly.length === 1 ? 's' : ''} in Strudel Interface`);
-    if (Math.abs(master.gain - 1) > 0.005) headerLines.push(`all(x => x.mul(postgain(${fmtNum(master.gain)})))`);
+    // A held note's fade ramp is relative to its level, and superdough reads a level of 0 as 1
+    const gain = usesFades ? Math.max(0.001, master.gain) : master.gain;
+    if (Math.abs(master.gain - 1) > 0.005) headerLines.push(`all(x => x.mul(postgain(${fmtNum(gain)})))`);
   }
+  if (usesFades) headerLines.push('', FADE_HELPER);
   headerLines.push('');
 
   let body: CodePiece;

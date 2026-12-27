@@ -40,7 +40,7 @@ function takeClips(project: ProjectDocument, take: LiveTake, end: number, at: nu
       const clips = entries.flatMap((entry, i): TimelineClip[] => {
         if (!entry.clip) return [];
         const offsetBars = (entry.clip.offsetBars ?? 0) + entry.at - entry.from;
-        return [{ ...entry.clip, id: makeId('clip'), startBar: entry.at + shift, lengthBars: (entries[i + 1]?.at ?? end) - entry.at, offsetBars }];
+        return [{ ...entry.clip, fadeInBars: undefined, fadeOutBars: undefined, id: makeId('clip'), startBar: entry.at + shift, lengthBars: (entries[i + 1]?.at ?? end) - entry.at, offsetBars }];
       });
       return [track.id, clips];
     }),
@@ -52,8 +52,8 @@ function clearBars(track: Track, from: number, to: number, makeId: (prefix: stri
   return track.clips.flatMap((clip) => {
     const end = clip.startBar + clip.lengthBars;
     if (end <= from || clip.startBar >= to) return [clip];
-    const before = clip.startBar < from ? [{ ...clip, lengthBars: from - clip.startBar }] : [];
-    const after = end > to ? [{ ...clip, id: before.length ? makeId('clip') : clip.id, startBar: to, lengthBars: end - to, offsetBars: patternBar(clip, to) }] : [];
+    const before = clip.startBar < from ? [{ ...clip, lengthBars: from - clip.startBar, fadeOutBars: undefined }] : [];
+    const after = end > to ? [{ ...clip, id: before.length ? makeId('clip') : clip.id, startBar: to, lengthBars: end - to, offsetBars: patternBar(clip, to), fadeInBars: undefined }] : [];
     return [...before, ...after];
   });
 }

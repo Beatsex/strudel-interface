@@ -26,6 +26,8 @@ import {
   type TimelineZoomAction,
 } from './timelineZoom';
 import { BarCount } from './BarCount';
+import { FadeShape } from './FadeShape';
+import { clipFades } from '../../compiler/fades';
 import { tr } from '../../i18n';
 
 const ZOOM_STORAGE_KEY = 'patchcycle.timelineZoom.v1';
@@ -409,6 +411,9 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
           contextMenu.open(e, [
             { label: tr('Edit clip'), run: () => openClipEditor(track.id, clip.id) },
             { label: tr('Duplicate'), shortcut: tr('Ctrl+B'), run: () => duplicateClip(track.id, clip.id) },
+            ...(clipFades(clip).fadeIn || clipFades(clip).fadeOut
+              ? [{ label: tr('Remove fades'), run: () => updateClip(track.id, clip.id, { fadeInBars: undefined, fadeOutBars: undefined }) }]
+              : []),
             { label: tr('Play from here'), run: () => strudelEngine.seek(clip.startBar - effectiveStart) },
             { label: tr('Delete'), shortcut: tr('Del'), danger: true, run: () => deleteClip(track.id, clip.id) },
           ]);
@@ -428,8 +433,11 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
             : 'border-transparent hover:border-white/25'
         }`}
       >
+        {/* Behind the name, so shading never dims it */}
+        <FadeShape clip={clip} />
+
         {/* Top strip */}
-        <div className="flex items-center justify-between gap-1 min-w-0">
+        <div className="relative flex items-center justify-between gap-1 min-w-0">
           <span className="text-[11px] font-semibold text-zinc-100 truncate">
             {clip.name}
           </span>
@@ -458,7 +466,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
 
         {/* Bottom: drawn notes, or a text summary when there is nothing to draw */}
         <ClipPreview track={track} clip={clip} barWidth={barWidth}>
-        <div className="text-[11px] font-mono text-zinc-400 truncate">
+        <div className="relative text-[11px] font-mono text-zinc-400 truncate">
           {clip.mode === 'audio'
             ? [...new Set(clip.regions?.map((r) => r.sample))].join(', ')
             : clip.mode === 'code'
