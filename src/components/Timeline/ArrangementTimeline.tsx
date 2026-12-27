@@ -27,6 +27,7 @@ import {
   zoomAround,
   type TimelineZoomAction,
 } from './timelineZoom';
+import { splitBarAt } from '../../compiler/splitClip';
 import { BarCount } from './BarCount';
 import { tr } from '../../i18n';
 
@@ -39,7 +40,7 @@ const ClipPreview: React.FC<{ track: Track; clip: TimelineClip; barWidth: number
   const events = React.useMemo(
     () => clipPreview(track, clip),
     // Recompute only when what the clip plays changes, not when it moves
-    [track.nodes, clip.mode, clip.patternOverride, clip.rawCode, clip.grid, clip.lengthBars, clip.offsetBars],
+    [track.nodes, clip.mode, clip.patternOverride, clip.rawCode, clip.grid, clip.lengthBars, clip.offsetBars, clip.cut],
   );
   if (events.length === 0) return <>{children}</>;
   const w = clip.lengthBars * barWidth;
@@ -159,6 +160,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
   const addClip = useProjectStore((s) => s.addClip);
   const deleteClip = useProjectStore((s) => s.deleteClip);
   const duplicateClip = useProjectStore((s) => s.duplicateClip);
+  const splitClipAt = useProjectStore((s) => s.splitClip);
   const contextMenu = useContextMenu();
   const updateClip = useProjectStore((s) => s.updateClip);
   const setLoopRange = useProjectStore((s) => s.setLoopRange);
@@ -454,8 +456,11 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
             return;
           }
           selectClip(track.id, clip.id);
+          // The bar line nearest the pointer; the Clip is drawn 2px inside its first one
+          const at = splitBarAt(clip, clip.startBar + (e.clientX - e.currentTarget.getBoundingClientRect().left + 2) / barWidth);
           contextMenu.open(e, [
             { label: tr('Edit clip'), run: () => openClipEditor(track.id, clip.id) },
+            ...(at === null ? [] : [{ label: tr('Split before bar {0}', at + 1), run: () => splitClipAt(track.id, clip.id, at) }]),
             { label: tr('Duplicate'), shortcut: tr('Ctrl+B'), run: () => duplicateClip(track.id, clip.id) },
             { label: tr('Copy'), shortcut: tr('Ctrl+C'), run: () => copyClip(track.id, clip.id) },
             { label: tr('Paste after this clip'), disabled: !copiedClip(), run: () => pasteClip(track.id, clip.startBar + clip.lengthBars) },

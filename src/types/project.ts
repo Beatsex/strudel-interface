@@ -483,6 +483,8 @@ export interface TimelineClip {
   lengthBars: number;
   /** Set on recorded Clips: the bars of the pattern that come before the Clip's first bar, since a recording can begin in the middle of one. */
   offsetBars?: number;
+  /** Set on split Clips: this one starts at bar `from` of the `of` bars of the Clip it was cut from. */
+  cut?: { from: number; of: number };
   mode: ClipMode;
   patternOverride: string;
   rawCode: string;
@@ -514,7 +516,8 @@ export interface AudioRegion {
 }
 
 /** The bar of the Clip's pattern that plays at `bar` of the Arrangement. */
-export const patternBar = (clip: Pick<TimelineClip, 'startBar' | 'offsetBars'>, bar: number) => bar - clip.startBar + (clip.offsetBars ?? 0);
+export const patternBar = (clip: Pick<TimelineClip, 'startBar' | 'offsetBars' | 'cut'>, bar: number) =>
+  bar - clip.startBar + (clip.offsetBars ?? 0) + (clip.cut?.from ?? 0);
 
 export interface TrackMixer {
   gain: number; // linear amplitude; the fader reaches 0 .. 2 (+6 dB)

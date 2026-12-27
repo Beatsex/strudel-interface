@@ -25,6 +25,7 @@ import {
   MAX_BARS,
 } from '../types/project';
 import { gridFromClip } from '../compiler/seedGrid';
+import { splitBarForPlayhead, splitClip } from '../compiler/splitClip';
 import type { TimeSignature } from '../compiler/timeSignature';
 import { addMidiToProject, type MidiSong } from '../compiler/importMidi';
 import { clonePreset, emptyProject } from './presets';
@@ -96,6 +97,10 @@ interface ProjectStoreState {
   updateClipGrid: (trackId: string, clipId: string, updater: (grid: ClipGrid) => ClipGrid) => void;
   deleteClip: (trackId: string, clipId: string) => void;
   duplicateClip: (trackId: string, clipId: string) => void;
+  /** Cuts a Clip in two at a bar line inside it; together they sound as before. */
+  splitClip: (trackId: string, clipId: string, atBar: number) => void;
+  /** Splits the selected Clip at the playhead, or in the middle when the playhead is elsewhere. */
+  splitSelectedClip: () => void;
 
   // Per-track Node Graph CRUD
   /** `preset` restores a saved module's label/params instead of the template defaults. */
@@ -145,7 +150,7 @@ function openProject(state: ProjectStoreState, next: ProjectDocument, snapshots:
 const CODE_KEY = 'patchcycle.codePanel';
 const MIXER_KEY = 'patchcycle.mixerPanel';
 
-export const useProjectStore = create<ProjectStoreState>((set) => ({
+export const useProjectStore = create<ProjectStoreState>((set, get) => ({
   project: initialProject,
   selectedTrackId: initialProject.tracks[0]?.id ?? '',
   selectedClipId: null,
@@ -483,6 +488,30 @@ export const useProjectStore = create<ProjectStoreState>((set) => ({
         structureVersion: state.structureVersion + 1,
       };
     }),
+
+  splitClip: (trackId, clipId, atBar) =>
+    set((state) => {
+      const clip = state.project.tracks.find((t) => t.id === trackId)?.clips.find((c) => c.id === clipId);
+      const halves = clip && splitClip(clip, atBar, makeId('clip'));
+      if (!halves) return state;
+      return {
+        project: {
+          ...state.project,
+          tracks: state.project.tracks.map((t) =>
+            t.id === trackId ? { ...t, clips: t.clips.flatMap((c) => (c.id === clipId ? halves : [c])) } : t,
+          ),
+        },
+        selectedClipId: halves[1].id,
+        structureVersion: state.structureVersion + 1,
+      };
+    }),
+
+  splitSelectedClip: () => {
+    const { project, selectedTrackId, selectedClipId, splitClip: split } = get();
+    const clip = project.tracks.find((t) => t.id === selectedTrackId)?.clips.find((c) => c.id === selectedClipId);
+    const at = clip && splitBarForPlayhead(clip, (project.loopEnabled ? project.loopStart : 0) + strudelEngine.position());
+    if (clip && typeof at === 'number') split(selectedTrackId, clip.id, at);
+  },
 
   addNode: (trackId, type, position, preset) =>
     set((state) => {
