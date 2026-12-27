@@ -7,7 +7,7 @@ import { createTrack } from '../store/newTrack';
 import { createDefaultGrid, type ProjectDocument, type TimelineClip } from '../types/project';
 import { compileLiveRuntime, compileProject, type LiveSlot } from './compileProject';
 import { placeTake } from './recordLive';
-import { splitBarAt, splitBarForPlayhead, splitClip } from './splitClip';
+import { rejoinClips, splitBarAt, splitBarForPlayhead, splitClip } from './splitClip';
 import { gridFromClip } from './seedGrid';
 
 // Not in the app's hand-written @strudel/core typings
@@ -147,5 +147,19 @@ describe('a Grid made from a split half', () => {
     const made = { ...project, tracks: [{ ...project.tracks[0], clips: [project.tracks[0].clips[0], { ...half, mode: 'grid' as const, grid }] }] };
     const onsets = async (p: ProjectDocument) => (await heard(p, 8)).map((n) => n.replace(/ \S+ /, ' ').replace(/,"(gain|pan|orbit|bank)":[^,}]+/g, ''));
     expect(await onsets(made)).toEqual(await onsets(project));
+  });
+});
+
+describe('splitting a Clip with fades', () => {
+  const fades = (c: TimelineClip) => c as TimelineClip & { fadeInBars?: number; fadeOutBars?: number };
+
+  it('leaves each fade on its end of the Clip, and only joins halves without a fade at the cut', () => {
+    const whole = { ...clip('a', 0, 4, {}), fadeInBars: 1, fadeOutBars: 2 };
+    const [left, right] = splitClip(whole, 2, 'b')!.map(fades);
+    expect([left.fadeInBars, left.fadeOutBars]).toEqual([1, undefined]);
+    expect([right.fadeInBars, right.fadeOutBars]).toEqual([undefined, 2]);
+    expect(rejoinClips([left, right]).map((j) => j.clip)).toEqual([{ ...whole, cut: undefined }]);
+    expect(rejoinClips([{ ...left, fadeOutBars: 1 } as TimelineClip, right])).toHaveLength(2);
+    expect(rejoinClips([left, { ...right, fadeInBars: 1 } as TimelineClip])).toHaveLength(2);
   });
 });
