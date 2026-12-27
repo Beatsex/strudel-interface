@@ -1,4 +1,4 @@
-import { MAX_BARS, type ProjectDocument, type TimelineClip, type Track } from '../types/project';
+import { MAX_BARS, sectionsOf, type ProjectDocument, type Section, type TimelineClip, type Track } from '../types/project';
 import { splitClip } from './splitClip';
 
 /** Insert empty bars before the range, take the range out, or play it a second time right after itself. */
@@ -33,7 +33,7 @@ function cutAt(clips: TimelineClip[], bar: number, makeId: MakeId): TimelineClip
   return clips.flatMap((c) => (c.startBar < bar && c.startBar + c.lengthBars > bar ? (splitClip(c, bar, makeId('clip')) ?? [c]) : [c]));
 }
 
-const shift = (c: TimelineClip, from: number, by: number) => (c.startBar >= from ? { ...c, startBar: c.startBar + by } : c);
+const shift = <T extends { startBar: number }>(c: T, from: number, by: number): T => (c.startBar >= from ? { ...c, startBar: c.startBar + by } : c);
 
 function editTrack(track: Track, edit: BarEdit, { from, to }: BarRange, makeId: MakeId): Track {
   const length = to - from;
@@ -76,6 +76,28 @@ function moveLoop(project: ProjectDocument, edit: BarEdit, { from, to }: BarRang
 }
 
 /**
+ * Where the Sections land, staying with their music: inserted bars lengthen the Section they are put into, a deleted
+ * Section whose end survives moves up to the cut, and duplicated bars bring their Section names with them.
+ */
+function moveSections(sections: Section[], edit: BarEdit, { from, to }: BarRange, totalBars: number, makeId: MakeId): Section[] {
+  const length = to - from;
+  if (edit === 'insert') return sections.map((s) => shift(s, from, length));
+  const inside = sections.filter((s) => s.startBar >= from && s.startBar < to);
+  if (edit === 'delete') {
+    const kept = sections.filter((s) => s.startBar < from || s.startBar >= to).map((s) => shift(s, to, -length));
+    const last = inside.at(-1);
+    // Without a Section of its own, the bar behind the cut belongs to the last one that started inside it
+    if (last && to < totalBars && !sections.some((s) => s.startBar === to)) kept.push({ ...last, startBar: from });
+    return kept.sort((a, b) => a.startBar - b.startBar);
+  }
+  const copies = inside.map((s) => ({ ...s, id: makeId('section'), startBar: s.startBar + length }));
+  // Where the range begins in the middle of a Section and runs into another, the copy has to say which it begins with
+  const running = sections.filter((s) => s.startBar <= from).at(-1);
+  if (running && running.startBar < from && inside.length) copies.unshift({ ...running, id: makeId('section'), startBar: to });
+  return [...sections.map((s) => shift(s, to, length)), ...copies].sort((a, b) => a.startBar - b.startBar);
+}
+
+/**
  * The Project with the edit done on all Tracks, or null when there is nothing to do or the song would get too long.
  * Clips that cross an edge are split, and every piece keeps sounding as it did.
  */
@@ -91,5 +113,6 @@ export function editBars(project: ProjectDocument, edit: BarEdit, range: BarRang
     totalBars,
     ...moveLoop(project, edit, range, totalBars),
     tracks: project.tracks.map((t) => editTrack(t, edit, range, makeId)),
+    ...(project.sections && { sections: moveSections(sectionsOf(project), edit, range, project.totalBars, makeId) }),
   };
 }

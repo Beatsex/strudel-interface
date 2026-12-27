@@ -1134,5 +1134,21 @@
   "These drum hits need a drum track": "Estos golpes necesitan una pista de batería",
   "These notes need a synth track": "Estas notas necesitan una pista de sintetizador",
   "This clip plays its track's patch, which cannot be copied to another track exactly": "Este clip toca el patch de su pista, que no se puede copiar exactamente a otra pista",
-  "The clip is a Grid clip now, so it keeps its notes on this track.": "El clip ahora es un clip Grid, así conserva sus notas en esta pista."
+  "The clip is a Grid clip now, so it keeps its notes on this track.": "El clip ahora es un clip Grid, así conserva sus notas en esta pista.",
+  "Sections": "Secciones",
+  "Section {0}": "Sección {0}",
+  "Section name": "Nombre de la sección",
+  "Add section at bar {0}": "Añadir sección en el compás {0}",
+  "Rename section": "Renombrar sección",
+  "Remove section": "Quitar sección",
+  "Go to section": "Ir a la sección",
+  "Select its bars": "Seleccionar sus compases",
+  "Add section at the playhead": "Añadir sección en el cabezal",
+  "Go to next section": "Ir a la sección siguiente",
+  "Go to previous section": "Ir a la sección anterior",
+  "Rename section at the playhead": "Renombrar la sección en el cabezal",
+  "Remove section at the playhead": "Quitar la sección en el cabezal",
+  "Select the bars of the section at the playhead": "Seleccionar los compases de la sección en el cabezal",
+  "{0}: click to play from here, right-click to rename or remove": "{0}: clic para reproducir desde aquí, clic derecho para renombrar o quitar",
+  "A Section starts at bar {0}. Remove it to make the Project shorter than that.": "Una sección empieza en el compás {0}. Quítala para acortar más el proyecto."
 }

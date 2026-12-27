@@ -17,6 +17,7 @@ import {
   type ProjectDocument,
   type TimelineClip,
   type Track,
+  sectionsOf,
 } from '../../types/project';
 import { resolveClip, resolveLane, resolveTrack } from './resolve';
 import { failResult, okResult, type Applied, type OperationResult } from './result';
@@ -143,6 +144,10 @@ export function projectSet(project: ProjectDocument, opts: { name?: string; bpm?
       .map((c) => ({ id: c.id, name: `${t.name}@${c.startBar + 1} ${c.name}` })),
   );
   if (opts.bars !== undefined && cut.length) return fail(`${opts.bars} bars would cut clips; move, shorten or remove them first`, cut);
+  const lost = sectionsOf(project).filter((s) => s.startBar >= next.totalBars);
+  if (opts.bars !== undefined && lost.length) {
+    return fail(`${opts.bars} bars would drop the sections ${lost.map((s) => `"${s.name}" at bar ${s.startBar + 1}`).join(', ')}; keep them in the length`);
+  }
   if ((opts.bars !== undefined || opts.loop !== undefined) && next.loopEnd > next.totalBars) {
     return fail(`The loop ends at bar ${next.loopEnd} but the project has ${next.totalBars} bars; give a loop and bars that fit`);
   }

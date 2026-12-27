@@ -1112,5 +1112,21 @@
   "These drum hits need a drum track": "Ces frappes ont besoin d’une piste de batterie",
   "These notes need a synth track": "Ces notes ont besoin d’une piste de synthé",
   "This clip plays its track's patch, which cannot be copied to another track exactly": "Ce clip joue le patch de sa piste, qui ne peut pas être copié à l’identique sur une autre piste",
-  "The clip is a Grid clip now, so it keeps its notes on this track.": "Le clip est maintenant un clip Grid et garde ainsi ses notes sur cette piste."
+  "The clip is a Grid clip now, so it keeps its notes on this track.": "Le clip est maintenant un clip Grid et garde ainsi ses notes sur cette piste.",
+  "Sections": "Sections",
+  "Section {0}": "Section {0}",
+  "Section name": "Nom de la section",
+  "Add section at bar {0}": "Ajouter une section à la mesure {0}",
+  "Rename section": "Renommer la section",
+  "Remove section": "Retirer la section",
+  "Go to section": "Aller à la section",
+  "Select its bars": "Sélectionner ses mesures",
+  "Add section at the playhead": "Ajouter une section à la tête de lecture",
+  "Go to next section": "Aller à la section suivante",
+  "Go to previous section": "Aller à la section précédente",
+  "Rename section at the playhead": "Renommer la section à la tête de lecture",
+  "Remove section at the playhead": "Retirer la section à la tête de lecture",
+  "Select the bars of the section at the playhead": "Sélectionner les mesures de la section à la tête de lecture",
+  "{0}: click to play from here, right-click to rename or remove": "{0} : clic pour jouer d’ici, clic droit pour renommer ou retirer",
+  "A Section starts at bar {0}. Remove it to make the Project shorter than that.": "Une section commence à la mesure {0}. Retirez-la pour raccourcir davantage le projet."
 }

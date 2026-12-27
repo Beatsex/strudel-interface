@@ -1110,5 +1110,21 @@
   "These drum hits need a drum track": "Diese Schläge brauchen eine Drum-Spur",
   "These notes need a synth track": "Diese Noten brauchen eine Synth-Spur",
   "This clip plays its track's patch, which cannot be copied to another track exactly": "Dieser Clip spielt den Patch seiner Spur, der sich nicht genau auf eine andere Spur übertragen lässt",
-  "The clip is a Grid clip now, so it keeps its notes on this track.": "Der Clip ist jetzt ein Grid-Clip und behält so seine Noten auf dieser Spur."
+  "The clip is a Grid clip now, so it keeps its notes on this track.": "Der Clip ist jetzt ein Grid-Clip und behält so seine Noten auf dieser Spur.",
+  "Sections": "Abschnitte",
+  "Section {0}": "Abschnitt {0}",
+  "Section name": "Name des Abschnitts",
+  "Add section at bar {0}": "Abschnitt bei Takt {0} hinzufügen",
+  "Rename section": "Abschnitt umbenennen",
+  "Remove section": "Abschnitt entfernen",
+  "Go to section": "Zum Abschnitt springen",
+  "Select its bars": "Seine Takte auswählen",
+  "Add section at the playhead": "Abschnitt am Abspielkopf hinzufügen",
+  "Go to next section": "Zum nächsten Abschnitt",
+  "Go to previous section": "Zum vorherigen Abschnitt",
+  "Rename section at the playhead": "Abschnitt am Abspielkopf umbenennen",
+  "Remove section at the playhead": "Abschnitt am Abspielkopf entfernen",
+  "Select the bars of the section at the playhead": "Takte des Abschnitts am Abspielkopf auswählen",
+  "{0}: click to play from here, right-click to rename or remove": "{0}: Klick spielt ab hier, Rechtsklick benennt um oder entfernt",
+  "A Section starts at bar {0}. Remove it to make the Project shorter than that.": "Bei Takt {0} beginnt ein Abschnitt. Entferne ihn, um das Projekt kürzer zu machen."
 }
