@@ -10,6 +10,8 @@ import { useProjectStore } from '../../store/useProjectStore';
 import type { TimelineClip, Track } from '../../types/project';
 import { ClipInspectorBar } from './ClipInspectorBar';
 import { useContextMenu } from '../ContextMenu';
+import { ClipNoticeBar, CLIP_REFUSALS } from './ClipNoticeBar';
+import { copiedClip, copyClip, moveClip, pasteClip, previewMove, useClipboardStore } from '../../store/clipClipboard';
 import { clipPreview } from '../../compiler/clipPreview';
 import { timeSignature } from '../../compiler/timeSignature';
 import {
@@ -108,6 +110,7 @@ type DragState =
       trackId: string;
       clipId: string;
       startX: number;
+      startY: number;
       origStartBar: number;
       lengthBars: number;
     }
@@ -175,6 +178,15 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
 
   const [editingTrackId, setEditingTrackId] = useState<string | null>(null);
   const dragRef = useRef<DragState | null>(null);
+  // Where the dragged clip would land; the project changes only on release, so one Undo takes it back
+  const [ghost, setGhost] = useState<{ clipId: string; fromTrackId: string; trackId: string; startBar: number } | null>(null);
+  const ghostRef = useRef(ghost);
+  const showGhost = (next: typeof ghost) => {
+    ghostRef.current = next;
+    setGhost(next);
+  };
+  const lanesRef = useRef<HTMLDivElement | null>(null);
+  const mark = useClipboardStore((s) => s.mark);
   // Right button held: every clip the pointer passes over is deleted (Ctrl+Z restores)
   const erasingRef = useRef(false);
   // The contextmenu event after a delete lands on the lane the clip left: swallow it
@@ -320,7 +332,17 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
         0,
         Math.min(project.totalBars - drag.lengthBars, drag.origStartBar + deltaBars),
       );
-      updateClip(drag.trackId, drag.clipId, { startBar: nextStart });
+      const top = lanesRef.current?.getBoundingClientRect().top ?? 0;
+      const lane = Math.max(0, Math.min(project.tracks.length - 1, Math.floor((e.clientY - top) / ROW_HEIGHT)));
+      // Sideways only until the pointer has clearly left the row, and again once it is off the visible lanes
+      const view = scrollRef.current?.getBoundingClientRect();
+      const visible = scrollRef.current?.parentElement?.getBoundingClientRect();
+      const outside =
+        !view || !visible || e.clientX < view.left || e.clientX > view.right ||
+        e.clientY < Math.max(top, visible.top) || e.clientY > Math.min(top + project.tracks.length * ROW_HEIGHT, visible.bottom);
+      const trackId = outside || Math.abs(e.clientY - drag.startY) < ROW_HEIGHT / 2 ? drag.trackId : project.tracks[lane].id;
+      const moved = trackId !== drag.trackId || nextStart !== drag.origStartBar;
+      showGhost(moved ? { clipId: drag.clipId, fromTrackId: drag.trackId, trackId, startBar: nextStart } : null);
     } else if (drag.kind === 'resize') {
       const nextLen = Math.max(
         1,
@@ -361,7 +383,27 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
 
   const endPointerDrag = () => {
     dragRef.current = null;
+    const drop = ghostRef.current;
+    showGhost(null);
+    if (drop) moveClip(drop.fromTrackId, drop.clipId, drop.trackId, drop.startBar);
   };
+
+  const cancelPointerDrag = () => {
+    dragRef.current = null;
+    showGhost(null);
+  };
+
+  // Escape lets go of a dragged clip without moving it
+  useEffect(() => {
+    if (!ghost) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      cancelPointerDrag();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [ghost !== null]);
 
   const handleLaneDoubleClick = (track: Track, e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -392,6 +434,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
     const isSelected = selectedTrackId === track.id && selectedClipId === clip.id;
     const left = clip.startBar * barWidth;
     const width = Math.max(barWidth - 4, clip.lengthBars * barWidth - 4);
+    const dragged = ghost?.clipId === clip.id && ghost.fromTrackId === track.id;
 
     const gridHits = clip.grid
       ? clip.grid.kind === 'drums'
@@ -402,6 +445,9 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
     return (
       <div
         key={clip.id}
+        data-clip={clip.id}
+        // A click on a clip is not a click on its lane
+        onClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => {
           if (e.button === 2) {
             // Right button deletes at once; dragging on keeps deleting. Shift leaves it to the clip menu.
@@ -414,11 +460,13 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
           }
           if (e.button !== 0) return;
           selectClip(track.id, clip.id);
+          useClipboardStore.setState({ mark: null, notice: null });
           beginPointerDrag(e, {
             kind: 'move',
             trackId: track.id,
             clipId: clip.id,
             startX: e.clientX,
+            startY: e.clientY,
             origStartBar: clip.startBar,
             lengthBars: clip.lengthBars,
           });
@@ -448,14 +496,19 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
             { label: tr('Edit clip'), run: () => openClipEditor(track.id, clip.id) },
             ...(at === null ? [] : [{ label: tr('Split before bar {0}', at + 1), run: () => splitClipAt(track.id, clip.id, at) }]),
             { label: tr('Duplicate'), shortcut: tr('Ctrl+B'), run: () => duplicateClip(track.id, clip.id) },
+            { label: tr('Copy'), shortcut: tr('Ctrl+C'), run: () => copyClip(track.id, clip.id) },
+            { label: tr('Paste after this clip'), disabled: !copiedClip(), run: () => pasteClip(track.id, clip.startBar + clip.lengthBars) },
             { label: tr('Play from here'), run: () => strudelEngine.seek(clip.startBar - effectiveStart) },
             { label: tr('Delete'), shortcut: tr('Del'), danger: true, run: () => deleteClip(track.id, clip.id) },
           ]);
         }}
         onPointerMove={handlePointerMove}
         onPointerUp={endPointerDrag}
+        onPointerCancel={cancelPointerDrag}
         style={{
-          left: left + 2,
+          // While dragged along its own track the clip follows the pointer
+          left: (dragged && ghost.trackId === track.id ? ghost.startBar * barWidth : left) + 2,
+          opacity: dragged && ghost.trackId !== track.id ? 0.4 : undefined,
           width,
           top: 5,
           height: ROW_HEIGHT - 10,
@@ -529,6 +582,23 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
           title={tr('Drag to resize clip')}
           className="absolute right-0 top-0 bottom-0 w-2 cursor-ew-resize hover:bg-white/25 transition-colors"
         />
+      </div>
+    );
+  };
+
+  const renderGhost = (drop: NonNullable<typeof ghost>) => {
+    const clip = project.tracks.find((t) => t.id === drop.fromTrackId)?.clips.find((c) => c.id === drop.clipId);
+    const placement = previewMove(drop.fromTrackId, drop.clipId, drop.trackId, drop.startBar);
+    if (!clip || !placement) return null;
+    return (
+      <div
+        data-testid="drop-preview"
+        style={{ left: drop.startBar * barWidth + 2, width: Math.max(barWidth - 4, clip.lengthBars * barWidth - 4) }}
+        className={`absolute top-[5px] bottom-[5px] rounded-[5px] border border-dashed px-2 text-[11px] flex items-center whitespace-nowrap pointer-events-none z-20 ${
+          placement.ok ? 'border-white/60 bg-white/10 text-zinc-100' : 'border-rose-400 bg-[var(--surface-2)] text-rose-300 w-max!'
+        }`}
+      >
+        {placement.ok ? clip.name : tr(CLIP_REFUSALS[placement.reason])}
       </div>
     );
   };
@@ -832,7 +902,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
             </div>
 
             {/* Track Lanes */}
-            <div className="relative flex-1 flex flex-col">
+            <div ref={lanesRef} className="relative flex-1 flex flex-col">
               {barRange && (
                 <div
                   aria-hidden
@@ -867,7 +937,11 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                 return (
                   <div
                     key={track.id}
-                    onClick={() => selectTrack(track.id)}
+                    onClick={(e) => {
+                      selectTrack(track.id);
+                      const bar = Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left) / barWidth);
+                      useClipboardStore.setState({ mark: { trackId: track.id, bar }, notice: null });
+                    }}
                     onDoubleClick={(e) => handleLaneDoubleClick(track, e)}
                     onDragOver={(e) => {
                       if (!isSampleDrag(e) || !track.nodes.some((n) => n.type === 'drumPattern')) return;
@@ -885,6 +959,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                       const bar = Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left) / barWidth);
                       contextMenu.open(e, [
                         { label: tr('Add clip at bar {0}', bar + 1), run: () => addClip(track.id, bar, 2) },
+                        { label: tr('Paste clip at bar {0}', bar + 1), disabled: !copiedClip(), run: () => pasteClip(track.id, bar) },
                         { label: tr('Play from bar {0}', bar + 1), run: () => strudelEngine.seek(bar - effectiveStart) },
                       ]);
                     }}
@@ -905,8 +980,21 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                       />
                     ))}
 
+                    {/* The bar the keyboard pastes to */}
+                    {mark?.trackId === track.id && mark.trackId === selectedTrackId && mark.bar < project.totalBars && (
+                      <div
+                        data-testid="paste-mark"
+                        aria-hidden
+                        style={{ left: mark.bar * barWidth }}
+                        className="absolute top-[5px] bottom-[5px] w-[2px] bg-amber-400/80 pointer-events-none"
+                      />
+                    )}
+
                     {/* Clips */}
                     {track.clips.map((clip) => renderClip(track, clip))}
+
+                    {/* Where a clip from another track would land */}
+                    {ghost?.trackId === track.id && ghost.fromTrackId !== track.id && renderGhost(ghost)}
                   </div>
                 );
               })}
@@ -953,6 +1041,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
         </div>
       </div>
 
+      <ClipNoticeBar />
       {barRange && <BarRangeBar range={barRange} totalBars={project.totalBars} />}
 
       {/* Inline Clip Editor Bar when a clip is selected */}

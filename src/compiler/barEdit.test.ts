@@ -99,6 +99,18 @@ describe('editing bars on all Tracks', () => {
     }
   });
 
+  it('leaves each fade (#64) at its own end of a Clip it cuts or copies', () => {
+    const faded = clip('a', 0, 8, { fadeInBars: 1, fadeOutBars: 2 } as Partial<TimelineClip>);
+    const fades = (edit: BarEdit, from: number, to: number) => editBars(song([[faded]]), edit, { from, to }, makeId)!.tracks[0].clips
+      .sort((a, b) => a.startBar - b.startBar)
+      .map((c) => { const f = c as { fadeInBars?: number; fadeOutBars?: number }; return [f.fadeInBars ?? 0, f.fadeOutBars ?? 0]; });
+    expect(fades('insert', 4, 5)).toEqual([[1, 0], [0, 2]]);
+    expect(fades('delete', 3, 5)).toEqual([[1, 0], [0, 2]]);
+    // The copied stretch is from the middle: no fade in it
+    expect(fades('duplicate', 3, 5)).toEqual([[1, 0], [0, 0], [0, 0], [0, 2]]);
+    expect(fades('duplicate', 0, 8)).toEqual([[1, 2], [1, 2]]);
+  });
+
   it('moves later Clips and the song length, and splits at the edges', () => {
     const before = song([[clip('a', 0, 4), clip('b', 6, 2)]]);
     const spans = (p: ProjectDocument) => p.tracks[0].clips.map((c) => [c.startBar, c.lengthBars]).sort((a, b) => a[0] - b[0]);
