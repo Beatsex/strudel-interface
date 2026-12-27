@@ -1,8 +1,12 @@
 import { create } from 'zustand';
+import { compileProject } from '../compiler/compileProject';
+import { liveParams } from '../engine/liveParams';
 import { strudelEngine } from '../engine/strudelEngine';
 import { tr } from '../i18n';
 import { sectionsOf, type Section } from '../types/project';
-import { commitProject } from './history';
+import { selectBars } from './barRange';
+import { commitProject, unrecorded } from './history';
+import { useLiveStore } from './useLiveStore';
 import { makeId, useProjectStore } from './useProjectStore';
 
 /** Which Section's name is being typed. View state: not part of the Project or its history. */
@@ -56,15 +60,22 @@ export function removeSection(id: string) {
 }
 
 /** Moves playback to the Section's first bar. A loop that does not reach there is switched off, or playback could not. */
-export function jumpToSection({ startBar }: Section) {
+export async function jumpToSection({ startBar }: Section) {
   const { loopEnabled, loopStart, loopEnd, totalBars } = project();
+  window.dispatchEvent(new CustomEvent<number>(SHOW_BAR_EVENT, { detail: startBar }));
   if (loopEnabled && (startBar < loopStart || startBar >= loopEnd)) {
-    useProjectStore.getState().toggleLoop();
-    // The app passes the new length on only after it has rendered, too late for the jump
+    // Listening elsewhere is no edit to take back
+    unrecorded(() => useProjectStore.getState().toggleLoop());
+    // The app passes the new length and code on only after it has rendered. Seeking before that would, for a moment,
+    // play the loop's first bars. Live mode plays other code, which the loop does not cut.
     strudelEngine.setLoopLength(totalBars);
+    if (!useLiveStore.getState().enabled) {
+      const { runtimeCode, runtimeClips } = compileProject(project());
+      liveParams.syncFromProject(project());
+      await strudelEngine.hotSwap({ code: runtimeCode, clips: runtimeClips });
+    }
   }
   strudelEngine.seek(startBar - (project().loopEnabled ? project().loopStart : 0));
-  window.dispatchEvent(new CustomEvent<number>(SHOW_BAR_EVENT, { detail: startBar }));
 }
 
 export function addSectionAtPlayhead() {
@@ -74,14 +85,14 @@ export function addSectionAtPlayhead() {
 export function goToNextSection() {
   const bar = playheadBar();
   const next = sectionsOf(project()).find((s) => s.startBar > bar);
-  if (next) jumpToSection(next);
+  if (next) void jumpToSection(next);
 }
 
 /** Like "Back one bar": first to the start of the Section that is playing, unless it has only just begun. */
 export function goToPreviousSection() {
   const bar = playheadBar() - 0.25;
   const previous = sectionsOf(project()).filter((s) => s.startBar < bar).at(-1);
-  if (previous) jumpToSection(previous);
+  if (previous) void jumpToSection(previous);
 }
 
 export function renameSectionAtPlayhead() {
@@ -92,4 +103,16 @@ export function renameSectionAtPlayhead() {
 export function removeSectionAtPlayhead() {
   const section = sectionAtPlayhead();
   if (section) removeSection(section.id);
+}
+
+/** Selects the bars of a Section, up to where the next one starts, to duplicate or delete them. */
+export function selectSectionBars({ id }: Section) {
+  const sections = sectionsOf(project());
+  const i = sections.findIndex((s) => s.id === id);
+  if (i >= 0) selectBars({ from: sections[i].startBar, to: sections[i + 1]?.startBar ?? project().totalBars });
+}
+
+export function selectSectionBarsAtPlayhead() {
+  const section = sectionAtPlayhead();
+  if (section) selectSectionBars(section);
 }

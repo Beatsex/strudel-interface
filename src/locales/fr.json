@@ -1106,6 +1106,7 @@
   "Go to previous section": "Aller à la section précédente",
   "Rename section at the playhead": "Renommer la section à la tête de lecture",
   "Remove section at the playhead": "Retirer la section à la tête de lecture",
-  "{0}: click to play from here, double-click to rename, right-click for more": "{0} : clic pour jouer d’ici, double-clic pour renommer, clic droit pour plus",
+  "Select the bars of the section at the playhead": "Sélectionner les mesures de la section à la tête de lecture",
+  "{0}: click to play from here, right-click to rename or remove": "{0} : clic pour jouer d’ici, clic droit pour renommer ou retirer",
   "A Section starts at bar {0}. Remove it to make the Project shorter than that.": "Une section commence à la mesure {0}. Retirez-la pour raccourcir davantage le projet."
 }

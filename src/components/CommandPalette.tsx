@@ -18,7 +18,7 @@ import { NODE_TEMPLATES, type PatchNodeType } from '../types/project';
 import { TIMELINE_ZOOM_EVENT, type TimelineZoomAction } from './Timeline/timelineZoom';
 import { tr, trMessage } from '../i18n';
 import { editSelectedBars } from '../store/barRange';
-import { addSectionAtPlayhead, goToNextSection, goToPreviousSection, removeSectionAtPlayhead, renameSectionAtPlayhead } from '../store/sections';
+import { addSectionAtPlayhead, goToNextSection, goToPreviousSection, removeSectionAtPlayhead, renameSectionAtPlayhead, selectSectionBarsAtPlayhead } from '../store/sections';
 import { confirmCode } from '../platform/confirmCode';
 
 interface CommandPaletteProps {
@@ -99,6 +99,7 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
     { id: 'section.next', group: tr('Sections'), label: tr('Go to next section'), run: goToNextSection },
     { id: 'section.prev', group: tr('Sections'), label: tr('Go to previous section'), run: goToPreviousSection },
     { id: 'section.rename', group: tr('Sections'), label: tr('Rename section at the playhead'), run: renameSectionAtPlayhead },
+    { id: 'section.select', group: tr('Sections'), label: tr('Select the bars of the section at the playhead'), run: selectSectionBarsAtPlayhead },
     { id: 'section.remove', group: tr('Sections'), label: tr('Remove section at the playhead'), run: removeSectionAtPlayhead },
     {
       id: 'clip.delete',

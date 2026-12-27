@@ -644,10 +644,14 @@ export function sectionsOf(project: Pick<ProjectDocument, 'sections' | 'totalBar
   const given: unknown = project.sections;
   if (!Array.isArray(given)) return [];
   const byBar = new Map<number, Section>();
+  // Renaming and removing go by id, so a file must not give two Sections the same one
+  const ids = new Set<string>();
   for (const s of given as Partial<Record<keyof Section, unknown>>[]) {
     const { id, name, startBar } = s ?? {};
     if (typeof id !== 'string' || typeof name !== 'string' || typeof startBar !== 'number') continue;
-    if (Number.isInteger(startBar) && startBar >= 0 && startBar < project.totalBars) byBar.set(startBar, { id, name, startBar });
+    if (ids.has(id) || !Number.isInteger(startBar) || startBar < 0 || startBar >= project.totalBars) continue;
+    ids.add(id);
+    byBar.set(startBar, { id, name, startBar });
   }
   return [...byBar.values()].sort((a, b) => a.startBar - b.startBar);
 }

@@ -58,6 +58,13 @@ function restore(step: Step) {
   publish();
 }
 
+/** Runs a change that is no edit of its own: no undo step, and Redo keeps what it had. */
+export function unrecorded(change: () => void) {
+  restoring = true;
+  change();
+  restoring = false;
+}
+
 /** Replaces the content of the open project, as an undo step of its own. */
 export function commitProject(project: ProjectDocument) {
   const { openId, snapshots } = useProjectStore.getState();

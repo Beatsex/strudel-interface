@@ -1,7 +1,6 @@
 import React, { useRef } from 'react';
 import type { ContextMenuItem } from '../ContextMenu';
-import { SECTION_NAME_LENGTH, jumpToSection, removeSection, renameSection, startRenaming, useSectionStore } from '../../store/sections';
-import { selectBars } from '../../store/barRange';
+import { SECTION_NAME_LENGTH, jumpToSection, removeSection, renameSection, selectSectionBars, startRenaming, useSectionStore } from '../../store/sections';
 import type { Section } from '../../types/project';
 import { tr } from '../../i18n';
 
@@ -59,20 +58,19 @@ export const SectionStrip: React.FC<{
             ) : (
               <button
                 type="button"
-                onClick={() => jumpToSection(section)}
-                onDoubleClick={() => startRenaming(section.id)}
+                onClick={() => void jumpToSection(section)}
                 onKeyDown={(e) => {
                   if (e.key === 'F2') startRenaming(section.id);
                 }}
                 onContextMenu={(e) =>
                   openMenu(e, [
-                    { label: tr('Go to section'), run: () => jumpToSection(section) },
+                    { label: tr('Go to section'), run: () => void jumpToSection(section) },
                     { label: tr('Rename section'), run: () => startRenaming(section.id) },
-                    { label: tr('Select its bars'), run: () => selectBars({ from: section.startBar, to: end }) },
+                    { label: tr('Select its bars'), run: () => selectSectionBars(section) },
                     { label: tr('Remove section'), danger: true, run: () => removeSection(section.id) },
                   ])
                 }
-                title={tr('{0}: click to play from here, double-click to rename, right-click for more', section.name)}
+                title={tr('{0}: click to play from here, right-click to rename or remove', section.name)}
                 className="w-full h-full block truncate text-left px-1.5 rounded-sm border-l-2 border-zinc-300 bg-[var(--surface-3)] text-[11px] leading-[18px] font-semibold text-zinc-100 hover:text-white hover:bg-white/15 cursor-pointer"
               >
                 {section.name}

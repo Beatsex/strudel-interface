@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { contentEnd, sectionsOf, type ProjectDocument } from '../types/project';
+import { projectSet } from '../agent/core/operations';
 import { PRESET_PROJECTS } from '../store/presets';
 import { editBars, type BarEdit } from './barEdit';
 import { compileProject } from './compileProject';
@@ -62,6 +63,17 @@ describe('Sections in a Project', () => {
     const junk = [null, 3, { id: 'a', name: 5, startBar: 1 }, { id: 'b', name: 'B', startBar: 1.5 }, { id: 'c', name: 'C', startBar: 99 }, { id: 'd', name: 'D', startBar: 2 }];
     expect(sectionsOf({ totalBars: 8, sections: junk as never })).toEqual([{ id: 'd', name: 'D', startBar: 2 }]);
     expect(sectionsOf({ totalBars: 8, sections: 'Intro' as never })).toEqual([]);
+  });
+
+  it('never share an id', () => {
+    const twice = [{ id: 'a', name: 'A', startBar: 0 }, { id: 'a', name: 'B', startBar: 4 }];
+    expect(sectionsOf({ totalBars: 8, sections: twice })).toHaveLength(1);
+  });
+
+  it('are not dropped by shortening the song through an agent', () => {
+    const p = { ...project({ Outro: 10 }), tracks: [] };
+    expect(projectSet(p, { bars: 8, loop: '1-8' }).result.ok).toBe(false);
+    expect(projectSet(p, { bars: 11, loop: '1-8' }).result.ok).toBe(true);
   });
 
   it('keep the song from being shortened past their start', () => {

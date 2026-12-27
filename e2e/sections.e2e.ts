@@ -32,6 +32,10 @@ test('sections are added on the ruler, renamed, moved with bars, jumped to and k
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(async () => (await chorus.boundingBox())!.x).toBe(before);
 
+  // Renaming goes through the menu, and jumping leaves Redo alone
+  await chorus.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Rename section' }).click();
+  await page.getByRole('textbox', { name: 'Section name' }).press('Escape');
   await chorus.click();
   await expect(page.getByTestId('playhead')).toHaveCSS('transform', /matrix/);
   const needle = (await page.getByTestId('playhead').boundingBox())!.x;

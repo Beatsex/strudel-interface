@@ -1104,6 +1104,7 @@
   "Go to previous section": "Zum vorherigen Abschnitt",
   "Rename section at the playhead": "Abschnitt am Abspielkopf umbenennen",
   "Remove section at the playhead": "Abschnitt am Abspielkopf entfernen",
-  "{0}: click to play from here, double-click to rename, right-click for more": "{0}: Klick spielt ab hier, Doppelklick benennt um, Rechtsklick zeigt mehr",
+  "Select the bars of the section at the playhead": "Takte des Abschnitts am Abspielkopf auswählen",
+  "{0}: click to play from here, right-click to rename or remove": "{0}: Klick spielt ab hier, Rechtsklick benennt um oder entfernt",
   "A Section starts at bar {0}. Remove it to make the Project shorter than that.": "Bei Takt {0} beginnt ein Abschnitt. Entferne ihn, um das Projekt kürzer zu machen."
 }
