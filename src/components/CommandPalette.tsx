@@ -16,6 +16,7 @@ import { useProjectStore } from '../store/useProjectStore';
 import { useViewStore } from '../store/useViewStore';
 import { NODE_TEMPLATES, type PatchNodeType } from '../types/project';
 import { TIMELINE_ZOOM_EVENT, type TimelineZoomAction } from './Timeline/timelineZoom';
+import { copiedClip, copyClip, pasteAtCursor } from '../store/clipClipboard';
 import { tr, trMessage } from '../i18n';
 import { confirmCode } from '../platform/confirmCode';
 
@@ -31,6 +32,11 @@ export const OPEN_PALETTE_EVENT = 'patchcycle:open-command-palette';
 
 /** The fade fields are in the bar of the selected Clip; without one there is nothing to fade. */
 const focusFade = (id: string) => setTimeout(() => document.querySelector<HTMLInputElement>(`#${id}`)?.select());
+
+const selectedClipExists = () => {
+  const { project, selectedTrackId, selectedClipId } = useProjectStore.getState();
+  return Boolean(project.tracks.find((t) => t.id === selectedTrackId)?.clips.some((c) => c.id === selectedClipId));
+};
 
 function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Command[] {
   // Read state at run time so the list does not need to rebuild on every store change.
@@ -81,6 +87,23 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
         const { selectedTrackId, selectedClipId, updateClip } = s();
         if (selectedClipId) updateClip(selectedTrackId, selectedClipId, { fadeInBars: undefined, fadeOutBars: undefined });
       },
+    },
+    {
+      id: 'clip.copy',
+      group: tr('Clip'),
+      label: tr('Copy selected clip'),
+      shortcut: 'Mod+C',
+      // Text marked on the page keeps the browser's own copy
+      when: () => selectedClipExists() && !window.getSelection()?.toString(),
+      run: () => copyClip(s().selectedTrackId, s().selectedClipId!),
+    },
+    {
+      id: 'clip.paste',
+      group: tr('Clip'),
+      label: tr('Paste clip'),
+      shortcut: 'Mod+V',
+      when: () => copiedClip() !== null,
+      run: pasteAtCursor,
     },
     {
       id: 'clip.delete',
@@ -194,7 +217,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isPlaying, onPla
       const cmd = commands.find((c) =>
         [c.shortcut, ...(c.keys ?? [])].some((k) => k && matchesShortcut(e, k)),
       );
-      if (!cmd || (e.defaultPrevented && !cmd.evenIfHandled)) return;
+      if (!cmd || (e.defaultPrevented && !cmd.evenIfHandled) || cmd.when?.() === false) return;
       e.preventDefault();
       cmd.run();
     };

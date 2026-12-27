@@ -1107,5 +1107,17 @@
   "Remove fades": "Quitar fundidos",
   "Fade in selected clip": "Fundido de entrada del clip seleccionado",
   "Fade out selected clip": "Fundido de salida del clip seleccionado",
-  "Type a number, 0 removes it": "Escribe un número; 0 lo quita"
+  "Type a number, 0 removes it": "Escribe un número; 0 lo quita",
+  "Ctrl+C": "Ctrl+C",
+  "Paste after this clip": "Pegar después de este clip",
+  "Paste clip at bar {0}": "Pegar clip en el compás {0}",
+  "Copy selected clip": "Copiar el clip seleccionado",
+  "Paste clip": "Pegar clip",
+  "Not enough bars left for this clip": "No quedan compases suficientes para este clip",
+  "Another clip is already on these bars": "Ya hay otro clip en estos compases",
+  "This track has no sound source for the clip": "Esta pista no tiene una fuente de sonido para el clip",
+  "These drum hits need a drum track": "Estos golpes necesitan una pista de batería",
+  "These notes need a synth track": "Estas notas necesitan una pista de sintetizador",
+  "This clip plays its track's patch, which cannot be copied to another track exactly": "Este clip toca el patch de su pista, que no se puede copiar exactamente a otra pista",
+  "The clip is a Grid clip now, so it keeps its notes on this track.": "El clip ahora es un clip Grid, así conserva sus notas en esta pista."
 }
