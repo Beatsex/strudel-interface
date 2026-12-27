@@ -483,7 +483,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
             </thead>
             <tbody>
               {/* A split Clip lists what has started by its end, also from before it */}
-              {(clip.regions ?? []).filter((r) => !clip.cut || r.at < clip.cut.from + clip.lengthBars).map((r, i) => (
+              {(clip.regions ?? []).filter((r) => !clip.cut || r.at < patternBar(clip, clip.startBar) + clip.lengthBars).map((r, i) => (
                 <tr key={i}>
                   <td className="font-mono">{r.sample}</td>
                   <td>{(Math.max(clip.cut ? clip.startBar : 0, clip.startBar + r.at - patternBar(clip, clip.startBar)) + 1).toFixed(2)}</td>

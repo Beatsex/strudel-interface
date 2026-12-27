@@ -57,7 +57,10 @@ type Faded = TimelineClip & { fadeInBars?: number; fadeOutBars?: number };
 export function splitClip(clip: TimelineClip, atBar: number, newId: string): [TimelineClip, TimelineClip] | null {
   const first = atBar - clip.startBar;
   if (!Number.isInteger(first) || first < 1 || first > clip.lengthBars - 1) return null;
-  const { from, of } = cutOf(clip) ?? { from: 0, of: clip.lengthBars };
+  const read = cutOf(clip) ?? { from: 0, of: clip.lengthBars };
+  const { from } = read;
+  // A recording of audio can be longer than the loop it repeats, and its halves have to keep repeating that loop
+  const of = clip.mode === 'audio' && clip.offsetBars !== undefined && clip.cut ? audioBars(clip) : read.of;
   const left: Faded = { ...clip, lengthBars: first, cut: { from, of } };
   const right: Faded = { ...clip, id: newId, startBar: atBar, lengthBars: clip.lengthBars - first, cut: { from: from + first, of } };
   delete left.fadeOutBars;

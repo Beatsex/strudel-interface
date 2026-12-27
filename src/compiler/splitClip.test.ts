@@ -121,6 +121,14 @@ describe('splitting a Clip', () => {
     }
   });
 
+  it('keeps a recording of a short audio loop repeating it after a split', async () => {
+    const before = song([clip('a', 0, 8, { ...audio, offsetBars: 1, cut: { from: 0, of: 2 } })]);
+    const after = split(before, 'a', 3);
+    expect(compileProject(after).runtimeCode).toBe(compileProject(before).runtimeCode);
+    const tail = { ...after, tracks: after.tracks.map((t) => ({ ...t, clips: t.clips.filter((c) => c.id !== 'a') })) };
+    expect(await heard(tail, 8)).toEqual((await heard(before, 8)).filter((n) => Number(n.split(' ')[0]) >= 3));
+  });
+
   it('only cuts at a bar line inside the Clip', () => {
     const c = clip('a', 2, 4, {});
     for (const at of [1, 2, 6, 3.5, NaN]) expect(splitClip(c, at, 'b')).toBeNull();
