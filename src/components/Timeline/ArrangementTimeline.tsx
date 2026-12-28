@@ -42,7 +42,7 @@ import { clipFades } from '../../compiler/fades';
 import { tr } from '../../i18n';
 import { lanesOf } from '../../compiler/automation';
 import { toggleLane, useAutomationView } from '../../store/automation';
-import { AutomationHeader, AutomationLane, LANE_HEIGHT } from './AutomationLane';
+import { AutomationHeader, AutomationLane, LANE_HEIGHT, shownTarget } from './AutomationLane';
 
 const ZOOM_STORAGE_KEY = 'patchcycle.timelineZoom.v1';
 /** Wheel delta collected before one zoom step: a mouse notch (~100) steps at once, a trackpad pinch needs a few events. */
@@ -683,7 +683,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
           {/* Track headers */}
           {project.tracks.map((track) => {
             const isSelected = track.id === selectedTrackId;
-            const lane = openLanes[track.id];
+            const lane = openLanes[track.id] && shownTarget(track, openLanes[track.id]);
             const isDimmed = hasSolo ? !track.mixer.solo : track.mixer.muted;
 
             return (
@@ -979,7 +979,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
 
               {project.tracks.map((track) => {
                 const isSelected = track.id === selectedTrackId;
-                const lane = openLanes[track.id];
+                const lane = openLanes[track.id] && shownTarget(track, openLanes[track.id]);
                 return (
                   <React.Fragment key={track.id}>
                   <div

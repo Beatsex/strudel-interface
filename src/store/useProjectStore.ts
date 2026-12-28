@@ -25,6 +25,7 @@ import {
   MAX_BARS,
 } from '../types/project';
 import { gridFromClip } from '../compiler/seedGrid';
+import { carryAutomation } from '../compiler/automation';
 import { syncLinked } from '../compiler/linkedClips';
 import { splitBarForPlayhead, splitClip } from '../compiler/splitClip';
 import type { TimeSignature } from '../compiler/timeSignature';
@@ -508,7 +509,10 @@ export const useProjectStore = create<ProjectStoreState>((rawSet, get, api) => {
           ...state.project,
           tracks: state.project.tracks.map((t) =>
             t.id === trackId
-              ? { ...t, clips: [...t.clips.map((c) => (linked && c.id === clipId ? { ...c, linkId: copy.linkId } : c)), copy] }
+              ? carryAutomation(
+                  { ...t, clips: [...t.clips.map((c) => (linked && c.id === clipId ? { ...c, linkId: copy.linkId } : c)), copy] },
+                  t, clip.startBar, copy.lengthBars, copy.startBar,
+                )
               : t,
           ),
         },
