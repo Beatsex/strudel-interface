@@ -1235,5 +1235,11 @@
   "Downwards": "Hacia abajo",
   "No strum": "Sin rasgueo",
   "Strum": "Rasguear",
-  "Let the notes of a chord start one after the other; it only stays when you keep it": "Hace que las notas de un acorde empiecen una tras otra; solo se queda si lo conservas"
+  "Let the notes of a chord start one after the other; it only stays when you keep it": "Hace que las notas de un acorde empiecen una tras otra; solo se queda si lo conservas",
+  "Duplicate linked": "Duplicar enlazado",
+  "Make unique": "Hacer independiente",
+  "Linked clip": "Clip enlazado",
+  "Duplicate linked: editing one edits both": "Duplicar enlazado: al editar uno se editan los dos",
+  "Duplicate selected clip linked": "Duplicar enlazado el clip seleccionado",
+  "Make selected clip unique": "Hacer independiente el clip seleccionado"
 }
