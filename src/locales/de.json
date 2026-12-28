@@ -1148,5 +1148,21 @@
   "Loop range, mute and solo ignored. The files do not add up exactly to the mix: each passes the limiter on its own, and sidechain ducking and shared effects can differ.": "Loop-Bereich, Mute und Solo ignoriert. Die Dateien ergeben zusammen nicht exakt den Mix: Jede läuft einzeln durch den Limiter, und Sidechain-Ducking und gemeinsame Effekte können abweichen.",
   "Notes and drum hits of the loop range, with tempo and time signature. Sounds and effects are not included.": "Noten und Drum-Schläge des Loop-Bereichs, mit Tempo und Taktart. Klänge und Effekte sind nicht enthalten.",
   "{0} hits of samples without a note or drum name are not in the MIDI file": "{0} Sample-Schläge ohne Note oder Drum-Namen fehlen in der MIDI-Datei",
-  "Export failed: {0}": "Export fehlgeschlagen: {0}"
+  "Export failed: {0}": "Export fehlgeschlagen: {0}",
+  "Change": "Ändern",
+  "Selected notes": "Ausgewählte Noten",
+  "All notes": "Alle Noten",
+  "Flip upside down": "Auf den Kopf stellen",
+  "Double speed": "Doppeltes Tempo",
+  "Half speed": "Halbes Tempo",
+  "Legato": "Legato",
+  "Fit to scale": "An Tonleiter anpassen",
+  "Notes": "Noten",
+  "Open a melody in the piano roll first": "Öffne zuerst eine Melodie in der Piano Roll",
+  "Not enough bars: notes would end after the Clip. Make the Grid longer or select fewer notes": "Nicht genug Takte: Noten würden nach dem Clip enden. Verlängere das Raster oder wähle weniger Noten",
+  "The notes would get shorter than one step": "Die Noten würden kürzer als ein Schritt",
+  "Notes of the same pitch would overlap. Select more or fewer notes": "Noten derselben Tonhöhe würden sich überlappen. Wähle mehr oder weniger Noten",
+  "Pick a scale next to Scale first": "Wähle zuerst eine Tonleiter bei „Tonleiter“",
+  "{0} notes were shortened at a bar line": "{0} Noten wurden an einer Taktgrenze gekürzt",
+  "{0} notes now sounded the same and were merged": "{0} Noten klangen nun gleich und wurden zusammengeführt"
 }

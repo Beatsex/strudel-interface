@@ -1172,5 +1172,21 @@
   "Loop range, mute and solo ignored. The files do not add up exactly to the mix: each passes the limiter on its own, and sidechain ducking and shared effects can differ.": "Rango del bucle, sin contar silencio ni solo. Los archivos no suman exactamente la mezcla: cada uno pasa por el limitador por separado, y el sidechain y los efectos compartidos pueden variar.",
   "Notes and drum hits of the loop range, with tempo and time signature. Sounds and effects are not included.": "Notas y golpes de batería del rango del bucle, con tempo y compás. No incluye sonidos ni efectos.",
   "{0} hits of samples without a note or drum name are not in the MIDI file": "{0} golpes de samples sin nota ni nombre de batería no están en el archivo MIDI",
-  "Export failed: {0}": "La exportación ha fallado: {0}"
+  "Export failed: {0}": "La exportación ha fallado: {0}",
+  "Change": "Cambiar",
+  "Selected notes": "Notas seleccionadas",
+  "All notes": "Todas las notas",
+  "Flip upside down": "Voltear",
+  "Double speed": "Doble velocidad",
+  "Half speed": "Media velocidad",
+  "Legato": "Legato",
+  "Fit to scale": "Ajustar a la escala",
+  "Notes": "Notas",
+  "Open a melody in the piano roll first": "Abre primero una melodía en el piano roll",
+  "Not enough bars: notes would end after the Clip. Make the Grid longer or select fewer notes": "No hay compases suficientes: las notas terminarían después del clip. Alarga la rejilla o selecciona menos notas",
+  "The notes would get shorter than one step": "Las notas quedarían más cortas que un paso",
+  "Notes of the same pitch would overlap. Select more or fewer notes": "Las notas de la misma altura se solaparían. Selecciona más o menos notas",
+  "Pick a scale next to Scale first": "Elige primero una escala junto a «Escala»",
+  "{0} notes were shortened at a bar line": "{0} notas se han acortado en una línea de compás",
+  "{0} notes now sounded the same and were merged": "{0} notas sonaban igual y se han unido"
 }
