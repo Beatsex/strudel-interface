@@ -1,6 +1,8 @@
+import { toggleKeyboard, toggleNoteRecording } from '../store/useKeyboardStore';
 import { tapTempo } from '../store/tapTempo';
 import { useHintStore } from '../store/useHintStore';
 import { STEP_EDIT_EVENT } from '../compiler/lane';
+import { ROLL_EVENT, ROLL_LABELS } from '../compiler/roll';
 import { NOTE_TOOL_EVENT, NOTE_TOOLS } from '../compiler/noteTools';
 import { runExport } from './ExportMenu';
 import { importSong } from '../store/localSamples';
@@ -64,6 +66,16 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
     { id: 'transport.back', group: tr('Transport'), label: tr('Back one bar'), shortcut: 'ArrowLeft', run: () => strudelEngine.stepBar(-1) },
     { id: 'transport.forward', group: tr('Transport'), label: tr('Forward one bar'), shortcut: 'ArrowRight', run: () => strudelEngine.stepBar(1) },
     { id: 'transport.loop', group: tr('Transport'), label: tr('Toggle loop range'), shortcut: 'L', run: () => s().toggleLoop() },
+    { id: 'keyboard.toggle', group: tr('Transport'), label: tr('Play with the keyboard'), shortcut: 'Shift+K', run: () => toggleKeyboard() },
+    {
+      id: 'keyboard.record',
+      group: tr('Transport'),
+      label: tr('Record notes'),
+      run: () => {
+        toggleKeyboard(true);
+        toggleNoteRecording(() => void onPlay());
+      },
+    },
     { id: 'transport.tap', group: tr('Transport'), label: tr('Tap tempo'), shortcut: 'T', run: () => tapTempo() },
     { id: 'view.patch', group: tr('View'), label: tr('Show patcher'), shortcut: '1', run: () => s().setBottomTab('patch') },
     { id: 'view.clip', group: tr('View'), label: tr('Show clip editor'), shortcut: '2', run: () => s().setBottomTab('clip') },
@@ -111,6 +123,18 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
       run: () => {
         const event = new CustomEvent(NOTE_TOOL_EVENT, { detail: t.id, cancelable: true });
         if (window.dispatchEvent(event)) useHintStore.getState().setHint({ label: tr(t.label), shortcut: tr('Open a melody in the piano roll first'), tone: 'warn' });
+      },
+    })),
+    ...Object.entries(ROLL_LABELS).map(([roll, label]) => ({
+      id: `roll.${roll}`,
+      group: tr('Notes'),
+      label: tr(label),
+      run: () => {
+        s().setBottomTab('clip');
+        // The editor may only just have opened
+        setTimeout(() => {
+          if (window.dispatchEvent(new CustomEvent(ROLL_EVENT, { detail: roll, cancelable: true }))) useHintStore.getState().setHint({ label: tr(label), shortcut: tr('Open a fitting Grid Clip first'), tone: 'warn' });
+        });
       },
     })),
     ...([['loudness', 'Set loudness per step'], ['rolls', 'Set rolls per step']] as const).map(([mode, label]) => ({

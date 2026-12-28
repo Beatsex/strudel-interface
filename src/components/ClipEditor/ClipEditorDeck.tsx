@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CopyPlus, FileCode2, Ghost, Grid3X3, Plus } from 'lucide-react';
+import { CopyPlus, Dices, FileCode2, Ghost, Grid3X3, Plus } from 'lucide-react';
 import { compileGridToMini } from '../../compiler/compileGrid';
 import { duplicateLaneBar, isTunedLane } from '../../compiler/lane';
 import { gridResolution, stepAt } from '../../compiler/resolution';
 import { gridFromClip } from '../../compiler/seedGrid';
+import { isRoll, ROLL_EVENT, ROLL_LABELS, ROLLS, rollGrid } from '../../compiler/roll';
 import { VARIATIONS, varyGrid, type Variation } from '../../compiler/variations';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { makeId, useProjectStore } from '../../store/useProjectStore';
@@ -76,6 +77,14 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
   const effectiveStart = project.loopEnabled ? project.loopStart : 0;
 
   const variationRef = useRef<HTMLSelectElement>(null);
+  const rollRef = useRef<((kind: string) => boolean) | null>(null);
+  useEffect(() => {
+    const onRoll = (e: Event) => {
+      if (rollRef.current?.((e as CustomEvent<string>).detail)) e.preventDefault();
+    };
+    window.addEventListener(ROLL_EVENT, onRoll);
+    return () => window.removeEventListener(ROLL_EVENT, onRoll);
+  }, []);
   const dropVariation = () => useVariationStore.setState({ preview: null });
   // Leaving the Clip or changing its Grid (also by undo) ends the try-out
   useEffect(() => dropVariation, [clip?.id, ownGrid]);
@@ -194,6 +203,20 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
       preview: { trackId: track.id, clipId: clip.id, kind: picked, base: ownGrid, grid: varyGrid(ownGrid, picked, makeId) },
     });
   };
+
+  const handleRoll = (kind: string) => {
+    if (!isRoll(kind) || !ownGrid) return dropVariation();
+    useVariationStore.setState({
+      preview: { trackId: track.id, clipId: clip.id, kind, base: ownGrid, grid: rollGrid(ownGrid, kind, useVariationStore.getState().scale, makeId) },
+    });
+  };
+  rollRef.current = (kind) => {
+    // Only a kind that fits the Grid in the editor
+    if (!ownGrid || !(ROLLS[ownGrid.kind] as readonly string[]).includes(kind)) return false;
+    handleRoll(kind);
+    return true;
+  };
+  const rolled = variation && isRoll(variation.kind) ? variation.kind : null;
 
   /** Ends the try-out; the button pressed goes away, so keyboard focus moves to the picker. */
   const handleDecideVariation = (keep: boolean) => {
@@ -377,7 +400,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
                 ref={variationRef}
                 aria-label={tr('Variation')}
                 title={tr('Try a variation of this Grid; it only stays when you keep it')}
-                value={variation?.kind ?? ''}
+                value={variation && !rolled ? variation.kind : ''}
                 onChange={(e) => handlePickVariation(e.target.value)}
                 className={`studio-well border rounded px-1.5 py-0.5 text-[11px] font-medium cursor-pointer focus:outline-none focus:border-amber-400/70 ${
                   variation ? 'border-amber-400/70 text-amber-300' : 'border-white/12 text-zinc-200'
@@ -388,8 +411,28 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
                   <option key={v} value={v} className="bg-[var(--surface-2)] text-zinc-200">{tr(VARIATION_LABELS[v])}</option>
                 ))}
               </select>
+              <select
+                id="roll-select"
+                aria-label={tr('Roll the dice')}
+                title={ownGrid?.kind === 'drums' ? tr('Roll a new drum beat; it only stays when you keep it') : tr('Roll new notes in the scale picked next to Scale, or C minor; they only stay when you keep them')}
+                value={rolled ?? ''}
+                onChange={(e) => handleRoll(e.target.value)}
+                className={`studio-well border rounded px-1.5 py-0.5 text-[11px] font-medium cursor-pointer focus:outline-none focus:border-amber-400/70 ${
+                  rolled ? 'border-amber-400/70 text-amber-300' : 'border-white/12 text-zinc-200'
+                }`}
+              >
+                <option value="" className="bg-[var(--surface-2)] text-zinc-200">{rolled ? tr('Original') : tr('Roll the dice')}</option>
+                {(ownGrid ? ROLLS[ownGrid.kind] : []).map((r) => (
+                  <option key={r} value={r} className="bg-[var(--surface-2)] text-zinc-200">{tr(ROLL_LABELS[r])}</option>
+                ))}
+              </select>
+              {rolled && (
+                <button type="button" onClick={() => handleRoll(rolled)} title={tr('Roll again')} aria-label={tr('Roll again')} className="studio-btn px-1.5 py-1 rounded text-zinc-200 cursor-pointer">
+                  <Dices className="w-3.5 h-3.5 text-amber-400" />
+                </button>
+              )}
               {variation ? (
-                <>
+                <span className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => handleDecideVariation(true)}
@@ -400,7 +443,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
                   <button type="button" onClick={() => handleDecideVariation(false)} className="studio-btn px-2 py-0.5 rounded text-[11px] font-medium text-zinc-200 cursor-pointer">
                     {tr('Cancel')}
                   </button>
-                </>
+                </span>
               ) : (
                 <button
                   type="button"
