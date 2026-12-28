@@ -1,4 +1,5 @@
 import { MAX_BARS, sectionsOf, type ProjectDocument, type Section, type TimelineClip, type Track } from '../types/project';
+import { editPoints, lanesOf } from './automation';
 import { splitClip } from './splitClip';
 
 /** Insert empty bars before the range, take the range out, or play it a second time right after itself. */
@@ -34,6 +35,13 @@ function cutAt(clips: TimelineClip[], bar: number, makeId: MakeId): TimelineClip
 }
 
 const shift = <T extends { startBar: number }>(c: T, from: number, by: number): T => (c.startBar >= from ? { ...c, startBar: c.startBar + by } : c);
+
+/** Automation belongs to the bars, so it moves with them. */
+function editAutomation(track: Track, edit: BarEdit, { from, to }: BarRange): Track {
+  const lanes = lanesOf(track);
+  if (!lanes.length) return track;
+  return { ...track, automation: Object.fromEntries(lanes.map(([target, points]) => [target, editPoints(points, edit, from, to)])) };
+}
 
 function editTrack(track: Track, edit: BarEdit, { from, to }: BarRange, makeId: MakeId): Track {
   const length = to - from;
@@ -112,7 +120,7 @@ export function editBars(project: ProjectDocument, edit: BarEdit, range: BarRang
     ...project,
     totalBars,
     ...moveLoop(project, edit, range, totalBars),
-    tracks: project.tracks.map((t) => editTrack(t, edit, range, makeId)),
+    tracks: project.tracks.map((t) => editAutomation(editTrack(t, edit, range, makeId), edit, range)),
     ...(project.sections && { sections: moveSections(sectionsOf(project), edit, range, project.totalBars, makeId) }),
   };
 }

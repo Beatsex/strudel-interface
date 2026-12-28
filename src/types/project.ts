@@ -538,6 +538,12 @@ export interface TrackOutput {
   midiChannel?: number;
 }
 
+/** What a Track's automation can move. Values run from 0 to 1: see compiler/automation.ts for what they mean. */
+export const AUTOMATION_TARGETS = ['volume', 'pan', 'lpf', 'hpf', 'room', 'delay'] as const;
+export type AutomationTarget = (typeof AUTOMATION_TARGETS)[number];
+/** [bar line counted from 0, value] */
+export type AutomationPoint = [number, number];
+
 export interface Track {
   id: string;
   name: string;
@@ -549,6 +555,8 @@ export interface Track {
   nodes: PatchNode[];
   edges: PatchEdge[];
   clips: TimelineClip[];
+  /** Lines over the Arrangement, straight from point to point; absent: nothing moves. */
+  automation?: Partial<Record<AutomationTarget, AutomationPoint[]>>;
 }
 
 export type CustomSampleSource =
