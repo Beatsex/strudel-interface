@@ -1150,5 +1150,13 @@
   "Remove section at the playhead": "Quitar la sección en el cabezal",
   "Select the bars of the section at the playhead": "Seleccionar los compases de la sección en el cabezal",
   "{0}: click to play from here, right-click to rename or remove": "{0}: clic para reproducir desde aquí, clic derecho para renombrar o quitar",
-  "A Section starts at bar {0}. Remove it to make the Project shorter than that.": "Una sección empieza en el compás {0}. Quítala para acortar más el proyecto."
+  "A Section starts at bar {0}. Remove it to make the Project shorter than that.": "Una sección empieza en el compás {0}. Quítala para acortar más el proyecto.",
+  "Export": "Exportar",
+  "More exports": "Más exportaciones",
+  "Export each Track as WAV (ZIP)": "Exportar cada pista como WAV (ZIP)",
+  "Export notes as MIDI": "Exportar las notas como MIDI",
+  "Loop range, mute and solo ignored. The files do not add up exactly to the mix: each passes the limiter on its own, and sidechain ducking and shared effects can differ.": "Rango del bucle, sin contar silencio ni solo. Los archivos no suman exactamente la mezcla: cada uno pasa por el limitador por separado, y el sidechain y los efectos compartidos pueden variar.",
+  "Notes and drum hits of the loop range, with tempo and time signature. Sounds and effects are not included.": "Notas y golpes de batería del rango del bucle, con tempo y compás. No incluye sonidos ni efectos.",
+  "{0} hits of samples without a note or drum name are not in the MIDI file": "{0} golpes de samples sin nota ni nombre de batería no están en el archivo MIDI",
+  "Export failed: {0}": "La exportación ha fallado: {0}"
 }

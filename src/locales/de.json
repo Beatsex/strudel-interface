@@ -1126,5 +1126,13 @@
   "Remove section at the playhead": "Abschnitt am Abspielkopf entfernen",
   "Select the bars of the section at the playhead": "Takte des Abschnitts am Abspielkopf auswählen",
   "{0}: click to play from here, right-click to rename or remove": "{0}: Klick spielt ab hier, Rechtsklick benennt um oder entfernt",
-  "A Section starts at bar {0}. Remove it to make the Project shorter than that.": "Bei Takt {0} beginnt ein Abschnitt. Entferne ihn, um das Projekt kürzer zu machen."
+  "A Section starts at bar {0}. Remove it to make the Project shorter than that.": "Bei Takt {0} beginnt ein Abschnitt. Entferne ihn, um das Projekt kürzer zu machen.",
+  "Export": "Exportieren",
+  "More exports": "Weitere Exporte",
+  "Export each Track as WAV (ZIP)": "Jede Spur als WAV exportieren (ZIP)",
+  "Export notes as MIDI": "Noten als MIDI exportieren",
+  "Loop range, mute and solo ignored. The files do not add up exactly to the mix: each passes the limiter on its own, and sidechain ducking and shared effects can differ.": "Loop-Bereich, Mute und Solo ignoriert. Die Dateien ergeben zusammen nicht exakt den Mix: Jede läuft einzeln durch den Limiter, und Sidechain-Ducking und gemeinsame Effekte können abweichen.",
+  "Notes and drum hits of the loop range, with tempo and time signature. Sounds and effects are not included.": "Noten und Drum-Schläge des Loop-Bereichs, mit Tempo und Taktart. Klänge und Effekte sind nicht enthalten.",
+  "{0} hits of samples without a note or drum name are not in the MIDI file": "{0} Sample-Schläge ohne Note oder Drum-Namen fehlen in der MIDI-Datei",
+  "Export failed: {0}": "Export fehlgeschlagen: {0}"
 }

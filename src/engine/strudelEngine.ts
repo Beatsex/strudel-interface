@@ -1,3 +1,4 @@
+import type { ExportHap } from '../compiler/exportMidi';
 import * as strudelCore from '@strudel/core';
 import { DEFAULT_ALIAS_BANK, DEFAULT_SAMPLE_PACKS } from './samplePacks';
 import { saveFile } from '../platform/saveFile';
@@ -65,6 +66,12 @@ export const MASTER_ID = 'master';
 const SAMPLE_WAIT_MS = 3000;
 /** An export waits longer, since its file would lack the sounds, but not forever on a server that never answers. */
 const EXPORT_SAMPLE_WAIT_MS = 30_000;
+
+export interface OfflineTools {
+  /** Evaluate compiled code and hand back its pattern. */
+  pattern: (code: string) => Promise<{ queryArc: (begin: number, end: number) => ExportHap[] }>;
+  render: (code: string, bpm: number, beatsPerCycle: number, cycles: number) => Promise<Blob>;
+}
 
 class StrudelEngine {
   private instance: StrudelReplInstance | null = null;
@@ -337,36 +344,58 @@ class StrudelEngine {
   }
 
   /**
-   * Render `cycles` cycles of the given code offline and download them as a WAV file.
-   * Playback is stopped first; the live AudioContext is replaced, so audio is re-initialised afterwards.
+   * Run exports: playback is stopped, and rendering replaces the live AudioContext, so audio is
+   * re-initialised afterwards. Returns false, without running the job, while another export runs.
    */
-  async exportWav(code: string, bpm: number, beatsPerCycle: number, cycles: number, name: string): Promise<void> {
-    if (this.exporting) return;
+  async offline(job: (tools: OfflineTools) => Promise<void>): Promise<boolean> {
+    if (this.exporting) return false;
     this.exporting = true;
     this.stop();
+    const pattern: OfflineTools['pattern'] = async (code) => {
+      const engine = this.ensureRepl();
+      const evaluated = await engine.evaluate(stripAnalyzers(code), false, true);
+      if (!evaluated) throw new Error(this.evalError ?? 'Code did not produce a pattern.');
+      return evaluated as Awaited<ReturnType<OfflineTools['pattern']>>;
+    };
     try {
       await this.unlockAudio();
       await this.waitForSamplePacks(EXPORT_SAMPLE_WAIT_MS);
-      const engine = this.ensureRepl();
-      const offlineCode = stripAnalyzers(code);
-      const pattern = await engine.evaluate(offlineCode, false, true);
-      if (!pattern) throw new Error(this.evalError ?? 'Code did not produce a pattern.');
-      const cps = Math.max(30, Math.min(240, bpm)) / (60 * barQuarters(beatsPerCycle));
-      const blob = await renderWav({
-        pattern: pattern as Parameters<typeof renderWav>[0]['pattern'],
-        cps,
-        cycles: Math.max(1, cycles),
-        multiChannelOrbits: this.multiChannelOrbits,
-        master: this.master,
+      await job({
+        pattern,
+        render: async (code, bpm, beatsPerCycle, cycles) => {
+          if (!this.audioReady) await this.unlockAudio();
+          const rendered = await pattern(code);
+          const cps = Math.max(30, Math.min(240, bpm)) / (60 * barQuarters(beatsPerCycle));
+          try {
+            return await renderWav({
+              pattern: rendered as unknown as Parameters<typeof renderWav>[0]['pattern'],
+              cps,
+              cycles: Math.max(1, cycles),
+              multiChannelOrbits: this.multiChannelOrbits,
+              master: this.master,
+            });
+          } finally {
+            // superdough closed the live AudioContext
+            this.audioReady = false;
+          }
+        },
       });
-      await saveFile(blob, `${name}.wav`, [{ name: 'WAV audio', extensions: ['wav'] }]);
+      return true;
     } finally {
-      // superdough closed the live AudioContext; the next play() builds and unlocks a fresh one
+      // The next play() builds and unlocks a fresh context
       this.audioReady = false;
       this.exporting = false;
       // A Play that was still loading when the export began may have started the clock since
       this.stop();
     }
+  }
+
+  /** Render `cycles` cycles of the given code offline and download them as a WAV file. */
+  async exportWav(code: string, bpm: number, beatsPerCycle: number, cycles: number, name: string): Promise<void> {
+    await this.offline(async ({ render }) => {
+      const blob = await render(code, bpm, beatsPerCycle, cycles);
+      await saveFile(blob, `${name}.wav`, [{ name: 'WAV audio', extensions: ['wav'] }]);
+    });
   }
 
   setTrackedIds(ids: string[]): void {
