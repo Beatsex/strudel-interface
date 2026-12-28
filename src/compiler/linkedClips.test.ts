@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { redo, undo } from '../store/history';
-import { pasteClip, copyClip } from '../store/clipClipboard';
+import { pasteClip, copyClip, moveClip } from '../store/clipClipboard';
+import { setAutomation } from '../store/automation';
 import { useProjectStore } from '../store/useProjectStore';
 import { linkCounts } from './linkedClips';
 
@@ -40,5 +41,21 @@ describe('linked clips', () => {
     copyClip(track().id, clips().find((c) => c.linkId)!.id);
     pasteClip(track().id, 12);
     expect(source().linkId).toBeUndefined();
+  });
+});
+
+describe('automation over a clip', () => {
+  it('moves and pastes with it', () => {
+    s().newEmptyProject();
+    if (!track()) s().addTrack();
+    s().addClip(track().id, 4, 2);
+    const clip = clips()[clips().length - 1];
+    setAutomation(track().id, 'lpf', [[4, 0], [6, 1]]);
+    moveClip(track().id, clip.id, track().id, 8);
+    expect(track().automation!.lpf!.filter(([b]) => b < 8).every(([, v]) => v === 1)).toBe(true);
+    expect(track().automation!.lpf).toEqual(expect.arrayContaining([[8, 0], [10, 1]]));
+    copyClip(track().id, clip.id);
+    pasteClip(track().id, 12);
+    expect(track().automation!.lpf).toEqual(expect.arrayContaining([[8, 0], [10, 1], [12, 0], [14, 1]]));
   });
 });
