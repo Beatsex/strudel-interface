@@ -53,3 +53,30 @@ test('export each Track as WAV and the notes as MIDI, without changing the Proje
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(page.getByText(/^\d\d:\d:\d$/)).toHaveText(/^(?!01:1:)/);
 });
+
+test('the Track files follow the automation lanes', async ({ page }) => {
+  await stubNetwork(page);
+  await page.goto('/');
+  // Autosave writes the Project after the first edit
+  await page.locator('#bpm-input').fill('120');
+  await page.waitForFunction(() => localStorage.getItem('patchcycle.autosave')?.includes('"bpm":120'));
+  await page.evaluate(() => {
+    const doc = JSON.parse(localStorage.getItem('patchcycle.autosave')!);
+    // Acid Bass is silent for four bars and then jumps in; the Pluck Arp stays at zero throughout
+    doc.tracks[1].automation = { volume: [[0, 0], [4, 0], [4, 1]] };
+    doc.tracks[2].automation = { volume: [[0, 0]] };
+    localStorage.setItem('patchcycle.autosave', JSON.stringify(doc));
+  });
+  await page.reload();
+
+  await page.getByRole('button', { name: 'More exports' }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: /^Export each Track as WAV/ }).click();
+  const stems = entries(readFileSync(await (await download).path()));
+  // At 120 BPM a bar takes 2 s; 48 kHz, stereo, 16 bit
+  const seconds = (wav: Buffer, from: number, to: number) => Buffer.concat([wav.subarray(0, 44), wav.subarray(44 + from * 192_000, 44 + to * 192_000)]);
+  expect(peak(seconds(stems[1].data, 0, 7))).toBeLessThan(0.001);
+  expect(peak(seconds(stems[1].data, 9, 15))).toBeGreaterThan(0.01);
+  expect(peak(stems[2].data)).toBeLessThan(0.001);
+  expect(peak(stems[3].data)).toBeGreaterThan(0.01);
+});

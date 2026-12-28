@@ -36,6 +36,10 @@ _Avoid_: Node, device
 What the whole mix runs through last: soft clipper, stereo width, fader and limiter. Belongs to the **Project**, not to a **Track**, and is no **Module**.
 _Avoid_: Master track, main bus
 
+**Automation**:
+A line of points over the bars of the Arrangement that moves one setting of a **Track**: volume, pan, a filter, reverb or delay. Belongs to the **Track**, not to a **Clip**.
+_Avoid_: Envelope (that is a **Module**)
+
 **Region**:
 A stretch of one sound file placed in an audio **Clip**: where it starts in the Clip and in the file, how fast it plays, its pitch and its level. A **Clip** of **Regions** plays through the **Track**'s **Patch**, like a **Grid**, and compiles one-way.
 _Avoid_: Slice, event
