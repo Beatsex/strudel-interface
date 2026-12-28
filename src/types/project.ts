@@ -438,6 +438,8 @@ export interface MelodicNote {
   length: number;
   /** 0..1, default 1. */
   velocity?: number;
+  /** Steps the note sounds after `step`, as a strum does; it still ends where it would. */
+  offset?: number;
 }
 
 export interface ClipGrid {

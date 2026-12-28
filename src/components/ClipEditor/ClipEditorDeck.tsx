@@ -6,6 +6,8 @@ import { gridResolution, stepAt } from '../../compiler/resolution';
 import { gridFromClip } from '../../compiler/seedGrid';
 import { HUMANIZE_EVENT, humanizeGrid, type Humanize } from '../../compiler/humanize';
 import { isRoll, ROLL_EVENT, ROLL_LABELS, ROLLS, rollGrid } from '../../compiler/roll';
+import { STRUM_EVENT, strumNotes, type Strum } from '../../compiler/strum';
+import { StrumControls } from './StrumControls';
 import { VARIATIONS, varyGrid, type Variation } from '../../compiler/variations';
 import { HumanizeControls } from './HumanizeControls';
 import { strudelEngine } from '../../engine/strudelEngine';
@@ -86,6 +88,14 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
     };
     window.addEventListener(HUMANIZE_EVENT, onHumanize);
     return () => window.removeEventListener(HUMANIZE_EVENT, onHumanize);
+  }, []);
+  const strumRef = useRef<(() => boolean) | null>(null);
+  useEffect(() => {
+    const onStrum = (e: Event) => {
+      if (strumRef.current?.()) e.preventDefault();
+    };
+    window.addEventListener(STRUM_EVENT, onStrum);
+    return () => window.removeEventListener(STRUM_EVENT, onStrum);
   }, []);
   const rollRef = useRef<((kind: string) => boolean) | null>(null);
   useEffect(() => {
@@ -240,6 +250,20 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
     return true;
   };
   const rolled = variation && isRoll(variation.kind) ? variation.kind : null;
+
+  const tryStrum = (strum: Strum) => {
+    if (!ownGrid) return;
+    useVariationStore.setState({
+      preview: { trackId: track.id, clipId: clip.id, kind: 'strum', strum, base: ownGrid, grid: { ...ownGrid, notes: strumNotes(ownGrid.notes, strum) } },
+    });
+  };
+  const strumming = variation?.kind === 'strum' ? variation.strum : undefined;
+  const startStrum = () => tryStrum({ direction: 'up', gap: 0.5, noteIds: useVariationStore.getState().noteIds });
+  strumRef.current = () => {
+    if (ownGrid?.kind !== 'melodic') return false;
+    startStrum();
+    return true;
+  };
 
   /** Ends the try-out; the button pressed goes away, so keyboard focus moves to the picker. */
   const handleDecideVariation = (keep: boolean) => {
@@ -423,7 +447,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
                 ref={variationRef}
                 aria-label={tr('Variation')}
                 title={tr('Try a variation of this Grid; it only stays when you keep it')}
-                value={variation && !humanizing && !rolled ? variation.kind : ''}
+                value={variation && !humanizing && !strumming && !rolled ? variation.kind : ''}
                 onChange={(e) => handlePickVariation(e.target.value)}
                 className={`studio-well border rounded px-1.5 py-0.5 text-[11px] font-medium cursor-pointer focus:outline-none focus:border-amber-400/70 ${
                   variation ? 'border-amber-400/70 text-amber-300' : 'border-white/12 text-zinc-200'
@@ -463,6 +487,17 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
               >
                 {tr('Humanize')}
               </button>
+              {ownGrid?.kind === 'melodic' && (
+                <button
+                  type="button"
+                  aria-pressed={Boolean(strumming)}
+                  onClick={() => (strumming ? dropVariation() : startStrum())}
+                  title={tr('Let the notes of a chord start one after the other; it only stays when you keep it')}
+                  className={`studio-btn px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer ${strumming ? 'text-amber-300' : 'text-zinc-200'}`}
+                >
+                  {tr('Strum')}
+                </button>
+              )}
               {variation ? (
                 <span className="flex items-center gap-1.5">
                   <button
@@ -491,6 +526,8 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
             </>
           )}
         </div>
+
+        {strumming && <StrumControls value={strumming} onChange={tryStrum} />}
 
         {humanizing && <HumanizeControls value={humanizing} lanes={ownGrid?.kind === 'drums' ? ownGrid.drumLanes : undefined} onChange={tryHumanize} />}
 

@@ -2,6 +2,7 @@ import { toggleKeyboard, toggleNoteRecording } from '../store/useKeyboardStore';
 import { tapTempo } from '../store/tapTempo';
 import { useHintStore } from '../store/useHintStore';
 import { STEP_EDIT_EVENT } from '../compiler/lane';
+import { STRUM_EVENT } from '../compiler/strum';
 import { HUMANIZE_EVENT } from '../compiler/humanize';
 import { ROLL_EVENT, ROLL_LABELS } from '../compiler/roll';
 import { NOTE_TOOL_EVENT, NOTE_TOOLS } from '../compiler/noteTools';
@@ -168,6 +169,17 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
         });
       },
     })),
+    {
+      id: 'notes.strum',
+      group: tr('Notes'),
+      label: tr('Strum chords'),
+      run: () => {
+        s().setBottomTab('clip');
+        setTimeout(() => {
+          if (window.dispatchEvent(new CustomEvent(STRUM_EVENT, { cancelable: true }))) useHintStore.getState().setHint({ label: tr('Strum chords'), shortcut: tr('Open a melody in the piano roll first'), tone: 'warn' });
+        });
+      },
+    },
     {
       id: 'notes.humanize',
       group: tr('Notes'),
