@@ -1228,5 +1228,12 @@
   "Raise or lower": "Subir o bajar",
   "Vary how loud the notes or hits are; it only stays when you keep it": "Cambia lo fuertes que suenan las notas o golpes; solo se queda si lo conservas",
   "Humanize": "Humanizar",
-  "Open a Grid Clip first": "Abre primero un clip de rejilla"
+  "Open a Grid Clip first": "Abre primero un clip de rejilla",
+  "Strum chords": "Rasguear acordes",
+  "Strum direction": "Dirección del rasgueo",
+  "Upwards": "Hacia arriba",
+  "Downwards": "Hacia abajo",
+  "No strum": "Sin rasgueo",
+  "Strum": "Rasguear",
+  "Let the notes of a chord start one after the other; it only stays when you keep it": "Hace que las notas de un acorde empiecen una tras otra; solo se queda si lo conservas"
 }
