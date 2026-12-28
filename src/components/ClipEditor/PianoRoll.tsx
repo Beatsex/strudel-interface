@@ -24,6 +24,7 @@ import {
   scaleChordTones,
   splitAtBars,
 } from './rollMath';
+import { useVariationStore } from '../../store/useVariationStore';
 import { applyNoteTool, NOTE_TOOL_EVENT, NOTE_TOOLS, type NoteTool } from '../../compiler/noteTools';
 import { loadChordPrefs, saveChordPrefs } from './chordPrefs';
 import { loadZoom, saveZoom, stepZoom } from '../Timeline/timelineZoom';
@@ -347,6 +348,10 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     if (scaleRoot === 'off') return -1;
     return ROOT_LABELS.find((r) => r.label.toLowerCase() === scaleRoot.toLowerCase())?.pc ?? -1;
   }, [scaleRoot]);
+
+  useEffect(() => {
+    useVariationStore.setState({ scale: rootPc < 0 ? undefined : (SCALE_INTERVALS[scaleMode] ?? SCALE_INTERVALS.minor).map((i) => (rootPc + i) % 12) });
+  }, [rootPc, scaleMode]);
   // With the Scale highlight off there is no scale to follow: a scale chord falls back to major
   const effectiveChord: typeof chordType = rootPc < 0 && chordType.startsWith('scale') ? 'maj' : chordType;
   const chordSize =

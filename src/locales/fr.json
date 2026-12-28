@@ -1168,5 +1168,12 @@
   "{0} notes now sounded the same and were merged": "{0} notes sonnaient désormais pareil et ont été fusionnées",
   "Tap": "Tap",
   "Tap tempo": "Taper le tempo",
-  "Tap in time to set the tempo (T)": "Tapez en rythme pour régler le tempo (T)"
+  "Tap in time to set the tempo (T)": "Tapez en rythme pour régler le tempo (T)",
+  "Roll the dice": "Lancer les dés",
+  "Roll a new drum beat; it only stays when you keep it": "Génère un nouveau rythme de batterie ; il ne reste que si vous le gardez",
+  "Roll new notes in the scale picked next to Scale, or C minor; they only stay when you keep them": "Génère de nouvelles notes dans la gamme choisie à côté de Gamme, ou en do mineur ; elles ne restent que si vous les gardez",
+  "Roll again": "Relancer",
+  "New drum beat": "Nouveau rythme de batterie",
+  "New melody": "Nouvelle mélodie",
+  "New bassline": "Nouvelle ligne de basse"
 }

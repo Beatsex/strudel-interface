@@ -29,7 +29,7 @@ export type NoteToolResult =
   | { error: 'too-long' | 'too-fine' | 'overlap' | 'no-scale' };
 
 const NAMES = ['c', 'c#', 'd', 'eb', 'e', 'f', 'f#', 'g', 'ab', 'a', 'bb', 'b'];
-const pitchName = (midi: number) => `${NAMES[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}`;
+export const pitchName = (midi: number) => `${NAMES[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}`;
 /** The shortest note the editors offer, 1/64. */
 const MIN_LENGTH = 0.25;
 const EPS = 1e-6;
