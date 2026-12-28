@@ -22,7 +22,7 @@ The Synth Voice has pulse width with PWM, vibrato, a pitch envelope, noise and F
 
 ## Edit clips
 
-A drum step sequencer with steps from 1/64 to a whole bar, straight, dotted or triplet, plus probability, random choice, repeats, and per-lane volume and mute. Open a drum lane in the piano roll to tune its hits, or add a synth lane (sawtooth, square, triangle, sine, supersaw, pulse) to play a short synth line inside a drum clip (stack notes on one step for a chord, which shares one length); the roll previews notes with the lane's own sound. The piano roll has Draw, Paint, Select, Slice and Chord tools, the same step lengths (changing them leaves notes where they are), a velocity lane, scale highlighting and 1, 2 or 4 bar loops. Ctrl/Cmd + mouse wheel over the grid (or *Rows* in the toolbar) changes the row height. Double-click a clip and it opens straight in the editor. A clip in *Track Patch* mode plays the patterns written in the patch; a *Grid* clip starts as a copy of them and then has its own steps, still played through each source's bank and effects. Drag a sample from the browser onto a pad to put it there, onto a lane to swap its sound, or beside the lanes to add one. The roll's *Change* menu reverses the selected notes (or all of them), flips them upside down, plays them at double or half speed, stretches them legato, or fits them to the highlighted scale. *Roll the dice* puts a new drum beat, melody or bassline into a grid clip, the notes in the scale picked next to *Scale* (C minor without one); it is tried out like a variation. The *Variation* menu tries a busier, sparser, half-time, shifted or reversed version of the grid while the music plays; *Keep* writes it into the clip, *Cancel* or leaving the clip drops it. Drop a MIDI file anywhere in the window, or open one with the project files, to add its parts as tracks you can edit; an empty project also takes its tempo and time signature.
+A drum step sequencer with steps from 1/64 to a whole bar, straight, dotted or triplet, plus probability, random choice, repeats, and per-lane volume and mute. Above the pads, *Loudness* sets how loud each hit is by dragging across them, and *Rolls* turns a hit into 2, 3 or 4. Open a drum lane in the piano roll to tune its hits, or add a synth lane (sawtooth, square, triangle, sine, supersaw, pulse) to play a short synth line inside a drum clip (stack notes on one step for a chord, which shares one length); the roll previews notes with the lane's own sound. The piano roll has Draw, Paint, Select, Slice and Chord tools, the same step lengths (changing them leaves notes where they are), a velocity lane, scale highlighting and 1, 2 or 4 bar loops. Ctrl/Cmd + mouse wheel over the grid (or *Rows* in the toolbar) changes the row height. Double-click a clip and it opens straight in the editor. A clip in *Track Patch* mode plays the patterns written in the patch; a *Grid* clip starts as a copy of them and then has its own steps, still played through each source's bank and effects. Drag a sample from the browser onto a pad to put it there, onto a lane to swap its sound, or beside the lanes to add one. The roll's *Change* menu reverses the selected notes (or all of them), flips them upside down, plays them at double or half speed, stretches them legato, or fits them to the highlighted scale. *Roll the dice* puts a new drum beat, melody or bassline into a grid clip, the notes in the scale picked next to *Scale* (C minor without one); it is tried out like a variation. The *Variation* menu tries a busier, sparser, half-time, shifted or reversed version of the grid while the music plays; *Keep* writes it into the clip, *Cancel* or leaving the clip drops it. Drop a MIDI file anywhere in the window, or open one with the project files, to add its parts as tracks you can edit; an empty project also takes its tempo and time signature.
 
 ![Step sequencer editing a drum clip](screenshots/clip-editor.png)
 
@@ -99,12 +99,6 @@ Chord type, inversion and progression settings are remembered between sessions.
 
 Loading a preset replaces the open project; save your own work in **Projects** first. Every preset track is also listed under *Factory chains* in the patcher's **Presets** menu, so you can drop it into another project.
 
-## Playing and recording notes
-
-The piano button next to **View** (or `Shift+K`) makes the keys play the selected track, through its patch: `A` to `L` are a piano (`W E T Y U O` the black keys), `Z` and `X` change the octave, and on a drum track `A S D F G` are kick, snare, closed and open hat and clap. A MIDI keyboard plays it too; MIDI Learn mappings stay as they are. While this is on, these keys do not run shortcuts.
-
-**Record notes** writes what you play into the Grid clip under the playhead, snapped to its steps, or makes a new Grid clip where the track has none. Other kinds of clips are left alone. One Undo takes back one take. The metronome and the one-bar count-in are only heard, never in the code or an export. A played note has a fixed length, so letting go of a key does not cut a long sound off.
-
 ## Keyboard shortcuts
 
 | Key | Action |
@@ -116,7 +110,6 @@ The piano button next to **View** (or `Shift+K`) makes the keys play the selecte
 | `1` / `2` | Show patcher / clip editor |
 | `M` | Toggle mixer |
 | `C` | Toggle code panel |
-| `Shift+K` | Play the selected track with the keyboard (below) |
 | `[` / `]` | Previous / next track |
 | `Ctrl/Cmd+B` (or `D`) | Duplicate the selected clip |
 | `Delete` | Delete the selected clip, module or cable |

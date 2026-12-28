@@ -1187,5 +1187,15 @@
   "New drum beat": "Nouveau rythme de batterie",
   "New melody": "Nouvelle mélodie",
   "New bassline": "Nouvelle ligne de basse",
-  "Open a fitting Grid Clip first": "Ouvrez d’abord un clip en grille adapté"
+  "Open a fitting Grid Clip first": "Ouvrez d’abord un clip en grille adapté",
+  "What the pads edit": "Ce que les pads modifient",
+  "Loudness": "Intensité",
+  "Rolls": "Roulements",
+  "Drag across the hits; higher on a pad is louder. Keys: + and -": "Glissez sur les frappes ; plus haut sur un pad est plus fort. Touches : + et -",
+  "Click a hit for 2, 3 or 4 repeats; drag to copy it": "Cliquez une frappe pour 2, 3 ou 4 répétitions ; glissez pour la copier",
+  "{0}% loud": "{0} % d’intensité",
+  "plays {0}×": "jouée {0}×",
+  "Set loudness per step": "Régler l’intensité par pas",
+  "Set rolls per step": "Régler les roulements par pas",
+  "Open a drum Grid in the step sequencer first": "Ouvrez d’abord une grille de batterie dans le séquenceur"
 }

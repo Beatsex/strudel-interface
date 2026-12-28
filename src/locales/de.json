@@ -1186,5 +1186,15 @@
   "New drum beat": "Neuer Drumbeat",
   "New melody": "Neue Melodie",
   "New bassline": "Neue Basslinie",
-  "Open a fitting Grid Clip first": "Öffne zuerst einen passenden Raster-Clip"
+  "Open a fitting Grid Clip first": "Öffne zuerst einen passenden Raster-Clip",
+  "What the pads edit": "Was die Pads ändern",
+  "Loudness": "Lautstärke",
+  "Rolls": "Rolls",
+  "Drag across the hits; higher on a pad is louder. Keys: + and -": "Über die Schläge ziehen; weiter oben auf dem Pad ist lauter. Tasten: + und -",
+  "Click a hit for 2, 3 or 4 repeats; drag to copy it": "Einen Schlag anklicken für 2, 3 oder 4 Wiederholungen; ziehen überträgt es",
+  "{0}% loud": "{0} % laut",
+  "plays {0}×": "spielt {0}×",
+  "Set loudness per step": "Lautstärke je Schritt einstellen",
+  "Set rolls per step": "Rolls je Schritt einstellen",
+  "Open a drum Grid in the step sequencer first": "Öffne zuerst ein Drum-Raster im Step-Sequencer"
 }

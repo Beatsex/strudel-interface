@@ -1210,5 +1210,15 @@
   "New drum beat": "Nuevo ritmo de batería",
   "New melody": "Nueva melodía",
   "New bassline": "Nueva línea de bajo",
-  "Open a fitting Grid Clip first": "Abre primero un clip de rejilla adecuado"
+  "Open a fitting Grid Clip first": "Abre primero un clip de rejilla adecuado",
+  "What the pads edit": "Qué editan los pads",
+  "Loudness": "Volumen",
+  "Rolls": "Redobles",
+  "Drag across the hits; higher on a pad is louder. Keys: + and -": "Arrastra por los golpes; más arriba en el pad suena más fuerte. Teclas: + y -",
+  "Click a hit for 2, 3 or 4 repeats; drag to copy it": "Haz clic en un golpe para 2, 3 o 4 repeticiones; arrastra para copiarlo",
+  "{0}% loud": "{0}% de volumen",
+  "plays {0}×": "suena {0}×",
+  "Set loudness per step": "Ajustar el volumen por paso",
+  "Set rolls per step": "Ajustar redobles por paso",
+  "Open a drum Grid in the step sequencer first": "Abre primero una rejilla de batería en el secuenciador"
 }

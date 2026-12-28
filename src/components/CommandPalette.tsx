@@ -1,6 +1,7 @@
 import { toggleKeyboard, toggleNoteRecording } from '../store/useKeyboardStore';
 import { tapTempo } from '../store/tapTempo';
 import { useHintStore } from '../store/useHintStore';
+import { STEP_EDIT_EVENT } from '../compiler/lane';
 import { ROLL_EVENT, ROLL_LABELS } from '../compiler/roll';
 import { NOTE_TOOL_EVENT, NOTE_TOOLS } from '../compiler/noteTools';
 import { runExport } from './ExportMenu';
@@ -133,6 +134,18 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
         // The editor may only just have opened
         setTimeout(() => {
           if (window.dispatchEvent(new CustomEvent(ROLL_EVENT, { detail: roll, cancelable: true }))) useHintStore.getState().setHint({ label: tr(label), shortcut: tr('Open a fitting Grid Clip first'), tone: 'warn' });
+        });
+      },
+    })),
+    ...([['loudness', 'Set loudness per step'], ['rolls', 'Set rolls per step']] as const).map(([mode, label]) => ({
+      id: `steps.${mode}`,
+      group: tr('Notes'),
+      label: tr(label),
+      run: () => {
+        s().setBottomTab('clip');
+        // The editor may only just have opened
+        setTimeout(() => {
+          if (window.dispatchEvent(new CustomEvent(STEP_EDIT_EVENT, { detail: mode, cancelable: true }))) useHintStore.getState().setHint({ label: tr(label), shortcut: tr('Open a drum Grid in the step sequencer first'), tone: 'warn' });
         });
       },
     })),
