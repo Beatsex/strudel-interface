@@ -553,6 +553,65 @@ class StrudelEngine {
     await superdough(value, getAudioContext().currentTime + 0.01, duration);
   }
 
+  /** A second interpreter that only evaluates, so that hearing a played key leaves the playing pattern alone. */
+  private voiceRepl: ReturnType<typeof repl> | null = null;
+  private voices = new Map<string, Promise<{ value: Record<string, unknown>; seconds: number }[]>>();
+
+  /**
+   * Sound once what `code` plays in its first bar: a key played on a Track, through its Patch.
+   * shortcut: a fixed length, so letting go of the key does not cut a held sound short.
+   */
+  async playVoice(code: string, cps: number): Promise<void> {
+    if (this.exporting) return;
+    await this.unlockAudio();
+    let voice = this.voices.get(code);
+    if (!voice) {
+      voice = this.queryVoice(code, cps);
+      if (this.voices.size > 200) this.voices.clear();
+      this.voices.set(code, voice);
+      voice.catch(() => this.voices.delete(code));
+    }
+    for (const { value, seconds } of await voice) {
+      const at = getAudioContext().currentTime + 0.01;
+      try {
+        await superdough(playableSounds(value), at, seconds, cps);
+      } catch (err) {
+        // A duck target that has not played yet, or a sound that is unknown
+        const { duckorbit: _duck, ...rest } = value;
+        void _duck;
+        if (value.duckorbit !== undefined) await superdough(playableSounds(rest), at, seconds, cps);
+        else console.warn('[playVoice]', err);
+      }
+    }
+  }
+
+  private async queryVoice(code: string, cps: number) {
+    this.voiceRepl ??= repl({ transpiler, getTime: () => 0, onSchedule: () => {} });
+    const pattern = (await this.voiceRepl.evaluate(stripAnalyzers(code), false, true)) as
+      | { queryArc: (begin: number, end: number, state?: object) => (StrudelHap & { hasOnset: () => boolean })[] }
+      | undefined;
+    if (!pattern) throw new Error('The Patch did not produce a sound');
+    return pattern
+      .queryArc(0, 1, { _cps: cps })
+      .filter((hap) => hap.hasOnset())
+      .map((hap) => ({ value: hap.value as Record<string, unknown>, seconds: Number(hap.duration) / cps }));
+  }
+
+  /** The metronome: straight to the speakers, so it is in neither the code nor an export. */
+  click(accent: boolean): void {
+    if (this.exporting || !this.audioReady) return;
+    const context = getAudioContext();
+    const at = context.currentTime;
+    const beep = context.createOscillator();
+    const gain = context.createGain();
+    beep.frequency.value = accent ? 1760 : 1320;
+    gain.gain.setValueAtTime(0.25, at);
+    gain.gain.exponentialRampToValueAtTime(0.001, at + 0.05);
+    beep.connect(gain).connect(context.destination);
+    beep.start(at);
+    beep.stop(at + 0.06);
+  }
+
   /**
    * Sounds from the default packs only resolve once their manifests are in; playing earlier drops
    * them ("sound ... not found"). Capped so playback still starts offline.

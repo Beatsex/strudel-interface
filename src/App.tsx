@@ -4,6 +4,7 @@ import { Command, Grid3X3, Radio, Workflow } from 'lucide-react';
 import { compileLiveRuntime, compileProject } from './compiler/compileProject';
 import { ClipEditorDeck } from './components/ClipEditor/ClipEditorDeck';
 import { CommandPalette, OPEN_PALETTE_EVENT } from './components/CommandPalette';
+import { KeyboardBar, KeyboardButton } from './components/KeyboardBar';
 import { SnapshotSwitch } from './components/SnapshotSwitch';
 import { ViewMenu } from './components/ViewMenu';
 import { PANEL_DEFAULTS, MIXER_MIN, Splitter, clamp, usePanelSizes, useViewport } from './components/Splitter';
@@ -270,6 +271,7 @@ export const App: React.FC = () => {
                   )}
                 </button>
                 </div>
+                <KeyboardButton />
                 <SnapshotSwitch heard={heard} />
                 <ViewMenu />
                 <button
@@ -283,6 +285,7 @@ export const App: React.FC = () => {
                   <span className="hidden min-[1800px]:inline">{tr('Commands')}</span>
                 </button>
               </nav>
+              <KeyboardBar onPlay={() => void handlePlay()} />
 
               {project.tracks.length === 0 ? (
                 <div className="flex-1 flex items-center justify-center p-6 text-center text-xs text-zinc-400">

@@ -98,7 +98,7 @@ declare module '@strudel/webaudio' {
     multiChannelOrbits?: boolean;
   }): Promise<void>;
   export function setMultiChannelOrbits(enabled: boolean): void;
-  export function superdough(value: Record<string, unknown>, time: number, duration?: number): unknown;
+  export function superdough(value: Record<string, unknown>, time: number, duration?: number, cps?: number): unknown;
   export function webaudioOutput(hap: unknown, time: number, cps: number): void;
   export function registerSynthSounds(): void;
   export function registerZZFXSounds(): void;
