@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { Humanize } from '../compiler/humanize';
 import type { Variation } from '../compiler/variations';
 import type { ClipGrid, ProjectDocument } from '../types/project';
 
@@ -6,13 +7,21 @@ import type { ClipGrid, ProjectDocument } from '../types/project';
 export interface VariationPreview {
   trackId: string;
   clipId: string;
-  kind: Variation;
+  kind: Variation | 'humanize';
+  /** The sliders, while it is a loudness change. */
+  humanize?: Humanize;
   /** The Clip's own Grid the variation was made from. */
   base: ClipGrid;
   grid: ClipGrid;
 }
 
-export const useVariationStore = create<{ preview: VariationPreview | null }>(() => ({ preview: null }));
+interface VariationState {
+  preview: VariationPreview | null;
+  /** The notes selected in the piano roll, which a loudness change keeps to. */
+  noteIds?: Set<string>;
+}
+
+export const useVariationStore = create<VariationState>(() => ({ preview: null }));
 
 /** The Project as it sounds: with the variation in place, unless its Clip's Grid is no longer the one it was made from. */
 export function withVariation(project: ProjectDocument, preview: VariationPreview | null): ProjectDocument {

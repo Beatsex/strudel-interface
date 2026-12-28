@@ -24,6 +24,7 @@ import {
   scaleChordTones,
   splitAtBars,
 } from './rollMath';
+import { useVariationStore } from '../../store/useVariationStore';
 import { applyNoteTool, NOTE_TOOL_EVENT, NOTE_TOOLS, type NoteTool } from '../../compiler/noteTools';
 import { loadChordPrefs, saveChordPrefs } from './chordPrefs';
 import { loadZoom, saveZoom, stepZoom } from '../Timeline/timelineZoom';
@@ -242,6 +243,9 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   const erasingRef = useRef(false);
   const lastVelRef = useRef<{ step: number; velocity: number } | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    useVariationStore.setState({ noteIds: selected });
+  }, [selected]);
   const [marquee, setMarquee] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const [rowHeight, setRowHeight] = useState(() => loadZoom(ROW_HEIGHT_KEY, DEFAULT_ROW_HEIGHT, ROW_HEIGHTS));
   const showLabels = rowHeight >= MIN_LABEL_ROW_HEIGHT;
