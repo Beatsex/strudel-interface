@@ -1,3 +1,5 @@
+import { useHintStore } from '../store/useHintStore';
+import { NOTE_TOOL_EVENT, NOTE_TOOLS } from '../compiler/noteTools';
 import { importSong } from '../store/localSamples';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMenu } from './useMenu';
@@ -88,6 +90,15 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
     },
     { id: 'clip.fadeIn', group: tr('Clip'), label: tr('Fade in selected clip'), run: () => focusFade('clip-fade-in') },
     { id: 'clip.fadeOut', group: tr('Clip'), label: tr('Fade out selected clip'), run: () => focusFade('clip-fade-out') },
+    ...NOTE_TOOLS.map((t) => ({
+      id: `notes.${t.id}`,
+      group: tr('Notes'),
+      label: tr(t.label),
+      run: () => {
+        const event = new CustomEvent(NOTE_TOOL_EVENT, { detail: t.id, cancelable: true });
+        if (window.dispatchEvent(event)) useHintStore.getState().setHint({ label: tr(t.label), shortcut: tr('Open a melody in the piano roll first'), tone: 'warn' });
+      },
+    })),
     {
       id: 'clip.removeFades',
       group: tr('Clip'),

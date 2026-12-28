@@ -1150,5 +1150,21 @@
   "Remove section at the playhead": "Quitar la sección en el cabezal",
   "Select the bars of the section at the playhead": "Seleccionar los compases de la sección en el cabezal",
   "{0}: click to play from here, right-click to rename or remove": "{0}: clic para reproducir desde aquí, clic derecho para renombrar o quitar",
-  "A Section starts at bar {0}. Remove it to make the Project shorter than that.": "Una sección empieza en el compás {0}. Quítala para acortar más el proyecto."
+  "A Section starts at bar {0}. Remove it to make the Project shorter than that.": "Una sección empieza en el compás {0}. Quítala para acortar más el proyecto.",
+  "Change": "Cambiar",
+  "Selected notes": "Notas seleccionadas",
+  "All notes": "Todas las notas",
+  "Flip upside down": "Voltear",
+  "Double speed": "Doble velocidad",
+  "Half speed": "Media velocidad",
+  "Legato": "Legato",
+  "Fit to scale": "Ajustar a la escala",
+  "Notes": "Notas",
+  "Open a melody in the piano roll first": "Abre primero una melodía en el piano roll",
+  "Not enough bars: notes would end after the Clip. Make the Grid longer or select fewer notes": "No hay compases suficientes: las notas terminarían después del clip. Alarga la rejilla o selecciona menos notas",
+  "The notes would get shorter than one step": "Las notas quedarían más cortas que un paso",
+  "Notes of the same pitch would overlap. Select more or fewer notes": "Las notas de la misma altura se solaparían. Selecciona más o menos notas",
+  "Pick a scale next to Scale first": "Elige primero una escala junto a «Escala»",
+  "{0} notes were shortened at a bar line": "{0} notas se han acortado en una línea de compás",
+  "{0} notes now sounded the same and were merged": "{0} notas sonaban igual y se han unido"
 }

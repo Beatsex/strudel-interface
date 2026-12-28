@@ -24,6 +24,7 @@ import {
   scaleChordTones,
   splitAtBars,
 } from './rollMath';
+import { applyNoteTool, NOTE_TOOL_EVENT, NOTE_TOOLS, type NoteTool } from '../../compiler/noteTools';
 import { loadChordPrefs, saveChordPrefs } from './chordPrefs';
 import { loadZoom, saveZoom, stepZoom } from '../Timeline/timelineZoom';
 import { tr, trMessage } from '../../i18n';
@@ -720,6 +721,43 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   };
 
 
+  const runNoteTool = (tool: NoteTool) => {
+    const hint = useHintStore.getState().setHint;
+    const label = tr(NOTE_TOOLS.find((t) => t.id === tool)!.label);
+    const scale = rootPc < 0 ? undefined : new Set((SCALE_INTERVALS[scaleMode] ?? SCALE_INTERVALS.minor).map((i) => (rootPc + i) % 12));
+    const result = applyNoteTool(notes, selected, tool, { barSteps: STEPS, bars, wholeSteps: !snappable, scale });
+    if ('error' in result) {
+      const why = {
+        'too-long': tr('Not enough bars: notes would end after the Clip. Make the Grid longer or select fewer notes'),
+        'too-fine': tr('The notes would get shorter than one step'),
+        overlap: tr('Notes of the same pitch would overlap. Select more or fewer notes'),
+        'no-scale': tr('Pick a scale next to Scale first'),
+      }[result.error];
+      hint({ label, shortcut: why, tone: 'warn' });
+      return;
+    }
+    onChangeNotes(() => result.notes);
+    const notice = result.shortened
+      ? tr('{0} notes were shortened at a bar line', result.shortened)
+      : result.merged
+        ? tr('{0} notes now sounded the same and were merged', result.merged)
+        : selected.size ? tr('Selected notes') : tr('All notes');
+    hint({ label, shortcut: notice, tone: result.shortened || result.merged ? 'warn' : 'active' });
+  };
+  // The command palette runs these from outside the roll
+  const runRef = useRef(runNoteTool);
+  runRef.current = runNoteTool;
+  useEffect(() => {
+    const onTool = (e: Event) => {
+      // Not while a Variation is only being tried out
+      if (scrollRef.current?.closest('[inert]')) return;
+      e.preventDefault();
+      runRef.current((e as CustomEvent<NoteTool>).detail);
+    };
+    window.addEventListener(NOTE_TOOL_EVENT, onTool);
+    return () => window.removeEventListener(NOTE_TOOL_EVENT, onTool);
+  }, []);
+
   // The playhead arrives in whole steps: light the column it falls in
   const isPlaying = (cell: Cell) => activeStep !== null && activeStep > cell.start - EPS && activeStep < cell.start + cell.length - EPS;
 
@@ -902,6 +940,23 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
               </label>
             </div>
           )}
+          <RollSelect
+            label={tr('Change')}
+            value=""
+            onChange={(v) => {
+              runNoteTool(v as NoteTool);
+              scrollRef.current?.focus({ preventScroll: true });
+            }}
+          >
+            <option value="" disabled className={OPTION}>
+              {selected.size ? tr('Selected notes') : tr('All notes')}
+            </option>
+            {NOTE_TOOLS.map((t) => (
+              <option key={t.id} value={t.id} disabled={t.id === 'scale' && rootPc < 0} className={OPTION}>
+                {tr(t.label)}
+              </option>
+            ))}
+          </RollSelect>
           <RollSelect label={tr('Range')} value={baseOctave} onChange={(v) => setBaseOctave(Number(v))}>
             {Array.from({ length: MAX_BASE_OCTAVE - MIN_BASE_OCTAVE + 1 }, (_, i) => MIN_BASE_OCTAVE + i).map((o) => (
               <option key={o} value={o} className={OPTION}>

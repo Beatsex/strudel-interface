@@ -1128,5 +1128,21 @@
   "Remove section at the playhead": "Retirer la section à la tête de lecture",
   "Select the bars of the section at the playhead": "Sélectionner les mesures de la section à la tête de lecture",
   "{0}: click to play from here, right-click to rename or remove": "{0} : clic pour jouer d’ici, clic droit pour renommer ou retirer",
-  "A Section starts at bar {0}. Remove it to make the Project shorter than that.": "Une section commence à la mesure {0}. Retirez-la pour raccourcir davantage le projet."
+  "A Section starts at bar {0}. Remove it to make the Project shorter than that.": "Une section commence à la mesure {0}. Retirez-la pour raccourcir davantage le projet.",
+  "Change": "Modifier",
+  "Selected notes": "Notes sélectionnées",
+  "All notes": "Toutes les notes",
+  "Flip upside down": "Renverser",
+  "Double speed": "Vitesse double",
+  "Half speed": "Demi-vitesse",
+  "Legato": "Legato",
+  "Fit to scale": "Ajuster à la gamme",
+  "Notes": "Notes",
+  "Open a melody in the piano roll first": "Ouvrez d’abord une mélodie dans le piano roll",
+  "Not enough bars: notes would end after the Clip. Make the Grid longer or select fewer notes": "Pas assez de mesures : des notes finiraient après le clip. Allongez la grille ou sélectionnez moins de notes",
+  "The notes would get shorter than one step": "Les notes seraient plus courtes qu’un pas",
+  "Notes of the same pitch would overlap. Select more or fewer notes": "Des notes de même hauteur se chevaucheraient. Sélectionnez plus ou moins de notes",
+  "Pick a scale next to Scale first": "Choisissez d’abord une gamme à côté de « Gamme »",
+  "{0} notes were shortened at a bar line": "{0} notes ont été raccourcies à une barre de mesure",
+  "{0} notes now sounded the same and were merged": "{0} notes sonnaient désormais pareil et ont été fusionnées"
 }

@@ -1126,5 +1126,21 @@
   "Remove section at the playhead": "Abschnitt am Abspielkopf entfernen",
   "Select the bars of the section at the playhead": "Takte des Abschnitts am Abspielkopf auswählen",
   "{0}: click to play from here, right-click to rename or remove": "{0}: Klick spielt ab hier, Rechtsklick benennt um oder entfernt",
-  "A Section starts at bar {0}. Remove it to make the Project shorter than that.": "Bei Takt {0} beginnt ein Abschnitt. Entferne ihn, um das Projekt kürzer zu machen."
+  "A Section starts at bar {0}. Remove it to make the Project shorter than that.": "Bei Takt {0} beginnt ein Abschnitt. Entferne ihn, um das Projekt kürzer zu machen.",
+  "Change": "Ändern",
+  "Selected notes": "Ausgewählte Noten",
+  "All notes": "Alle Noten",
+  "Flip upside down": "Auf den Kopf stellen",
+  "Double speed": "Doppeltes Tempo",
+  "Half speed": "Halbes Tempo",
+  "Legato": "Legato",
+  "Fit to scale": "An Tonleiter anpassen",
+  "Notes": "Noten",
+  "Open a melody in the piano roll first": "Öffne zuerst eine Melodie in der Piano Roll",
+  "Not enough bars: notes would end after the Clip. Make the Grid longer or select fewer notes": "Nicht genug Takte: Noten würden nach dem Clip enden. Verlängere das Raster oder wähle weniger Noten",
+  "The notes would get shorter than one step": "Die Noten würden kürzer als ein Schritt",
+  "Notes of the same pitch would overlap. Select more or fewer notes": "Noten derselben Tonhöhe würden sich überlappen. Wähle mehr oder weniger Noten",
+  "Pick a scale next to Scale first": "Wähle zuerst eine Tonleiter bei „Tonleiter“",
+  "{0} notes were shortened at a bar line": "{0} Noten wurden an einer Taktgrenze gekürzt",
+  "{0} notes now sounded the same and were merged": "{0} Noten klangen nun gleich und wurden zusammengeführt"
 }
