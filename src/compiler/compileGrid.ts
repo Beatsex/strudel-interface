@@ -1,5 +1,5 @@
 import type { ClipGrid, DrumLane, MelodicNote } from '../types/project';
-import { isTunedLane, laneUsesBank, stepLength, stepPitch } from './lane';
+import { isTunedLane, laneUsesBank, stepLength, stepPitch, stepRoll, stepVelocity } from './lane';
 import { gridResolution, NOTE_UNITS, stepWeight, type Resolution } from './resolution';
 
 /** Mini-notation token for a lane sound; `hh|oh` becomes a random choice `[hh|oh]`. */
@@ -10,6 +10,12 @@ function laneToken(sound: string): string {
     .filter(Boolean);
   if (alts.length === 0) return '';
   return alts.length > 1 ? `[${alts.join('|')}]` : alts[0];
+}
+
+/** The token of one step: a roll plays it several times inside the step. */
+function hitToken(lane: DrumLane, token: string, step: number): string {
+  const roll = stepRoll(lane, step);
+  return roll > 1 ? `[${token}*${roll}]` : token;
 }
 
 /** Collapse runs of identical hits into replication (`hh!3`), leaving rests and chance hits alone. */
@@ -63,13 +69,14 @@ function compileDrumLaneBar(lane: DrumLane, barIndex: number, res: Resolution): 
       cells.push(...rests(res, i - empty, empty));
       empty = 0;
       const at = lengthSuffix(res, i, 1);
+      const hit = hitToken(lane, token, abs);
       const chance = lane.chance?.[abs];
       // `?p` drops the event with probability p, so a play chance c becomes `?(1-c)`
       if (chance !== undefined && chance < 0.999) {
         const drop = Math.round((1 - Math.max(0, chance)) * 100) / 100;
-        cells.push(`${token}?${drop}${at}`);
+        cells.push(`${hit}?${drop}${at}`);
       } else {
-        cells.push(`${token}${at}`);
+        cells.push(`${hit}${at}`);
       }
     } else {
       empty++;
@@ -202,6 +209,8 @@ export function compileGridToMini(grid: ClipGrid): string {
 export type GridLayer = {
   mini: string;
   velocity: number;
+  /** Loudness per step as mini-notation, in place of `velocity`. */
+  velocities?: string;
   note?: string;
   clip?: boolean;
   /** The track's drum bank does not apply to these sounds. */
@@ -216,13 +225,15 @@ function laneSample(lane: DrumLane): string {
   return call('begin', lane.begin) + call('end', lane.end) + call('cut', lane.cut);
 }
 
-/** One bar of a tuned lane as parallel sound/note token lists of identical shape. */
+/** One bar of a lane with per-step pitch, length or loudness, as parallel token lists of identical shape. */
 function tunedBar(lane: DrumLane, token: string, barIndex: number, res: Resolution) {
   const { stepsPerBar } = res;
   const start = barIndex * stepsPerBar;
   const hits = lane.steps.filter((s) => s >= start && s < start + stepsPerBar).sort((a, b) => a - b);
   const mini: string[] = [];
   const note: string[] = [];
+  const velocity: string[] = [];
+  const gain = Math.max(0, Math.min(1, lane.gain ?? 1));
   let cursor = start;
   for (let h = 0; h < hits.length; h++) {
     const step = hits[h];
@@ -230,12 +241,14 @@ function tunedBar(lane: DrumLane, token: string, barIndex: number, res: Resoluti
     const gap = rests(res, cursor - start, step - cursor);
     mini.push(...gap);
     note.push(...gap);
+    velocity.push(...gap);
     const next = hits[h + 1] ?? start + stepsPerBar;
     const len = Math.max(1, Math.min(next - step, start + stepsPerBar - step, Math.round(stepLength(lane, step))));
     const chance = lane.chance?.[step];
     const drop = chance !== undefined && chance < 0.999 ? `?${Math.round((1 - Math.max(0, chance)) * 100) / 100}` : '';
     const at = lengthSuffix(res, step - start, len);
-    mini.push(`${token}${drop}${at}`);
+    mini.push(`${hitToken(lane, token, step)}${drop}${at}`);
+    velocity.push(`${Math.round(gain * stepVelocity(lane, step) * 100) / 100}${at}`);
     const pitch = stepPitch(lane, step);
     note.push(`${pitch.includes(',') ? `[${pitch}]` : pitch}${at}`);
     cursor = step + len;
@@ -243,8 +256,11 @@ function tunedBar(lane: DrumLane, token: string, barIndex: number, res: Resoluti
   const tail = rests(res, cursor - start, start + stepsPerBar - cursor);
   mini.push(...tail);
   note.push(...tail);
-  return { hit: hits.length > 0, mini: mini.join(' '), note: note.join(' ') };
+  velocity.push(...tail);
+  return { hit: hits.length > 0, mini: mini.join(' '), note: note.join(' '), velocity: velocity.join(' ') };
 }
+
+const hasStepVelocity = (lane: DrumLane) => lane.steps.some((s) => stepVelocity(lane, s) < 1);
 
 function compileTunedLane(grid: ClipGrid, lane: DrumLane): GridLayer | null {
   const token = laneToken(lane.sound);
@@ -257,8 +273,9 @@ function compileTunedLane(grid: ClipGrid, lane: DrumLane): GridLayer | null {
     barCount === 1 ? pick(bars[0]) : `<${bars.map((b) => (b.hit ? `[${pick(b)}]` : '~')).join(' ')}>`;
   return {
     mini: wrap((b) => b.mini),
-    note: wrap((b) => b.note),
-    velocity: Math.round(Math.max(0, Math.min(1, lane.gain ?? 1)) * 100) / 100,
+    ...(isTunedLane(lane) ? { note: wrap((b) => b.note) } : {}),
+    // With step loudness the lane's volume is part of each step's value
+    ...(hasStepVelocity(lane) ? { velocity: 1, velocities: wrap((b) => b.velocity) } : { velocity: Math.round(Math.max(0, Math.min(1, lane.gain ?? 1)) * 100) / 100 }),
     clip: Object.values(lane.length ?? {}).some((l) => l !== 1),
     ...(laneUsesBank(lane) ? {} : { noBank: true }),
     ...(laneSample(lane) ? { sample: laneSample(lane) } : {}),
@@ -281,7 +298,7 @@ export function compileGridLayers(grid: ClipGrid): GridLayer[] {
   const tuned: DrumLane[] = [];
   if (grid.kind === 'drums') {
     for (const lane of grid.drumLanes) {
-      if (isTunedLane(lane)) tuned.push(lane);
+      if (isTunedLane(lane) || hasStepVelocity(lane)) tuned.push(lane);
       else group(lane.gain, !laneUsesBank(lane), laneSample(lane)).drumLanes.push(lane);
     }
   } else for (const note of grid.notes) group(note.velocity).notes.push(note);

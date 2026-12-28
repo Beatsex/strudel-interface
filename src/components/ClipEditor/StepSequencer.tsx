@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Piano, Plus, Trash2, Volume2 } from 'lucide-react';
-import { clearBar, dropSampleOnLane, firstSound, laneUsesBank, remapLaneSteps, setStep, updateLane } from '../../compiler/lane';
+import { clearBar, dropSampleOnLane, firstSound, laneUsesBank, MIN_STEP_VELOCITY, remapLaneSteps, setStep, setStepValue, stepRoll, stepVelocity, updateLane } from '../../compiler/lane';
 import {
   describeResolution,
   gridResolution,
@@ -13,6 +13,7 @@ import {
 } from '../../compiler/resolution';
 import { beatAt, timeSignature } from '../../compiler/timeSignature';
 import { strudelEngine } from '../../engine/strudelEngine';
+import { nextEditJoins } from '../../store/history';
 import { useProjectStore } from '../../store/useProjectStore';
 import { LANE_SYNTHS, type ClipGrid, type TimelineClip, type Track } from '../../types/project';
 import { useHintStore } from '../../store/useHintStore';
@@ -105,12 +106,17 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
   const beats = useProjectStore((s) => timeSignature(s.project).beats);
   const updateClipGrid = useProjectStore((s) => s.updateClipGrid);
   const paintModeRef = useRef<'add' | 'remove' | null>(null);
+  /** What the pads change: which steps play, how loud each is, or how often it repeats. */
+  const [edit, setEdit] = useState<'steps' | 'loudness' | 'rolls'>('steps');
+  // A stroke over the pads that sets loudness or rolls; all of it is one undo step
+  const strokeRef = useRef<{ roll: number; changed: boolean } | null>(null);
   // A sample from the browser dock is over a lane (its id) or over the empty area ('new')
   const [dropTarget, setDropTarget] = useState<string | null>(null);
 
   useEffect(() => {
     const onPointerUp = () => {
       paintModeRef.current = null;
+      strokeRef.current = null;
     };
     window.addEventListener('pointerup', onPointerUp);
     return () => window.removeEventListener('pointerup', onPointerUp);
@@ -139,6 +145,23 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
     updateClipGrid(track.id, clip.id, (prev) => updateLane(prev, laneId, (lane) => setStep(lane, absStep, mode === 'add')));
   };
 
+  const setValue = (laneId: string, localStepIdx: number, key: 'velocity' | 'roll', value: number | undefined) => {
+    const stroke = strokeRef.current;
+    const before = useProjectStore.getState().project;
+    nextEditJoins(Boolean(stroke?.changed));
+    updateClipGrid(track.id, clip.id, (prev) => updateLane(prev, laneId, (lane) => setStepValue(lane, key, barOffset + localStepIdx, value)));
+    nextEditJoins(false);
+    if (stroke && useProjectStore.getState().project !== before) stroke.changed = true;
+  };
+
+  /** Loudness from where on the pad the pointer is: the top is full. */
+  const setLoudness = (e: React.PointerEvent<HTMLElement>, laneId: string, stepIdx: number) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const at = (box.bottom - 3 - e.clientY) / (box.height - 6);
+    const v = Math.round(Math.max(MIN_STEP_VELOCITY, Math.min(1, at)) * 20) / 20;
+    setValue(laneId, stepIdx, 'velocity', v < 1 ? v : undefined);
+  };
+
   /** Alt+click an active step to cycle its play chance: 100% → 75% → 50% → 25% (mini-notation `?`). */
   const cycleChance = (laneId: string, localStepIdx: number) => {
     const absStep = barOffset + localStepIdx;
@@ -165,6 +188,16 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
       return;
     }
     if (e.button !== 0) return;
+    if (edit !== 'steps') {
+      // Touch keeps the pointer on the first pad; let it reach the others
+      e.currentTarget.releasePointerCapture?.(e.pointerId);
+      const lane = grid.drumLanes.find((l) => l.id === laneId)!;
+      const roll = (stepRoll(lane, barOffset + stepIdx) % 4) + 1;
+      strokeRef.current = { roll, changed: false };
+      if (edit === 'loudness') setLoudness(e as React.PointerEvent<HTMLElement>, laneId, stepIdx);
+      else setValue(laneId, stepIdx, 'roll', roll > 1 ? roll : undefined);
+      return;
+    }
     if (e.altKey) {
       if (isActive) {
         const lane = grid.drumLanes.find((l) => l.id === laneId);
@@ -187,7 +220,14 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
 
   const handleCellPointerEnter = (e: React.PointerEvent, laneId: string, stepIdx: number) => {
     // A pointerup outside the window never reaches us: no button down means the stroke is over
-    if (e.buttons === 0) paintModeRef.current = null;
+    if (e.buttons === 0) {
+      paintModeRef.current = null;
+      strokeRef.current = null;
+    }
+    if (strokeRef.current) {
+      if (edit === 'loudness') setLoudness(e as React.PointerEvent<HTMLElement>, laneId, stepIdx);
+      else setValue(laneId, stepIdx, 'roll', strokeRef.current.roll > 1 ? strokeRef.current.roll : undefined);
+    }
     if (!paintModeRef.current) return;
     setCell(laneId, stepIdx, paintModeRef.current);
   };
@@ -317,6 +357,23 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
       {/* Toolbar */}
       <div className="shrink-0 px-3 py-1.5 bg-[var(--surface-1)] border-b border-transparent flex flex-wrap items-center justify-between gap-2 text-xs">
         <StepPicker value={value} feel={feel} onPick={setResolution} />
+
+        <div role="group" aria-label={tr('What the pads edit')} className="flex items-center rounded border border-white/12 overflow-hidden">
+          {([['steps', tr('Steps')], ['loudness', tr('Loudness')], ['rolls', tr('Rolls')]] as const).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={edit === id}
+              onClick={() => setEdit(id)}
+              {...hintProps(label, {
+                shortcut: id === 'steps' ? tr('Drag to paint, right-drag to erase, Alt+click for chance') : id === 'loudness' ? tr('Drag across the hits; higher on a pad is louder. Keys: + and -') : tr('Click a hit for 2, 3 or 4 repeats; drag to copy it'),
+              })}
+              className={`px-2 py-1 text-[11px] font-medium cursor-pointer focus-visible:outline focus-visible:outline-amber-400 ${edit === id ? 'bg-amber-500/25 text-amber-200' : 'text-zinc-300 hover:text-zinc-100'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
 
         <div className="flex items-center gap-1.5">
           <button
@@ -482,13 +539,15 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                   {Array.from({ length: stepsPerBar }, (_, stepIdx) => {
                     const isActive = activeSet.has(barOffset + stepIdx);
                     const chance = isActive ? (lane.chance?.[barOffset + stepIdx] ?? 1) : 1;
+                    const loud = isActive ? stepVelocity(lane, barOffset + stepIdx) : 1;
+                    const roll = isActive ? stepRoll(lane, barOffset + stepIdx) : 1;
                     const isPlayhead = activeStep === stepIdx;
                     const isDropPad = dropTarget === `${lane.id}:${stepIdx}`;
                     const beatAlt = beatOf(stepIdx) % 2 === 1;
                     const groupStart = stepIdx > 0 && opensBeat(stepIdx);
                     const stepHint = hintProps(tr('{0}, step {1}', lane.sound, stepIdx + 1), {
-                      value: isActive ? tr('{0}% chance', Math.round(chance * 100)) : tr('off'),
-                      shortcut: tr('Drag to paint, right-drag to erase, Alt+click for chance'),
+                      value: !isActive ? tr('off') : edit === 'loudness' ? tr('{0}% loud', Math.round(loud * 100)) : edit === 'rolls' ? tr('plays {0}×', roll) : tr('{0}% chance', Math.round(chance * 100)),
+                      shortcut: edit === 'steps' ? tr('Drag to paint, right-drag to erase, Alt+click for chance') : undefined,
                       tone: isActive ? 'active' : 'default',
                     });
 
@@ -496,13 +555,24 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                       <button
                         key={stepIdx}
                         type="button"
-                        aria-label={tr('{0} step {1}{2}', lane.sound, stepIdx + 1, chance < 1 ? tr(' ({0}% chance)', Math.round(chance * 100)) : '')}
+                        aria-label={tr('{0} step {1}{2}', lane.sound, stepIdx + 1, `${chance < 1 ? tr(' ({0}% chance)', Math.round(chance * 100)) : ''}${loud < 1 ? `, ${tr('{0}% loud', Math.round(loud * 100))}` : ''}${roll > 1 ? `, ${tr('plays {0}×', roll)}` : ''}`)}
                         aria-pressed={isActive}
                         data-pad={`${laneIdx}:${stepIdx}`}
                         tabIndex={stepIdx === 0 ? 0 : -1}
-                        onKeyDown={(e) => handlePadKey(e, laneIdx, stepIdx)}
+                        onKeyDown={(e) => {
+                          const by = edit === 'loudness' ? (e.key === '+' ? 0.1 : e.key === '-' ? -0.1 : 0) : 0;
+                          if (!by) return handlePadKey(e, laneIdx, stepIdx);
+                          e.preventDefault();
+                          e.stopPropagation();
+                          const v = Math.round(Math.max(MIN_STEP_VELOCITY, Math.min(1, loud + by)) * 100) / 100;
+                          setValue(lane.id, stepIdx, 'velocity', v < 1 ? v : undefined);
+                        }}
                         // Enter and Space only (detail 0); the pointer paints through onPointerDown
-                        onClick={(e) => e.detail === 0 && setCell(lane.id, stepIdx, isActive ? 'remove' : 'add')}
+                        onClick={(e) => {
+                          if (e.detail !== 0) return;
+                          if (edit === 'steps') setCell(lane.id, stepIdx, isActive ? 'remove' : 'add');
+                          else if (edit === 'rolls') setValue(lane.id, stepIdx, 'roll', roll < 4 ? roll + 1 : undefined);
+                        }}
                         onPointerDown={(e) => handleCellPointerDown(e, lane.id, stepIdx, isActive)}
                         onContextMenu={(e) => {
                           // Right button erases; Shift+Right-Click falls through to the lane menu
@@ -514,19 +584,27 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                           handleCellPointerEnter(e, lane.id, stepIdx);
                           stepHint.onPointerEnter();
                         }}
+                        onPointerMove={(e) => edit === 'loudness' && strokeRef.current && e.buttons === 1 && setLoudness(e, lane.id, stepIdx)}
                         onPointerLeave={stepHint.onPointerLeave}
                         style={{
                           opacity: isActive ? 0.35 + chance * 0.65 : 1,
-                          backgroundColor: isActive
+                          backgroundColor: isActive && loud >= 1
                             ? track.color
                             : beatAlt
                               ? 'var(--step-off-alt, hsl(220, 8%, 15.5%))'
                               : 'var(--step-off, hsl(220, 9%, 11.5%))',
+                          // A quieter hit fills less of its pad; a roll is cut into its repeats
+                          backgroundImage: isActive
+                            ? [
+                                roll > 1 ? `repeating-linear-gradient(90deg, transparent 0 calc(${100 / roll}% - 2px), rgba(0,0,0,0.6) calc(${100 / roll}% - 2px) ${100 / roll}%)` : '',
+                                loud < 1 ? `linear-gradient(to top, ${track.color} ${loud * 100}%, transparent ${loud * 100}%)` : '',
+                              ].filter(Boolean).join(', ') || undefined
+                            : undefined,
                           boxShadow: isActive
                             ? 'inset 0 1px 0 rgba(255,255,255,0.3), inset 0 -1px 2px rgba(0,0,0,0.35)'
                             : 'inset 0 1px 2px rgba(0,0,0,0.45)',
                         }}
-                        className={`${groupStart ? 'ml-1 ' : ''}h-8 rounded-[4px] border cursor-pointer ${isDropPad ? 'ring-2 ring-amber-300 ' : ''}${
+                        className={`${groupStart ? 'ml-1 ' : ''}${edit === 'loudness' ? 'touch-none ' : ''}h-8 rounded-[4px] border cursor-pointer ${isDropPad ? 'ring-2 ring-amber-300 ' : ''}${
                           isActive
                             ? isPlayhead
                               ? 'border-white'

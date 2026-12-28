@@ -1168,5 +1168,12 @@
   "{0} notes now sounded the same and were merged": "{0} notes sonnaient désormais pareil et ont été fusionnées",
   "Tap": "Tap",
   "Tap tempo": "Taper le tempo",
-  "Tap in time to set the tempo (T)": "Tapez en rythme pour régler le tempo (T)"
+  "Tap in time to set the tempo (T)": "Tapez en rythme pour régler le tempo (T)",
+  "What the pads edit": "Ce que les pads modifient",
+  "Loudness": "Intensité",
+  "Rolls": "Roulements",
+  "Drag across the hits; higher on a pad is louder. Keys: + and -": "Glissez sur les frappes ; plus haut sur un pad est plus fort. Touches : + et -",
+  "Click a hit for 2, 3 or 4 repeats; drag to copy it": "Cliquez une frappe pour 2, 3 ou 4 répétitions ; glissez pour la copier",
+  "{0}% loud": "{0} % d’intensité",
+  "plays {0}×": "jouée {0}×"
 }

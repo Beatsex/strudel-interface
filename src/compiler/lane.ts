@@ -13,6 +13,29 @@ const without = <T>(m: StepMap<T>, step: number): Record<number, T> => {
   return rest;
 };
 
+export const MIN_STEP_VELOCITY = 0.05;
+
+/** How often a step's hit plays: 2 to 4, anything else is once. A Project file can hold any value. */
+export function stepRoll(lane: DrumLane, step: number): 1 | 2 | 3 | 4 {
+  const n = lane.roll?.[step];
+  return n === 2 || n === 3 || n === 4 ? n : 1;
+}
+
+/** A step's own loudness, 1 when none is stored. */
+export function stepVelocity(lane: DrumLane, step: number): number {
+  const v = lane.velocity?.[step];
+  return typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 1;
+}
+
+/** Sets one value of a per-step map; `undefined` removes it, and an empty map goes with it. */
+export function setStepValue(lane: DrumLane, key: 'velocity' | 'roll', step: number, value: number | undefined): DrumLane {
+  if (!lane.steps.includes(step) || lane[key]?.[step] === value) return lane;
+  const map = value === undefined ? without(lane[key], step) : { ...lane[key], [step]: value };
+  const out = { ...lane, [key]: map };
+  if (!Object.keys(map).length) delete out[key];
+  return out;
+}
+
 /** True when the lane carries any per-step pitch or length. */
 export function isTunedLane(lane: DrumLane): boolean {
   return Object.keys(lane.pitch ?? {}).length > 0 || Object.keys(lane.length ?? {}).length > 0;
@@ -87,6 +110,8 @@ export function withoutStep(lane: DrumLane, step: number): DrumLane {
   if (lane.chance) out.chance = without(lane.chance, step);
   if (lane.pitch) out.pitch = without(lane.pitch, step);
   if (lane.length) out.length = without(lane.length, step);
+  if (lane.velocity) out.velocity = without(lane.velocity, step);
+  if (lane.roll) out.roll = without(lane.roll, step);
   return out;
 }
 
@@ -123,6 +148,8 @@ export function duplicateLaneBar(lane: DrumLane, fromBar: number, toBar: number,
     if (lane.pitch?.[s] !== undefined) out.pitch = { ...out.pitch, [t]: lane.pitch[s] };
     if (lane.length?.[s] !== undefined) out.length = { ...out.length, [t]: lane.length[s] };
     if (lane.chance?.[s] !== undefined) out.chance = { ...out.chance, [t]: lane.chance[s] };
+    if (lane.velocity?.[s] !== undefined) out.velocity = { ...out.velocity, [t]: lane.velocity[s] };
+    if (lane.roll?.[s] !== undefined) out.roll = { ...out.roll, [t]: lane.roll[s] };
   }
   out.steps = steps.sort((a, b) => a - b);
   return out;
@@ -137,6 +164,8 @@ export function remapLaneSteps(lane: DrumLane, from: Resolution, to: Resolution)
   const out: DrumLane = { ...lane, steps: [], chance: undefined, pitch: undefined, length: undefined };
   const pitch: Record<number, string> = {};
   const length: Record<number, number> = {};
+  const velocity: Record<number, number> = {};
+  const roll: Record<number, number> = {};
   const seen = new Set<number>();
   // Iterating in order makes the later step win on a collision
   for (const s of [...lane.steps].sort((a, b) => a - b)) {
@@ -144,6 +173,10 @@ export function remapLaneSteps(lane: DrumLane, from: Resolution, to: Resolution)
     seen.add(t);
     delete pitch[t];
     delete length[t];
+    delete velocity[t];
+    delete roll[t];
+    if (lane.velocity?.[s] !== undefined) velocity[t] = lane.velocity[s];
+    if (lane.roll?.[s] !== undefined) roll[t] = lane.roll[s];
     if (lane.pitch?.[s] !== undefined) pitch[t] = lane.pitch[s];
     // Only explicit lengths scale: a default hit must not turn into a stored length (and a tuned lane)
     const stored = lane.length?.[s];
@@ -155,6 +188,8 @@ export function remapLaneSteps(lane: DrumLane, from: Resolution, to: Resolution)
   out.steps = [...seen].sort((a, b) => a - b);
   if (lane.pitch) out.pitch = pitch;
   if (lane.length) out.length = length;
+  if (lane.velocity) out.velocity = velocity;
+  if (lane.roll) out.roll = roll;
   return out;
 }
 
@@ -196,11 +231,14 @@ export function notesToLane(lane: DrumLane, notes: MelodicNote[]): DrumLane {
     const len = Math.max(...chosen.map((n) => n.length));
     if (len !== DEFAULT_LENGTH) length[step] = len;
   }
-  const { pitch: _p, length: _l, chance, ...rest } = lane;
+  const { pitch: _p, length: _l, chance, velocity, roll, ...rest } = lane;
   const out: DrumLane = { ...rest, steps };
+  const kept = (m: Record<number, number>) => Object.fromEntries(Object.entries(m).filter(([k]) => byStep.has(Number(k))));
+  if (velocity) out.velocity = kept(velocity);
+  if (roll) out.roll = kept(roll);
   if (Object.keys(pitch).length) out.pitch = pitch;
   if (Object.keys(length).length) out.length = length;
-  if (chance) out.chance = Object.fromEntries(Object.entries(chance).filter(([k]) => byStep.has(Number(k))));
+  if (chance) out.chance = kept(chance);
   return out;
 }
 
@@ -212,7 +250,7 @@ function laneShape(lane: DrumLane): string {
       const all = joinPitches(stepPitches(lane, s)).split(',');
       // Only a poly lane plays (and shows) every chord tone
       const pitches = (isPolyLane(lane) ? all : all.slice(-1)).map((p) => noteMidi(p) ?? p);
-      return [s, pitches, stepLength(lane, s), lane.chance?.[s] ?? 1];
+      return [s, pitches, stepLength(lane, s), lane.chance?.[s] ?? 1, stepVelocity(lane, s), stepRoll(lane, s)];
     }),
   );
 }

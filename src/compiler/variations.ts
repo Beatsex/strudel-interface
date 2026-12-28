@@ -52,11 +52,11 @@ function vary<T>(hits: Hit<T>[], kind: Variation, perBar: number, bars: number):
 
 function varyLane(lane: DrumLane, kind: Variation, perBar: number, bars: number): DrumLane {
   const all = [...new Set(lane.steps)].sort((a, b) => a - b);
-  const hits = all.map((step, i): Hit<{ chance?: number; pitch?: string; tuned: boolean }> => ({
+  const hits = all.map((step, i): Hit<{ chance?: number; pitch?: string; velocity?: number; roll?: number; tuned: boolean }> => ({
     step,
     // One sound at a time: the next hit of the Lane ends this one
     length: Math.min(lane.length?.[step] ?? 1, (all[i + 1] ?? Infinity) - step),
-    data: { chance: lane.chance?.[step], pitch: lane.pitch?.[step], tuned: lane.length?.[step] !== undefined },
+    data: { chance: lane.chance?.[step], pitch: lane.pitch?.[step], velocity: lane.velocity?.[step], roll: lane.roll?.[step], tuned: lane.length?.[step] !== undefined },
   }));
   const inside = (h: { step: number }) => h.step < perBar * bars;
   const next = [...vary(hits.filter(inside), kind, perBar, bars), ...hits.filter((h) => !inside(h))].sort((a, b) => a.step - b.step);
@@ -67,6 +67,8 @@ function varyLane(lane: DrumLane, kind: Variation, perBar: number, bars: number)
     steps: next.map((h) => h.step),
     ...(lane.chance && { chance: map((h) => h.data.chance) }),
     ...(lane.pitch && { pitch: map((h) => h.data.pitch) }),
+    ...(lane.velocity && { velocity: map((h) => h.data.velocity) }),
+    ...(lane.roll && { roll: map((h) => h.data.roll) }),
     // Only a stored length counts: a plain hit must not turn its Lane into a tuned one
     ...(lane.length && { length: map((h) => (h.data.tuned && h.length !== 1 ? h.length : undefined)) }),
   };
