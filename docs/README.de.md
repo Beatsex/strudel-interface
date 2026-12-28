@@ -49,7 +49,7 @@ Noten leuchten im Code auf, während sie klingen. Du kannst das Programm kopiere
 ## Schnellstart
 
 1. [Öffne die App](https://beatsex.github.io/strudel-interface/) und drück die Leertaste, um die Demo zu hören.
-2. Wähle im Projektmenü ein anderes der 18 Presets.
+2. Wähle im Projektmenü ein anderes der 23 Presets.
 3. Klick auf eine Spur, um ihren Patch zu sehen, oder doppelt auf einen Clip, um Schritte und Noten zu bearbeiten.
 4. Mit `Strg/Cmd+K` durchsuchst du alle Aktionen.
 

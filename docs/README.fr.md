@@ -49,7 +49,7 @@ Les notes s'allument dans le code quand elles sonnent. Tu peux copier le program
 ## Démarrage rapide
 
 1. [Ouvre l'application](https://beatsex.github.io/strudel-interface/) et appuie sur la barre d'espace pour écouter la démo.
-2. Choisis un autre des 18 presets dans le menu des projets.
+2. Choisis un autre des 23 presets dans le menu des projets.
 3. Clique sur une piste pour voir son patch, ou double-clique sur un clip pour modifier ses pas et ses notes.
 4. Appuie sur `Ctrl/Cmd+K` pour chercher n'importe quelle action.
 

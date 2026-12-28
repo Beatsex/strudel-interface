@@ -245,7 +245,7 @@ describe('compileProject', () => {
     const compiled = compileProject(project);
     expect(compiled.warnings).toEqual([]);
     // Must NOT include the stacked Hi-Hats module inside the Grid clip segment, MUST preserve Punch Drive (.distort)
-    expect(compiled.cleanCode).toContain(`s("sbd ~ ~ ~ sbd ~ ~ ~, ~ ~ sd ~ ~ ~ sd ~").distort(0.15)`);
+    expect(compiled.cleanCode).toContain(`s("sbd ~ ~ ~ sbd ~ ~ ~, ~ ~ sd ~ ~ ~ sd ~").bank('OberheimDMX').distort(0.15)`);
     expect(() => transpile(compiled.cleanCode)).not.toThrow();
     expect(() => transpile(compiled.runtimeCode)).not.toThrow();
   });
