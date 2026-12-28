@@ -1141,5 +1141,13 @@
   "Remove this automation": "Supprimer cette automation",
   "Point at bar {0}": "Point à la mesure {0}",
   "Click to add a point, drag to move it, double-click to remove it. The volume follows the line smoothly, below the Track fader.": "Cliquez pour ajouter un point, faites glisser pour le déplacer, double-cliquez pour le supprimer. Le volume suit la ligne en continu, sous le fader de la piste.",
-  "Click to add a point, drag to move it, double-click to remove it. It changes at each new note, not while a note is held.": "Cliquez pour ajouter un point, faites glisser pour le déplacer, double-cliquez pour le supprimer. La valeur change à chaque nouvelle note, pas pendant qu’une note est tenue."
+  "Click to add a point, drag to move it, double-click to remove it. It changes at each new note, not while a note is held.": "Cliquez pour ajouter un point, faites glisser pour le déplacer, double-cliquez pour le supprimer. La valeur change à chaque nouvelle note, pas pendant qu’une note est tenue.",
+  "Export": "Exporter",
+  "More exports": "Autres exports",
+  "Export each Track as WAV (ZIP)": "Exporter chaque piste en WAV (ZIP)",
+  "Export notes as MIDI": "Exporter les notes en MIDI",
+  "Loop range, mute and solo ignored. The files do not add up exactly to the mix: each passes the limiter on its own, and sidechain ducking and shared effects can differ.": "Plage de la boucle, sans tenir compte de Mute et Solo. La somme des fichiers ne donne pas exactement le mix : chacun passe seul dans le limiteur, et le sidechain et les effets partagés peuvent différer.",
+  "Notes and drum hits of the loop range, with tempo and time signature. Sounds and effects are not included.": "Notes et frappes de batterie de la plage de boucle, avec tempo et mesure. Sons et effets non inclus.",
+  "{0} hits of samples without a note or drum name are not in the MIDI file": "{0} frappes de samples sans note ni nom de batterie ne sont pas dans le fichier MIDI",
+  "Export failed: {0}": "Échec de l’export : {0}"
 }

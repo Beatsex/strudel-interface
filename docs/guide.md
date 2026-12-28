@@ -52,7 +52,7 @@ You can also drop or choose (*Projects* → "Open Live project folder…", or th
 
 ## Read and keep the code
 
-The Strudel panel shows the code for the whole project as you work. The selected clip's part is marked, and notes light up as they sound. Copy it, open it on strudel.cc, save projects in the browser (`Ctrl/Cmd+S`), or share a song as a link. The waveform button next to Save in the top bar exports the loop range as a WAV file.
+The Strudel panel shows the code for the whole project as you work. The selected clip's part is marked, and notes light up as they sound. Copy it, open it on strudel.cc, save projects in the browser (`Ctrl/Cmd+S`), or share a song as a link. The waveform button next to Save in the top bar exports the loop range as a WAV file. The arrow beside it saves each track as its own WAV file (a ZIP), or the notes and drum hits as a MIDI file with tempo, time signature and track names. Track files ignore mute and solo and do not add up exactly to the mix, because each passes the limiter on its own.
 
 The *A* and *B* buttons above the deck hold two versions of the project to compare by ear. Pressing an empty one stores the current version, pressing a filled one switches to it without stopping the music, and the button beside them replaces a stored version. *Changed* means that what you hear is stored as neither. Name, samples and loop range are shared by both. Both versions are kept with projects saved in the browser; share links and exported JSON leave them out.
 

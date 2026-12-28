@@ -1,3 +1,4 @@
+import { fileSlug } from './store/exportSong';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Command, Grid3X3, Radio, Workflow } from 'lucide-react';
 import { compileLiveRuntime, compileProject } from './compiler/compileProject';
@@ -129,8 +130,7 @@ export const App: React.FC = () => {
 
   const handleExportWav = () => {
     liveParams.syncFromProject(project);
-    const slug = project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'strudel-interface';
-    return strudelEngine.exportWav(compiled.runtimeCode, project.bpm, project.beatsPerCycle, compiled.loopLength, slug);
+    return strudelEngine.exportWav(compiled.runtimeCode, project.bpm, project.beatsPerCycle, compiled.loopLength, fileSlug(project.name));
   };
 
   const selectedTrackCompiled = compiled.tracks.find((t) => t.trackId === selectedTrackId);

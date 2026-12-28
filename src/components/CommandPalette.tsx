@@ -1,3 +1,4 @@
+import { runExport } from './ExportMenu';
 import { importSong } from '../store/localSamples';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMenu } from './useMenu';
@@ -227,6 +228,8 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
       },
     })),
     { id: 'view.tooltips', group: tr('View'), label: tooltipsEnabled() ? tr('Turn hover tips off') : tr('Turn hover tips on'), run: () => setTooltips(!tooltipsEnabled()) },
+    { id: 'export.stems', group: tr('Export'), label: tr('Export each Track as WAV (ZIP)'), run: () => void runExport('stems') },
+    { id: 'export.midi', group: tr('Export'), label: tr('Export notes as MIDI'), run: () => void runExport('midi') },
     ...THEMES.map((t) => ({ id: `theme.${t.id}`, group: tr('View'), label: tr('Theme: {0}', tr(t.label)), run: () => applyTheme(t.id) })),
     { id: 'project.empty', group: tr('Project'), label: tr('New empty project'), run: () => s().newEmptyProject() },
     ...PRESET_PROJECTS.map((p) => ({
