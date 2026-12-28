@@ -75,7 +75,11 @@ async function expectSound(page: Page) {
 async function expectSilence(page: Page) {
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(page.getByText(/^\d\d:\d:\d$/)).toHaveText(/^01:[34]:/, { timeout: 10_000 });
-  await expect(page.getByRole('button', { name: /^(?!Master).*highest peak/ })).toHaveAccessibleName(/peak −∞/);
+  const peak = page.getByRole('button', { name: /^(?!Master).*highest peak/ });
+  // A stopped orbit's analyser can still hand out its last samples to the first frames after Play; drop what they left
+  await peak.click();
+  await page.waitForTimeout(600); // the next hit of s("x*4") comes within this and would be held
+  await expect(peak).toHaveAccessibleName(/peak −∞/);
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
 }
 
