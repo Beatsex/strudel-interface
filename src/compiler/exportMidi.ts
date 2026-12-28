@@ -2,7 +2,7 @@ import { noteMidi } from './clipPreview';
 
 const PPQ = 480;
 /** General MIDI drum keys for the sound names Strudel's drum machines use. */
-const DRUMS: Record<string, number> = {
+export const DRUMS: Record<string, number> = {
   bd: 36, sbd: 36, kick: 36, rim: 37, rs: 37, sd: 38, snare: 38, cp: 39, clap: 39, hh: 42, chh: 42, oh: 46, ohh: 46,
   lt: 45, mt: 47, ht: 50, cr: 49, crash: 49, rd: 51, ride: 51, cb: 56, tb: 54, sh: 70,
 };

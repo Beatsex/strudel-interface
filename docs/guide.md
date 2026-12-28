@@ -99,6 +99,12 @@ Chord type, inversion and progression settings are remembered between sessions.
 
 Loading a preset replaces the open project; save your own work in **Projects** first. Every preset track is also listed under *Factory chains* in the patcher's **Presets** menu, so you can drop it into another project.
 
+## Playing and recording notes
+
+The piano button next to **View** (or `Shift+K`) makes the keys play the selected track, through its patch: `A` to `L` are a piano (`W E T Y U O` the black keys), `Z` and `X` change the octave, and on a drum track `A S D F G` are kick, snare, closed and open hat and clap. A MIDI keyboard plays it too; MIDI Learn mappings stay as they are. While this is on, these keys do not run shortcuts.
+
+**Record notes** writes what you play into the Grid clip under the playhead, snapped to its steps, or makes a new Grid clip where the track has none. Other kinds of clips are left alone. One Undo takes back one take. The metronome and the one-bar count-in are only heard, never in the code or an export. A played note has a fixed length, so letting go of a key does not cut a long sound off.
+
 ## Keyboard shortcuts
 
 | Key | Action |
@@ -110,6 +116,7 @@ Loading a preset replaces the open project; save your own work in **Projects** f
 | `1` / `2` | Show patcher / clip editor |
 | `M` | Toggle mixer |
 | `C` | Toggle code panel |
+| `Shift+K` | Play the selected track with the keyboard (below) |
 | `[` / `]` | Previous / next track |
 | `Ctrl/Cmd+B` (or `D`) | Duplicate the selected clip |
 | `Delete` | Delete the selected clip, module or cable |
