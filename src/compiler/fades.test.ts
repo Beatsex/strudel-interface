@@ -3,7 +3,7 @@ import * as core from '@strudel/core';
 import * as mini from '@strudel/mini';
 import { transpiler } from '@strudel/transpiler';
 import { compileLiveRuntime, compileProject } from './compileProject';
-import { clipFades, FADE_HELPER } from './fades';
+import { clipFades, FADE_HELPER, RAMP_HELPER } from './fades';
 import { splitClip } from './splitClip';
 import { clonePreset } from '../store/presets';
 import { DEFAULT_MASTER, type ProjectDocument, type TimelineClip } from '../types/project';
@@ -35,7 +35,7 @@ async function play(p: ProjectDocument, from: number, to: number): Promise<Hap[]
   await core.evalScope(core, mini);
   const { evaluate } = core as unknown as { evaluate: (code: string, t: unknown) => Promise<{ pattern: { queryArc: (b: number, e: number) => Hap[] } }> };
   const code = compileProject(p).cleanTracks[0].expression.replace(/\.orbit\(\d+\)$/, '');
-  const { pattern } = await evaluate(`${FADE_HELPER}\n${code.replace(/\.(gain|pan|orbit)\([\d.]+\)/g, '')}`, transpiler);
+  const { pattern } = await evaluate(`${RAMP_HELPER}\n${FADE_HELPER}\n${code.replace(/\.(gain|pan|orbit)\([\d.]+\)/g, '')}`, transpiler);
   return pattern
     .queryArc(from, to)
     .filter((h) => h.hasOnset())

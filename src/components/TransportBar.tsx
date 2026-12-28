@@ -25,6 +25,7 @@ import { ProjectsPopover } from './ProjectsPopover';
 import { MidiLearnButton } from './MidiLearnButton';
 import { SamplesPopover } from './SamplesPopover';
 import { tapTempo } from '../store/tapTempo';
+import { ExportMenu } from './ExportMenu';
 import { confirmCode } from '../platform/confirmCode';
 import { tr, trMessage } from '../i18n';
 
@@ -222,6 +223,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           >
             {isExporting ? <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-300" /> : <AudioLines className="w-3.5 h-3.5" />}
           </button>
+          <ExportMenu project={project} disabled={isExporting} onError={setFileError} />
           <button
             id="import-json-btn"
             type="button"

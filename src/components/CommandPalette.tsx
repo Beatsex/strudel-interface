@@ -1,4 +1,7 @@
 import { tapTempo } from '../store/tapTempo';
+import { useHintStore } from '../store/useHintStore';
+import { NOTE_TOOL_EVENT, NOTE_TOOLS } from '../compiler/noteTools';
+import { runExport } from './ExportMenu';
 import { importSong } from '../store/localSamples';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMenu } from './useMenu';
@@ -14,6 +17,7 @@ import { saveProjectFile } from '../platform/saveProjectFile';
 import { THEMES, applyTheme } from '../theme';
 import { setTooltips, tooltipsEnabled } from '../tooltips';
 import { useProjectStore } from '../store/useProjectStore';
+import { toggleLane } from '../store/automation';
 import { useViewStore } from '../store/useViewStore';
 import { NODE_TEMPLATES, type PatchNodeType } from '../types/project';
 import { TIMELINE_ZOOM_EVENT, type TimelineZoomAction } from './Timeline/timelineZoom';
@@ -88,8 +92,26 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
         if (selectedClipId) duplicateClip(selectedTrackId, selectedClipId);
       },
     },
+    {
+      id: 'track.automation',
+      group: tr('Track'),
+      label: tr('Show or hide automation of the selected track'),
+      run: () => {
+        const track = s().project.tracks.find((t) => t.id === s().selectedTrackId);
+        if (track) toggleLane(track);
+      },
+    },
     { id: 'clip.fadeIn', group: tr('Clip'), label: tr('Fade in selected clip'), run: () => focusFade('clip-fade-in') },
     { id: 'clip.fadeOut', group: tr('Clip'), label: tr('Fade out selected clip'), run: () => focusFade('clip-fade-out') },
+    ...NOTE_TOOLS.map((t) => ({
+      id: `notes.${t.id}`,
+      group: tr('Notes'),
+      label: tr(t.label),
+      run: () => {
+        const event = new CustomEvent(NOTE_TOOL_EVENT, { detail: t.id, cancelable: true });
+        if (window.dispatchEvent(event)) useHintStore.getState().setHint({ label: tr(t.label), shortcut: tr('Open a melody in the piano roll first'), tone: 'warn' });
+      },
+    })),
     {
       id: 'clip.removeFades',
       group: tr('Clip'),
@@ -219,6 +241,8 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
       },
     })),
     { id: 'view.tooltips', group: tr('View'), label: tooltipsEnabled() ? tr('Turn hover tips off') : tr('Turn hover tips on'), run: () => setTooltips(!tooltipsEnabled()) },
+    { id: 'export.stems', group: tr('Export'), label: tr('Export each Track as WAV (ZIP)'), run: () => void runExport('stems') },
+    { id: 'export.midi', group: tr('Export'), label: tr('Export notes as MIDI'), run: () => void runExport('midi') },
     ...THEMES.map((t) => ({ id: `theme.${t.id}`, group: tr('View'), label: tr('Theme: {0}', tr(t.label)), run: () => applyTheme(t.id) })),
     { id: 'project.empty', group: tr('Project'), label: tr('New empty project'), run: () => s().newEmptyProject() },
     ...PRESET_PROJECTS.map((p) => ({
