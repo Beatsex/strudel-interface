@@ -110,7 +110,12 @@ function compileMelodicBar(notes: MelodicNote[], barIndex: number, steps: number
   // Count in the coarsest unit every note of the bar starts and ends on; plain 16ths stay 16ths
   const fine = steps * NOTE_UNITS;
   const spans = notes
-    .map((n) => ({ pitch: n.pitch, step: Math.round(n.step * NOTE_UNITS) - barIndex * fine, length: Math.max(1, Math.round(n.length * NOTE_UNITS)) }))
+    .map((n) => {
+      const length = Math.max(1, Math.round(n.length * NOTE_UNITS));
+      // A strummed note starts late and ends where it did; a Project file can hold anything here
+      const late = Number.isFinite(n.offset) ? Math.max(0, Math.min(length - 1, Math.round(n.offset! * NOTE_UNITS))) : 0;
+      return { pitch: n.pitch, step: Math.round(n.step * NOTE_UNITS) + late - barIndex * fine, length: length - late };
+    })
     .filter((n) => n.step >= 0 && n.step < fine && n.pitch.trim().length > 0);
   const shared = spans.reduce((u, n) => gcd(gcd(u, n.step), Math.min(n.length, fine - n.step)), fine);
   const unit = shared % NOTE_UNITS === 0 ? NOTE_UNITS : shared;

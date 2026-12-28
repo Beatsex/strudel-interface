@@ -582,7 +582,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
         n.id === note.id
           ? [
               { ...n, length: roundStep(at - n.step) },
-              { ...n, id: newNoteId(), step: at, length: roundStep(n.step + n.length - at) },
+              { ...n, offset: undefined, id: newNoteId(), step: at, length: roundStep(n.step + n.length - at) },
             ]
           : [n],
       ));
@@ -1184,8 +1184,10 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                     {/* Active notes on this pitch row */}
                     {rowNotes.map((note) => {
                       const localStep = note.step - barOffset;
-                      const leftPct = (localStep / STEPS) * 100;
-                      const widthPct = (note.length / STEPS) * 100;
+                      // A strummed note is drawn where it sounds
+                      const late = Math.max(0, Math.min(note.offset ?? 0, note.length - 0.25)) || 0;
+                      const leftPct = ((localStep + late) / STEPS) * 100;
+                      const widthPct = ((note.length - late) / STEPS) * 100;
                       const isSounding =
                         activeStep !== null &&
                         activeStep >= localStep &&

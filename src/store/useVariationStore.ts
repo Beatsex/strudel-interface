@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { Strum } from '../compiler/strum';
 import type { Humanize } from '../compiler/humanize';
 import type { Roll } from '../compiler/roll';
 import type { Variation } from '../compiler/variations';
@@ -8,7 +9,9 @@ import type { ClipGrid, ProjectDocument } from '../types/project';
 export interface VariationPreview {
   trackId: string;
   clipId: string;
-  kind: Variation | Roll | 'humanize';
+  kind: Variation | Roll | 'humanize' | 'strum';
+  /** Direction and width, while it is a strum. */
+  strum?: Strum;
   /** The sliders, while it is a loudness change. */
   humanize?: Humanize;
   /** The Clip's own Grid the variation was made from. */
