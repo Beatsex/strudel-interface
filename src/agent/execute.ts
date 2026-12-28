@@ -1,3 +1,4 @@
+import { syncLinked } from '../compiler/linkedClips';
 import { existsSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { ProjectDocument } from '../types/project';
@@ -44,7 +45,7 @@ export async function executeOperation(
   const applied: Applied | null = 'project' in outcome ? outcome : null;
   let result = applied ? applied.result : (outcome as OperationResult);
   if (applied && result.ok && spec.changes && !opts.dryRun) {
-    const written = writeProject(path, applied.project);
+    const written = writeProject(path, project ? syncLinked(project, applied.project) : applied.project);
     if (written.error) result = { ...result, ok: false, error: { message: written.error } };
   }
   const output: Record<string, unknown> = { ...result };

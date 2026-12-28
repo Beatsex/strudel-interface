@@ -48,20 +48,22 @@ function apply(result: Placement, to: Track, leaving?: { trackId: string; clipId
     return;
   }
   const { project, selectClip } = useProjectStore.getState();
+  // A Clip converted for another Track has content of its own from here on
+  const clip = result.converted ? { ...result.clip, linkId: undefined } : result.clip;
   commitProject({
     ...project,
     tracks: project.tracks.map((t) => {
       let clips = t.clips;
       // A move along its own Track keeps the Clip's place in the list, which decides who wins an overlap
-      if (t.id === to.id && leaving?.trackId === to.id) clips = clips.map((c) => (c.id === leaving.clipId ? result.clip : c));
+      if (t.id === to.id && leaving?.trackId === to.id) clips = clips.map((c) => (c.id === leaving.clipId ? clip : c));
       else {
         if (t.id === leaving?.trackId) clips = clips.filter((c) => c.id !== leaving.clipId);
-        if (t.id === to.id) clips = [...clips, result.clip];
+        if (t.id === to.id) clips = [...clips, clip];
       }
       return clips === t.clips ? t : { ...t, clips };
     }),
   });
-  selectClip(to.id, result.clip.id);
+  selectClip(to.id, clip.id);
   useClipboardStore.setState({ mark: null, notice: result.converted ? { kind: 'converted' } : null });
 }
 
@@ -84,7 +86,8 @@ export function pasteClip(trackId: string, startBar: number) {
   const { project } = useProjectStore.getState();
   const to = project.tracks.find((t) => t.id === trackId);
   if (!copied || !to) return;
-  const clip = { ...structuredClone(copied.clip), id: makeId('clip') };
+  // A pasted Clip is a copy of its own
+  const clip = { ...structuredClone(copied.clip), id: makeId('clip'), linkId: undefined };
   apply(placeClip(clip, copied.from, to, startBar, project.totalBars), to);
 }
 

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Copy, Scissors, Trash2, X } from 'lucide-react';
+import { Copy, Link2, Scissors, Trash2, Unlink, X } from 'lucide-react';
+import { linkCounts } from '../../compiler/linkedClips';
 import { describeResolution, gridResolution } from '../../compiler/resolution';
 import { extractClipSourcePattern, gridFromClip } from '../../compiler/seedGrid';
 import { useProjectStore } from '../../store/useProjectStore';
@@ -16,6 +17,8 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
   const updateClip = useProjectStore((s) => s.updateClip);
   const deleteClip = useProjectStore((s) => s.deleteClip);
   const duplicateClip = useProjectStore((s) => s.duplicateClip);
+  const makeClipUnique = useProjectStore((s) => s.makeClipUnique);
+  const linked = useProjectStore((s) => (linkCounts(s.project).get(clip.linkId ?? '') ?? 0) > 1);
   const splitSelectedClip = useProjectStore((s) => s.splitSelectedClip);
   const selectClip = useProjectStore((s) => s.selectClip);
   const bottomTab = useProjectStore((s) => s.bottomTab);
@@ -162,6 +165,26 @@ export const ClipInspectorBar: React.FC<ClipInspectorBarProps> = ({ track, clip 
         >
           <Copy className="w-3.5 h-3.5" />
         </button>
+        <button
+          type="button"
+          onClick={() => duplicateClip(track.id, clip.id, true)}
+          title={tr('Duplicate linked: editing one edits both')}
+          aria-label={tr('Duplicate linked: editing one edits both')}
+          className="studio-btn p-1 rounded text-zinc-300 hover:text-white cursor-pointer"
+        >
+          <Link2 className="w-3.5 h-3.5" />
+        </button>
+        {linked && (
+          <button
+            type="button"
+            onClick={() => makeClipUnique(track.id, clip.id)}
+            title={tr('Make unique')}
+            aria-label={tr('Make unique')}
+            className="studio-btn p-1 rounded text-amber-300 hover:text-white cursor-pointer"
+          >
+            <Unlink className="w-3.5 h-3.5" />
+          </button>
+        )}
         <button
           type="button"
           onClick={() => deleteClip(track.id, clip.id)}

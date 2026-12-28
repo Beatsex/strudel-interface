@@ -1228,5 +1228,11 @@
   "Raise or lower": "Subir o bajar",
   "Vary how loud the notes or hits are; it only stays when you keep it": "Cambia lo fuertes que suenan las notas o golpes; solo se queda si lo conservas",
   "Humanize": "Humanizar",
-  "Open a Grid Clip first": "Abre primero un clip de rejilla"
+  "Open a Grid Clip first": "Abre primero un clip de rejilla",
+  "Duplicate linked": "Duplicar enlazado",
+  "Make unique": "Hacer independiente",
+  "Linked clip": "Clip enlazado",
+  "Duplicate linked: editing one edits both": "Duplicar enlazado: al editar uno se editan los dos",
+  "Duplicate selected clip linked": "Duplicar enlazado el clip seleccionado",
+  "Make selected clip unique": "Hacer independiente el clip seleccionado"
 }

@@ -25,6 +25,7 @@ import {
   MAX_BARS,
 } from '../types/project';
 import { gridFromClip } from '../compiler/seedGrid';
+import { syncLinked } from '../compiler/linkedClips';
 import { splitBarForPlayhead, splitClip } from '../compiler/splitClip';
 import type { TimeSignature } from '../compiler/timeSignature';
 import { addMidiToProject, type MidiSong } from '../compiler/importMidi';
@@ -96,7 +97,8 @@ interface ProjectStoreState {
   updateClip: (trackId: string, clipId: string, patch: Partial<TimelineClip>) => void;
   updateClipGrid: (trackId: string, clipId: string, updater: (grid: ClipGrid) => ClipGrid) => void;
   deleteClip: (trackId: string, clipId: string) => void;
-  duplicateClip: (trackId: string, clipId: string) => void;
+  duplicateClip: (trackId: string, clipId: string, linked?: boolean) => void;
+  makeClipUnique: (trackId: string, clipId: string) => void;
   /** Cuts a Clip in two at a bar line inside it; together they sound as before. */
   splitClip: (trackId: string, clipId: string, atBar: number) => void;
   /** Splits the selected Clip at the playhead, or in the middle when the playhead is elsewhere. */
@@ -150,7 +152,17 @@ function openProject(state: ProjectStoreState, next: ProjectDocument, snapshots:
 const CODE_KEY = 'patchcycle.codePanel';
 const MIXER_KEY = 'patchcycle.mixerPanel';
 
-export const useProjectStore = create<ProjectStoreState>((set, get) => ({
+export const useProjectStore = create<ProjectStoreState>((rawSet, get, api) => {
+  // Every change of the Project, from here or from outside, carries an edit on to its linked Clips before anyone sees it
+  const setState = rawSet as (partial: unknown, replace?: boolean) => void;
+  const set = ((partial: unknown) =>
+    setState((state: ProjectStoreState) => {
+      const next = typeof partial === 'function' ? partial(state) : partial;
+      const sameProject = (next.openId ?? state.openId) === state.openId;
+      return next.project && sameProject ? { ...next, project: syncLinked(state.project, next.project) } : next;
+    })) as typeof rawSet;
+  api.setState = set;
+  return {
   project: initialProject,
   selectedTrackId: initialProject.tracks[0]?.id ?? '',
   selectedClipId: null,
@@ -274,7 +286,9 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
       const clip = track?.clips.find((c) => c.id === clipId);
       if (!track || !clip || clip.mode === 'grid' || clip.mode === 'code') return open;
       const { grid, lossless } = gridFromClip(track, clip);
-      if (!lossless) return open;
+      // Converting would carry this Track's sound over to linked Clips on other Tracks
+      const linkedElsewhere = clip.linkId && state.project.tracks.some((t) => t.id !== trackId && t.clips.some((c) => c.linkId === clip.linkId));
+      if (!lossless || linkedElsewhere) return open;
       return {
         ...open,
         project: {
@@ -462,7 +476,18 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
       structureVersion: state.structureVersion + 1,
     })),
 
-  duplicateClip: (trackId, clipId) =>
+  makeClipUnique: (trackId, clipId) =>
+    set((state) => ({
+      project: {
+        ...state.project,
+        tracks: state.project.tracks.map((t) =>
+          t.id === trackId ? { ...t, clips: t.clips.map((c) => (c.id === clipId ? { ...c, linkId: undefined } : c)) } : t,
+        ),
+      },
+      structureVersion: state.structureVersion + 1,
+    })),
+
+  duplicateClip: (trackId, clipId, linked) =>
     set((state) => {
       const track = state.project.tracks.find((t) => t.id === trackId);
       const clip = track?.clips.find((c) => c.id === clipId);
@@ -475,13 +500,16 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
         name: `${clip.name} Copy`,
         startBar: nextStart,
         lengthBars: Math.min(clip.lengthBars, state.project.totalBars - nextStart),
+        linkId: linked ? (clip.linkId ?? makeId('link')) : undefined,
       };
 
       return {
         project: {
           ...state.project,
           tracks: state.project.tracks.map((t) =>
-            t.id === trackId ? { ...t, clips: [...t.clips, copy] } : t,
+            t.id === trackId
+              ? { ...t, clips: [...t.clips.map((c) => (linked && c.id === clipId ? { ...c, linkId: copy.linkId } : c)), copy] }
+              : t,
           ),
         },
         selectedClipId: copy.id,
@@ -828,4 +856,5 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
         structureVersion: state.structureVersion + 1,
       };
     }),
-}));
+  };
+});

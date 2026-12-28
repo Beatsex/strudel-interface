@@ -492,6 +492,8 @@ export interface TimelineClip {
   fadeOutBars?: number;
   /** Set on split Clips: this one starts at bar `from` of the `of` bars of the Clip it was cut from. */
   cut?: { from: number; of: number };
+  /** Clips with the same value share their content: editing one edits all. See `compiler/linkedClips.ts`. */
+  linkId?: string;
   mode: ClipMode;
   patternOverride: string;
   rawCode: string;
