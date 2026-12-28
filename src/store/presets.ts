@@ -24,14 +24,14 @@ export const PRESET_PROJECTS: ProjectDocument[] = [
             type: 'drumPattern',
             label: 'Kick & Snare',
             position: { x: 40, y: 40 },
-            params: { pattern: 'sbd*4, [~ sd]*2', bank: '' },
+            params: { pattern: 'sbd*4, [~ sd]*2', bank: 'OberheimDMX' },
           },
           {
             id: 'n_d_hats',
             type: 'drumPattern',
             label: 'Hi-Hats',
             position: { x: 40, y: 230 },
-            params: { pattern: '[~ hh]*4, <~ ~ ~ [~ ~ ~ oh]>, ~ ~ ~ hh ~ ~ hh ~ ~ hh ~ ~ ~ hh ~ hh', bank: 'RolandTR909' },
+            params: { pattern: '[~ hh]*4, <~ ~ ~ [~ ~ ~ oh]>, ~ ~ ~ hh ~ ~ hh ~ ~ hh ~ ~ ~ hh ~ hh', bank: 'OberheimDMX' },
           },
           {
             id: 'n_d_stack',

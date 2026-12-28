@@ -82,10 +82,10 @@ Chord type, inversion and progression settings are remembered between sessions.
 | Polyrhythm Techno | 132 | Five over sixteen rims, euclidean FM percussion, ladder-filter acid line ducked by the kick |
 | Ambient Chords | 88 | Phased pad, glass-key melody over four chords |
 | Lo-Fi Study Beat | 82 | Swung drums with ghost snares, tape crush, Rhodes ii-V-I, walking bass and pluck |
-| Deep House Night | 122 | 909 groove with shaker accents, syncopated stabs, pad ducked by the kick |
+| Deep House Night | 122 | House groove with shaker accents, syncopated stabs, pad ducked by the kick |
 | Liquid Drum & Bass | 174 | Two-step break with ghost notes, wobble-filtered Reese bass, strings |
 | Trap 808 | 140 | Triplet hat rolls, 808 sub with pitch drop, music box hook |
-| Synthwave Drive | 100 | LinnDrum with tom fill, octave bass, pulse arp and lead melody |
+| Synthwave Drive | 100 | DMX drums with tom fill, octave bass, pulse arp and lead melody |
 | Dub Techno Haze | 118 | Phased chord stabs into long synced echoes |
 | Ambient Drone | 70 | Pad, choir and a slow celesta melody, no drums |
 | Big Beat Breaks | 130 | Break with ghost snares and stutter fill, waveshaper bass, vowel lead |
@@ -95,7 +95,7 @@ Chord type, inversion and progression settings are remembered between sessions.
 | Neo Soul Session | 88 | Laid-back kit, Rhodes comping with a soft gate, finger bass, sax |
 | Chiptune Quest | 150 | Bitcrushed drums, pulse lead with an answering phrase, fast arp |
 | Roots Dub | 75 | One drop with triplet hats, guitar skank, dub bass, melodica |
-| Industrial EBM | 125 | TR-707 metal, hard-clipped sequencer bass, hoover hits |
+| Industrial EBM | 125 | TR-505 metal, hard-clipped sequencer bass, hoover hits |
 
 Loading a preset replaces the open project; save your own work in **Projects** first. Every preset track is also listed under *Factory chains* in the patcher's **Presets** menu, so you can drop it into another project.
 

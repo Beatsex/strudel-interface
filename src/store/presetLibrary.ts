@@ -197,15 +197,15 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
       {
         key: 'kick', name: 'Sub Kick', color: '#22d3ee', orbit: 1, gain: 0.5,
         sources: [
-          drums('Off Hats', '[~ hh]*4, ~ ~ ~ ~ ~ ~ ~ [~ oh]', 'RolandTR909'),
+          drums('Off Hats', '[~ hh]*4, ~ ~ ~ ~ ~ ~ ~ [~ oh]', 'RolandTR626'),
           [drums('Synth Kick', 'sbd*4'), duck('Pump the Acid', 3, 0.8, 0.12)],
-          [drums('5 over 16', '{rim ~ ~ rim ~}%16', 'RolandTR909'), accent('Rim Accents', '.5 .3 .4 .3')],
+          [drums('5 over 16', '{rim ~ ~ rim ~}%16', 'RolandTR626'), accent('Rim Accents', '.5 .3 .4 .3')],
         ],
         chain: [drive('Sub Sat', 0.2)],
         clips: [{ name: 'Drive 4x4', start: 0, length: 6 }, fill('Fill', 'sbd*4, [~ hh]*4', 'sbd*4, ~ ~ ~ [cp cp*2], hh*16')],
       },
       {
-        key: 'perc', name: 'FM Perc', color: '#fbbf24', orbit: 2, gain: 0.6, pan: 0.58,
+        key: 'perc', name: 'FM Perc', color: '#fbbf24', orbit: 2, gain: 0.9, pan: 0.58,
         sources: [notes('Metallic Notes', '<[c3 g3 bb3 c4] [c3 g3 eb4 d4]>')],
         chain: [voice('Pluck bell', { fmh: 3.14 }), fx('euclid', 'Euclid 7/16', { pulses: 7, steps: 16, rotation: 2 }), env('Tick', 0.001, 0.12, 0, 0.08), delay('Dub Echo', 0.35, '1/8.', 0.5)],
         clips: [{ name: 'Poly 7/16', start: 2, length: 6 }],
@@ -231,7 +231,7 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
         clips: [{ name: 'D Minor Drift', start: 0, length: 8 }],
       },
       {
-        key: 'bell', name: 'Bell Melody', color: '#a78bfa', orbit: 2, gain: 0.6, pan: 0.62,
+        key: 'bell', name: 'Bell Melody', color: '#a78bfa', orbit: 2, gain: 0.78, pan: 0.62,
         sources: [notes('Theme', '<[a4@3 d5 f5@2 e5@2] [d5@3 f5 a5@4] [bb5@3 a5 f5@2 d5@2] [e5@3 c5 a4@4]>')],
         chain: [voice('Glass keys'), env('Ring', 0.005, 0.6, 0.2, 0.8), delay('Tape Echo', 0.45, '1/4', 0.5), reverb('Space', 0.5, 5)],
         clips: [{ name: 'Bells', start: 4, length: 4 }],
@@ -251,29 +251,29 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
     bpm: 82,
     tracks: [
       {
-        key: 'drums', name: 'Dusty Drums', color: '#f59e0b', orbit: 1, gain: 0.3,
+        key: 'drums', name: 'Dusty Drums', color: '#f59e0b', orbit: 1, gain: 0.35,
         sources: [
-          drums('Kick & Snare', '<[bd ~ ~ ~ ~ ~ ~ bd ~ ~ bd ~ ~ ~ ~ ~] [bd ~ ~ ~ ~ ~ ~ bd bd ~ ~ bd ~ ~ ~ ~]>, ~ sd ~ sd'),
-          [drums('Ghost Snare', '~ ~ ~ ~ ~ ~ ~ sd ~ sd ~ ~ ~ ~ ~ ~'), accent('Ghosts', '.2')],
-          [drums('Hats', 'hh*8', 'AkaiLinn'), accent('Lazy Hats', '[.6 .3]*4')],
+          drums('Kick & Snare', '<[bd ~ ~ ~ ~ ~ ~ bd ~ ~ bd ~ ~ ~ ~ ~] [bd ~ ~ ~ ~ ~ ~ bd bd ~ ~ bd ~ ~ ~ ~]>, ~ sd ~ sd', 'EmuSP12'),
+          [drums('Ghost Snare', '~ ~ ~ ~ ~ ~ ~ sd ~ sd ~ ~ ~ ~ ~ ~', 'EmuSP12'), accent('Ghosts', '.2')],
+          [drums('Hats', 'hh*8', 'EmuSP12'), accent('Lazy Hats', '[.6 .3]*4')],
         ],
         chain: [swing('Lazy Swing', 0.18), drive('Tape Crush', 0, 9), lpf('Muffle', 5200)],
         clips: [{ name: 'Head Nod', start: 0, length: 6 }, fill('Turnaround', 'bd ~ ~ ~ ~ ~ ~ bd ~ ~ bd ~ ~ ~ ~ ~, ~ sd ~ sd, hh*8', 'bd ~ ~ bd ~ ~ bd ~, ~ sd ~ [sd ~ sd sd], hh*8')],
       },
       {
-        key: 'keys', name: 'Rhodes Chords', color: '#a78bfa', orbit: 2, gain: 0.5,
+        key: 'keys', name: 'Rhodes Chords', color: '#a78bfa', orbit: 2, gain: 0.58,
         sources: [chords('Jazz Changes', '<Dm9 G13 C^9 A7b9>', 'gm_epiano1')],
         chain: [struct('Comping', 'x@5 x@3'), lpf('Warm Tone', 2400), reverb('Room', 0.3, 2)],
         clips: [{ name: 'ii-V-I', start: 0, length: 8 }],
       },
       {
-        key: 'bass', name: 'Upright Bass', color: '#34d399', orbit: 3, gain: 0.9,
+        key: 'bass', name: 'Upright Bass', color: '#34d399', orbit: 3, gain: 1.05,
         sources: [notes('Bass Line', '<[d2 ~ ~ d2 ~ a2 ~ ab2] [g1 ~ ~ g1 ~ d2 ~ b1] [c2 ~ ~ c2 ~ g2 ~ bb1] [a1 ~ ~ a1 ~ e2 ~ c#2]>', 'gm_acoustic_bass')],
         chain: [lpf('Round', 900)],
         clips: [{ name: 'Walk', start: 0, length: 8 }],
       },
       {
-        key: 'pluck', name: 'Sleepy Pluck', color: '#f472b6', orbit: 4, gain: 0.85, pan: 0.6,
+        key: 'pluck', name: 'Sleepy Pluck', color: '#f472b6', orbit: 4, gain: 1.29, pan: 0.6,
         sources: [notes('Melody', '<[~ a4 c5 e5 ~ d5 c5 a4] [b4@3 e4@3 ~ d4] [~ g4 b4 d5 ~ e5 d5 b4] [c#5@3 bb4 a4@2 ~ ~]>')],
         chain: [voice('Soft pluck'), env('Pluck', 0.005, 0.3, 0.1, 0.2), delay('Slapback', 0.3, '1/8.', 0.35), reverb('Room', 0.25, 2)],
         clips: [{ name: 'Melody', start: 4, length: 4 }],
@@ -287,11 +287,11 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
     bpm: 122,
     tracks: [
       {
-        key: 'drums', name: '909 Groove', color: '#22d3ee', orbit: 1, gain: 0.28,
+        key: 'drums', name: 'House Groove', color: '#22d3ee', orbit: 1, gain: 0.42,
         sources: [
-          drums('Clap & Open Hat', '~ cp ~ cp, [~ oh]*4', 'RolandTR909'),
-          [drums('Kick', 'bd*4', 'RolandTR909'), duck('Pump the Pad', 4, 0.8, 0.2)],
-          [drums('Shaker & Rim', 'hh*16, ~ ~ ~ rim ~ ~ rim ~ ~ ~ ~ rim ~ ~ ~ ~', 'RolandTR909'), accent('Shaker Groove', '[.25 .4 .7 .45]*4')],
+          drums('Clap & Open Hat', '~ cp ~ cp, [~ oh]*4', 'AlesisSR16'),
+          [drums('Kick', 'bd*4', 'AlesisSR16'), duck('Pump the Pad', 4, 0.8, 0.2)],
+          [drums('Shaker & Rim', 'hh*16, ~ ~ ~ rim ~ ~ rim ~ ~ ~ ~ rim ~ ~ ~ ~', 'AlesisSR16'), accent('Shaker Groove', '[.25 .4 .7 .45]*4')],
         ],
         chain: [swing('Shuffle', 0.08)],
         clips: [
@@ -327,11 +327,11 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
     bpm: 174,
     tracks: [
       {
-        key: 'break', name: 'Two-Step Break', color: '#fb7185', orbit: 1, gain: 0.35,
+        key: 'break', name: 'Two-Step Break', color: '#fb7185', orbit: 1, gain: 0.44,
         sources: [
-          drums('Kick & Snare', '<[bd ~ ~ ~ sd ~ ~ ~ ~ ~ bd ~ sd ~ ~ ~] [bd ~ ~ ~ sd ~ ~ bd ~ ~ bd ~ sd ~ ~ bd]>'),
-          [drums('Ghost Snare', '~ ~ ~ ~ ~ ~ ~ sd ~ sd ~ ~ ~ ~ ~ sd'), accent('Ghosts', '.25')],
-          [drums('Hats & Ride', 'hh*8, [~ rd]*4', 'RolandTR909'), accent('Hat Accents', '[.5 .3]*4')],
+          drums('Kick & Snare', '<[bd ~ ~ ~ sd ~ ~ ~ ~ ~ bd ~ sd ~ ~ ~] [bd ~ ~ ~ sd ~ ~ bd ~ ~ bd ~ sd ~ ~ bd]>', 'AkaiMPC60'),
+          [drums('Ghost Snare', '~ ~ ~ ~ ~ ~ ~ sd ~ sd ~ ~ ~ ~ ~ sd', 'AkaiMPC60'), accent('Ghosts', '.25')],
+          [drums('Hats & Ride', 'hh*8, [~ rd]*4', 'AkaiMPC60'), accent('Hat Accents', '[.5 .3]*4')],
         ],
         chain: [fx('transient', 'Snap', { transAttack: 0.4, transSustain: -0.2 }), hpf('Clean Lows', 60)],
         clips: [
@@ -341,19 +341,19 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
         ],
       },
       {
-        key: 'reese', name: 'Reese Bass', color: '#38bdf8', orbit: 2, gain: 0.85,
+        key: 'reese', name: 'Reese Bass', color: '#38bdf8', orbit: 2, gain: 1.06,
         sources: [notes('Bass Line', '<[f1@6 ab1 c2] [db2@6 c2 ab1] [bb1@6 db2 f2] [c2@4 g1@2 e1@2]>')],
         chain: [voice('Reese bass'), fx('wobble', 'Slow Growl', { wobbleCutoff: 450, wobbleResonance: 5, wobbleRate: 2, wobbleDepth: 2, wobbleShape: 'sine' }), drive('Grit', 0.25)],
         clips: [{ name: 'Reese', start: 4, length: 4 }],
       },
       {
-        key: 'pad', name: 'Liquid Pad', color: '#c084fc', orbit: 3, gain: 0.55,
+        key: 'pad', name: 'Liquid Pad', color: '#c084fc', orbit: 3, gain: 0.69,
         sources: [chords('Soul Chords', '<Fm9 Db^7 Bbm9 C7b9>', 'gm_string_ensemble_1', { voicingMode: 'above' })],
         chain: [env('Swell', 0.4, 0.5, 0.8, 0.8), reverb('Big Hall', 0.5, 6)],
         clips: [{ name: 'Strings', start: 0, length: 8 }],
       },
       {
-        key: 'keys', name: 'Rhodes Lick', color: '#fbbf24', orbit: 4, gain: 0.8, pan: 0.62,
+        key: 'keys', name: 'Rhodes Lick', color: '#fbbf24', orbit: 4, gain: 1, pan: 0.62,
         sources: [notes('Lick', '<[~ ~ c5 eb5 ~ ab5 g5 eb5] [f5@3 c5@3 ab4 ~] [~ ~ db5 f5 ~ ab5 f5 db5] [e5 ~ g5 ~ bb4 ~ c5 ~]>', 'gm_epiano1')],
         chain: [delay('Ping', 0.35, '1/8.', 0.5), reverb('Room', 0.3, 2)],
         clips: [{ name: 'Lick', start: 0, length: 8 }],
@@ -367,28 +367,28 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
     bpm: 140,
     tracks: [
       {
-        key: 'drums', name: '808 Kit', color: '#ef4444', orbit: 1, gain: 0.55,
-        sources: [drums('Kick & Clap', '<[bd ~ ~ ~ ~ ~ ~ bd ~ ~ bd ~ ~ ~ ~ ~] [bd ~ ~ bd ~ ~ ~ ~ ~ ~ bd ~ ~ bd ~ ~]>, ~ ~ cp ~', 'RolandTR808'), drums('Snare Layer', '~ ~ sd ~')],
+        key: 'drums', name: 'Trap Kit', color: '#ef4444', orbit: 1, gain: 0.46,
+        sources: [drums('Kick & Clap', '<[bd ~ ~ ~ ~ ~ ~ bd ~ ~ bd ~ ~ ~ ~ ~] [bd ~ ~ bd ~ ~ ~ ~ ~ ~ bd ~ ~ bd ~ ~]>, ~ ~ cp ~', 'RolandMC303'), drums('Snare Layer', '~ ~ sd ~', 'RolandMC303')],
         chain: [fx('transient', 'Punch', { transAttack: 0.5, transSustain: 0 })],
         clips: [{ name: 'Bounce', start: 0, length: 6 }, fill('Drop Out', 'bd ~ ~ ~ ~ ~ ~ bd ~ ~ bd ~ ~ ~ ~ ~, ~ ~ cp ~', 'bd ~ ~ ~, ~ ~ cp [cp cp cp]')],
       },
       {
-        key: 'hats', name: 'Hat Rolls', color: '#fde047', orbit: 2, gain: 1, pan: 0.56,
+        key: 'hats', name: 'Hat Rolls', color: '#fde047', orbit: 2, gain: 0.37, pan: 0.56,
         sources: [
-          [drums('Hats', '<[hh*4 hh*4 hh*4 [hh*2 hh*6]] [hh*4 [hh*3]*2 hh*4 hh*8]>', 'RolandTR808'), accent('Hat Accents', '[.8 .45 .6 .45]*4')],
-          drums('Open Hat', '~ ~ ~ ~ ~ ~ oh ~', 'RolandTR808'),
+          [drums('Hats', '<[hh*4 hh*4 hh*4 [hh*2 hh*6]] [hh*4 [hh*3]*2 hh*4 hh*8]>', 'RolandMC303'), accent('Hat Accents', '[.8 .45 .6 .45]*4')],
+          drums('Open Hat', '~ ~ ~ ~ ~ ~ oh ~', 'RolandMC303'),
         ],
         chain: [hpf('Crisp', 3000)],
         clips: [{ name: 'Rolls', start: 0, length: 8 }],
       },
       {
-        key: 'sub', name: '808 Sub', color: '#a855f7', orbit: 3, gain: 0.8,
+        key: 'sub', name: '808 Sub', color: '#a855f7', orbit: 3, gain: 0.66,
         sources: [notes('Bass Line', '<[c2@7 c2@3 eb2@6] [ab1@3 ab1@7 g1@3 bb1@3]>')],
         chain: [voice('Sub bass', { penv: 12, pdecay: 0.05 }), env('Boom', 0.005, 0.8, 0.6, 0.15), drive('Saturate', 0.4)],
         clips: [{ name: 'Sub', start: 0, length: 8 }],
       },
       {
-        key: 'bells', name: 'Dark Bells', color: '#67e8f9', orbit: 4, gain: 0.7, pan: 0.42,
+        key: 'bells', name: 'Dark Bells', color: '#67e8f9', orbit: 4, gain: 0.58, pan: 0.42,
         sources: [notes('Melody', '<[g5 ~ eb5 ~ d5 eb5 ~ c5] [~ ~ g4 ~ c5 ~ d5 ~] [eb5 ~ d5 ~ c5 d5 ~ ab4] [g4 ~ ~ ~ b4 ~ d5 ~]>', 'gm_music_box')],
         chain: [delay('Triplet Echo', 0.3, '1/8T', 0.4), reverb('Dark Room', 0.4, 4, 5000)],
         clips: [{ name: 'Hook', start: 0, length: 8 }],
@@ -402,11 +402,11 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
     bpm: 100,
     tracks: [
       {
-        key: 'drums', name: 'Linn Beat', color: '#f472b6', orbit: 1, gain: 0.25,
+        key: 'drums', name: 'Retro Beat', color: '#f472b6', orbit: 1, gain: 0.25,
         sources: [
-          drums('Snare', '~ sd ~ sd', 'LinnDrum'),
-          [drums('Kick', '<[bd ~ ~ ~ ~ ~ bd ~ bd ~ ~ ~ ~ ~ ~ ~] [bd ~ ~ ~ ~ ~ bd ~ bd ~ ~ bd ~ ~ ~ ~]>', 'LinnDrum'), duck('Pump the Bass', 2, 0.5, 0.12)],
-          [drums('Hats', 'hh*8', 'LinnDrum'), accent('Hat Accents', '[.4 .7]*4')],
+          drums('Snare', '~ sd ~ sd', 'OberheimDMX'),
+          [drums('Kick', '<[bd ~ ~ ~ ~ ~ bd ~ bd ~ ~ ~ ~ ~ ~ ~] [bd ~ ~ ~ ~ ~ bd ~ bd ~ ~ bd ~ ~ ~ ~]>', 'OberheimDMX'), duck('Pump the Bass', 2, 0.5, 0.12)],
+          [drums('Hats', 'hh*8', 'OberheimDMX'), accent('Hat Accents', '[.4 .7]*4')],
         ],
         chain: [reverb('Gated Room', 0.25, 1)],
         clips: [{ name: 'Drive', start: 0, length: 6 }, fill('Tom Fill', 'bd ~ ~ bd bd ~ ~ ~, ~ sd ~ sd, hh*8', 'bd ~ bd ~, ~ sd ~ ~, ~ ~ ~ [ht mt lt lt], hh*8')],
@@ -424,7 +424,7 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
         clips: [{ name: 'Arp', start: 0, length: 8 }],
       },
       {
-        key: 'lead', name: 'Sunset Lead', color: '#fb923c', orbit: 5, gain: 0.45,
+        key: 'lead', name: 'Sunset Lead', color: '#fb923c', orbit: 5, gain: 0.74,
         sources: [notes('Theme', '<[e5@3 d5 c5@2 a4@2] [c5@3 d5 c5@2 a4@2] [g4@3 c5 e5@2 d5@2] [d5@6 b4@2]>')],
         chain: [voice('Fat lead', { vib: 5, vibmod: 0.15 }), lpf('Soften', 3200), env('Lead', 0.02, 0.2, 0.7, 0.25), delay('Echo', 0.3, '1/4', 0.35), reverb('Hall', 0.35, 4)],
         clips: [{ name: 'Theme', start: 4, length: 4 }],
@@ -444,11 +444,11 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
     bpm: 118,
     tracks: [
       {
-        key: 'drums', name: 'Kick & Hats', color: '#64748b', orbit: 1, gain: 0.4,
+        key: 'drums', name: 'Kick & Hats', color: '#64748b', orbit: 1, gain: 0.68,
         sources: [
-          [drums('Kick', 'bd*4', 'RolandTR909'), duck('Breathe', 3, 0.6, 0.2)],
-          [drums('Hats', '[~ hh]*4', 'RolandTR909'), accent('Hat Accents', '.5 .7 .5 .8')],
-          [drums('Shaker & Rim', 'hh*16, <[~ ~ ~ ~ ~ ~ ~ rim ~ ~ ~ ~ ~ ~ rim ~] [~ ~ ~ ~ ~ ~ ~ rim ~ ~ ~ ~ rim ~ ~ ~]>', 'RolandTR909'), accent('Low Shaker', '[.1 .2 .3 .2]*4')],
+          [drums('Kick', 'bd*4', 'RolandCompurhythm8000'), duck('Breathe', 3, 0.6, 0.2)],
+          [drums('Hats', '[~ hh]*4', 'RolandCompurhythm8000'), accent('Hat Accents', '.5 .7 .5 .8')],
+          [drums('Shaker & Rim', 'hh*16, <[~ ~ ~ ~ ~ ~ ~ rim ~ ~ ~ ~ ~ ~ rim ~] [~ ~ ~ ~ ~ ~ ~ rim ~ ~ ~ ~ rim ~ ~ ~]>', 'RolandCompurhythm8000'), accent('Low Shaker', '[.1 .2 .3 .2]*4')],
         ],
         chain: [lpf('Dark', 7000)],
         clips: [{ name: 'Pulse', start: 0, length: 8 }],
@@ -513,11 +513,11 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
     bpm: 130,
     tracks: [
       {
-        key: 'break', name: 'Funky Break', color: '#f97316', orbit: 1, gain: 0.17,
+        key: 'break', name: 'Funky Break', color: '#f97316', orbit: 1, gain: 0.15,
         sources: [
-          drums('Kick & Snare', '<[bd ~ bd ~ sd ~ ~ ~ ~ ~ bd bd sd ~ ~ ~] [bd ~ bd ~ sd ~ ~ ~ ~ ~ bd ~ ~ ~ sd ~]>'),
-          [drums('Ghost Snare', '~ ~ ~ ~ ~ ~ ~ sd ~ sd ~ ~ ~ ~ ~ sd'), accent('Ghosts', '.3')],
-          [drums('Hats', 'hh*8, <~ ~ ~ [~ ~ ~ oh]>'), accent('Hat Accents', '[.7 .4]*4')],
+          drums('Kick & Snare', '<[bd ~ bd ~ sd ~ ~ ~ ~ ~ bd bd sd ~ ~ ~] [bd ~ bd ~ sd ~ ~ ~ ~ ~ bd ~ ~ ~ sd ~]>', 'AkaiXR10'),
+          [drums('Ghost Snare', '~ ~ ~ ~ ~ ~ ~ sd ~ sd ~ ~ ~ ~ ~ sd', 'AkaiXR10'), accent('Ghosts', '.3')],
+          [drums('Hats', 'hh*8, <~ ~ ~ [~ ~ ~ oh]>', 'AkaiXR10'), accent('Hat Accents', '[.7 .4]*4')],
         ],
         chain: [drive('Smash', 0.3), fx('color', 'Compress', { vowel: '', shape: 0, coarse: 0, tremolo: 0, tremoloDepth: 0.5, compressor: true })],
         clips: [
@@ -526,13 +526,13 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
         ],
       },
       {
-        key: 'bass', name: 'Fuzz Bass', color: '#facc15', orbit: 2, gain: 0.36,
+        key: 'bass', name: 'Fuzz Bass', color: '#facc15', orbit: 2, gain: 0.23,
         sources: [notes('Riff', '<[e1 ~ e1 g1 ~ a1 ~ e1 e1 ~ b1 ~ a1 g1 ~ d1] [e1 ~ e1 g1 ~ a1 ~ e1 d2 ~ b1 ~ a1 b1 g1 ~]>', 'sawtooth')],
         chain: [lpf('Acid', 700, 8, { envDepth: 3 }), fx('shaper', 'Fuzz', { shaperDrive: 2.5, shaperType: 'asym', shaperLevel: 0.6 })],
         clips: [{ name: 'Riff', start: 0, length: 8 }],
       },
       {
-        key: 'lead', name: 'Talk Box', color: '#4ade80', orbit: 3, gain: 1, pan: 0.58,
+        key: 'lead', name: 'Talk Box', color: '#4ade80', orbit: 3, gain: 0.64, pan: 0.58,
         sources: [notes('Hook', '<[e4 ~ g4 ~ a4 b4 ~ a4] [g4 ~ e4 ~ d4 e4 ~ ~] [e4 ~ g4 ~ a4 b4 ~ d5] [b4 ~ a4 g4 ~ e4 ~ ~]>', 'square')],
         chain: [fx('color', 'Vowel', { vowel: '<a e o i>', shape: 0.3, coarse: 0, tremolo: 0, tremoloDepth: 0.5, compressor: false }), delay('Echo', 0.25, '1/8', 0.4)],
         clips: [{ name: 'Hook', start: 4, length: 4 }],
@@ -547,15 +547,15 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
     tracks: [
       {
         key: 'kick', name: 'Kick', color: '#e5e7eb', orbit: 1, gain: 0.4,
-        sources: [drums('Four to the Floor', 'bd*4', 'RolandTR909')],
+        sources: [drums('Four to the Floor', 'bd*4', 'YamahaRY30')],
         chain: [duck('Pump the Bass', 4, 0.8, 0.12)],
         clips: [{ name: 'Kick', start: 0, length: 6 }, fill('Pickup', 'bd*4', 'bd bd bd [~ ~ bd bd]')],
       },
       {
         key: 'perc', name: 'Click Perc', color: '#fb923c', orbit: 2, gain: 0.48, pan: 0.55,
         sources: [
-          [drums('Rims', 'rim', 'RolandTR909'), fx('euclid', 'Euclid 5/16', { pulses: 5, steps: 16, rotation: 3 }), accent('Rim Level', '.6 .4')],
-          [drums('Hats', '[~ hh]*4, hh*16, ~ cp ~ cp', 'RolandTR909'), accent('Hat Groove', '[.3 .2 .6 .25]*4')],
+          [drums('Rims', 'rim', 'YamahaRY30'), fx('euclid', 'Euclid 5/16', { pulses: 5, steps: 16, rotation: 3 }), accent('Rim Level', '.6 .4')],
+          [drums('Hats', '[~ hh]*4, hh*16, ~ cp ~ cp', 'YamahaRY30'), accent('Hat Groove', '[.3 .2 .6 .25]*4')],
         ],
         chain: [delay('Short Echo', 0.15, '1/16', 0.3)],
         clips: [{ name: 'Clicks', start: 0, length: 8 }],
@@ -583,15 +583,15 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
       {
         key: 'drums', name: '2-Step Drums', color: '#06b6d4', orbit: 1, gain: 0.4,
         sources: [
-          drums('Skippy Kick', '<[bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~] [bd ~ ~ ~ ~ ~ ~ bd ~ ~ bd ~ ~ ~ ~ ~]>, ~ sd ~ sd', 'RolandTR909'),
-          [drums('Rim Ghosts', '~ ~ ~ rim ~ ~ ~ rim ~ rim ~ ~ ~ ~ ~ rim', 'RolandTR909'), accent('Ghosts', '.35 .25')],
-          [drums('Shuffle Hats', '[~ hh hh hh]*4, ~ ~ ~ [~ oh]', 'RolandTR909'), accent('Hat Groove', '[0 .3 .8 .35]*4')],
+          drums('Skippy Kick', '<[bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~] [bd ~ ~ ~ ~ ~ ~ bd ~ ~ bd ~ ~ ~ ~ ~]>, ~ sd ~ sd', 'BossDR550'),
+          [drums('Rim Ghosts', '~ ~ ~ rim ~ ~ ~ rim ~ rim ~ ~ ~ ~ ~ rim', 'BossDR550'), accent('Ghosts', '.35 .25')],
+          [drums('Shuffle Hats', '[~ hh hh hh]*4, ~ ~ ~ [~ oh]', 'BossDR550'), accent('Hat Groove', '[0 .3 .8 .35]*4')],
         ],
         chain: [swing('Garage Swing', 0.2)],
         clips: [{ name: '2-Step', start: 0, length: 8 }],
       },
       {
-        key: 'organ', name: 'Organ Stabs', color: '#f43f5e', orbit: 2, gain: 1,
+        key: 'organ', name: 'Organ Stabs', color: '#f43f5e', orbit: 2, gain: 1.6,
         sources: [chords('Garage Chords', '<Fm9 Fm9 Db^7 Eb6>', 'gm_drawbar_organ')],
         chain: [struct('Stab Rhythm', '<[x ~ ~ x ~ ~ x ~] [~ ~ x ~ ~ x ~ ~]>'), env('Short', 0.005, 0.18, 0.2, 0.1), reverb('Club', 0.25, 2.5)],
         clips: [{ name: 'Stabs', start: 0, length: 8 }],
@@ -603,9 +603,9 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
         clips: [{ name: 'Bass', start: 0, length: 8 }],
       },
       {
-        key: 'lead', name: 'Vocal Chop', color: '#facc15', orbit: 4, gain: 1, pan: 0.6,
+        key: 'lead', name: 'Vocal Chop', color: '#facc15', orbit: 4, gain: 2, pan: 0.6,
         sources: [notes('Chops', '<[~ c5 ~ eb5 ~ ~ c5 ab4] [~ c5 ~ eb5 f5 ~ eb5 ~] [~ c5 ~ ab4 ~ ~ f4 ab4] [~ bb4 ~ g4 bb4 ~ c5 ~]>', 'sawtooth')],
-        chain: [fx('color', 'Vowel', { vowel: '<a o>', shape: 0, coarse: 0, tremolo: 0, tremoloDepth: 0.5, compressor: false }), env('Chop', 0.01, 0.12, 0.2, 0.08), delay('Echo', 0.3, '1/8.', 0.4), reverb('Club', 0.3, 2.5)],
+        chain: [fx('color', 'Vowel', { vowel: '<a o>', shape: 0, coarse: 0, tremolo: 0, tremoloDepth: 0.5, compressor: false }), env('Chop', 0.01, 0.12, 0.2, 0.08), delay('Echo', 0.3, '1/8.', 0.4), reverb('Club', 0.3, 2.5), fx('level', 'Lift', { levelPost: 1.6 })],
         clips: [{ name: 'Chops', start: 4, length: 4 }],
       },
     ],
@@ -617,28 +617,28 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
     bpm: 120,
     tracks: [
       {
-        key: 'kick', name: 'Kick & Shaker', color: '#d97706', orbit: 1, gain: 0.3,
-        sources: [drums('Kick', 'bd*4, ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~'), [drums('Shaker', 'sh*16', 'RolandTR808'), accent('Shaker Groove', '[.9 .4 .6 .4]*4')]],
+        key: 'kick', name: 'Kick & Shaker', color: '#d97706', orbit: 1, gain: 0.36,
+        sources: [drums('Kick', 'bd*4, ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~', 'RolandR8'), [drums('Shaker', 'sh*16', 'RolandR8'), accent('Shaker Groove', '[.9 .4 .6 .4]*4')]],
         chain: [swing('Push', 0.1)],
         clips: [{ name: 'Ground', start: 0, length: 8 }],
       },
       {
         key: 'toms', name: 'Talking Toms', color: '#b45309', orbit: 2, gain: 0.38, pan: 0.38,
         sources: [
-          [drums('Call', '<[lt ~ ~ mt ~ ~ ht ~ ~ mt ~ ~ ht ht ~ ~] [lt ~ ~ mt ~ ~ ht ~ lt ~ mt ~ ht ~ mt lt]>', 'AkaiLinn'), accent('Tom Accents', '.9 .6 .8 .7')],
-          [drums('7 over 12', 'ht', 'AkaiLinn'), fx('euclid', 'Euclid 7/12', { pulses: 7, steps: 12, rotation: 0 }), accent('Background', '.25')],
+          [drums('Call', '<[lt ~ ~ mt ~ ~ ht ~ ~ mt ~ ~ ht ht ~ ~] [lt ~ ~ mt ~ ~ ht ~ lt ~ mt ~ ht ~ mt lt]>', 'RolandTR626'), accent('Tom Accents', '.9 .6 .8 .7')],
+          [drums('7 over 12', 'ht', 'RolandTR626'), fx('euclid', 'Euclid 7/12', { pulses: 7, steps: 12, rotation: 0 }), accent('Background', '.25')],
         ],
         chain: [reverb('Yard', 0.2, 1.5)],
         clips: [{ name: 'Toms', start: 0, length: 8 }],
       },
       {
-        key: 'bell', name: 'Clave Bell', color: '#fde68a', orbit: 3, gain: 0.7, pan: 0.66,
-        sources: [drums('3-2 Clave', 'cb ~ ~ cb ~ ~ cb ~ ~ ~ cb ~ cb ~ ~ ~', 'RolandTR808')],
+        key: 'bell', name: 'Clave Bell', color: '#fde68a', orbit: 3, gain: 0.49, pan: 0.66,
+        sources: [drums('3-2 Clave', 'cb ~ ~ cb ~ ~ cb ~ ~ ~ cb ~ cb ~ ~ ~', 'RolandR8')],
         chain: [delay('Echo', 0.15, '1/8', 0.3)],
         clips: [{ name: 'Clave', start: 2, length: 6 }],
       },
       {
-        key: 'kalimba', name: 'Kalimba', color: '#10b981', orbit: 4, gain: 1,
+        key: 'kalimba', name: 'Kalimba', color: '#10b981', orbit: 4, gain: 1.4,
         sources: [notes('Ostinato', '<[a4 ~ c5 e5 ~ a4 g4 ~ c5 ~ e5 g5 ~ e5 c5 ~] [f4 ~ a4 c5 ~ f4 e4 ~ g4 ~ b4 e5 ~ d5 b4 ~]>', 'gm_kalimba')],
         chain: [delay('Off-beat Echo', 0.25, '1/8.', 0.3), reverb('Open Air', 0.3, 3)],
         clips: [{ name: 'Ostinato', start: 0, length: 8 }],
@@ -658,29 +658,29 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
     bpm: 88,
     tracks: [
       {
-        key: 'drums', name: 'Lazy Kit', color: '#fca5a5', orbit: 1, gain: 0.38,
+        key: 'drums', name: 'Lazy Kit', color: '#fca5a5', orbit: 1, gain: 0.46,
         sources: [
-          drums('Kick & Snare', '<[bd ~ ~ bd ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~] [bd ~ ~ bd ~ ~ ~ bd ~ ~ bd ~ ~ ~ ~ ~]>, ~ sd ~ sd'),
-          [drums('Rim Ghosts', '~ ~ ~ ~ ~ ~ rim ~ ~ rim ~ ~ ~ ~ ~ rim', 'RolandTR909'), accent('Ghosts', '.25')],
-          [drums('Hats', 'hh*8, ~ ~ ~ ~ ~ ~ ~ oh'), accent('Hat Accents', '[.5 .3]*4')],
+          drums('Kick & Snare', '<[bd ~ ~ bd ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~] [bd ~ ~ bd ~ ~ ~ bd ~ ~ bd ~ ~ ~ ~ ~]>, ~ sd ~ sd', 'LinnLM2'),
+          [drums('Rim Ghosts', '~ ~ ~ ~ ~ ~ rim ~ ~ rim ~ ~ ~ ~ ~ rim', 'LinnLM2'), accent('Ghosts', '.25')],
+          [drums('Hats', 'hh*8, ~ ~ ~ ~ ~ ~ ~ oh', 'LinnLM2'), accent('Hat Accents', '[.5 .3]*4')],
         ],
         chain: [swing('Behind the Beat', 0.2), lpf('Soft', 6000)],
         clips: [{ name: 'Pocket', start: 0, length: 8 }],
       },
       {
-        key: 'keys', name: 'Rhodes Voicings', color: '#c4b5fd', orbit: 2, gain: 0.75,
+        key: 'keys', name: 'Rhodes Voicings', color: '#c4b5fd', orbit: 2, gain: 0.9,
         sources: [chords('Soul Changes', '<Eb^9 Dm7 Gm9 C13>', 'gm_epiano1', { anchor: 'eb4' })],
         chain: [struct('Comping', '<[x@3 ~ ~ x ~ ~] [x@3 ~ x ~ x ~]>'), fx('gate', 'Soft Tremolo', { gateRate: 8, gateDepth: 0.3, gateShape: 'sine', gateSkew: 0.5 }), reverb('Room', 0.3, 2.5)],
         clips: [{ name: 'Changes', start: 0, length: 8 }],
       },
       {
-        key: 'bass', name: 'Finger Bass', color: '#86efac', orbit: 3, gain: 1,
+        key: 'bass', name: 'Finger Bass', color: '#86efac', orbit: 3, gain: 1.62,
         sources: [notes('Bass Line', '<[eb2 ~ ~ eb2 ~ ~ g2 ~ ~ ~ bb2 ~ eb2 ~ ~ e2] [d2 ~ ~ d2 ~ ~ f2 ~ ~ ~ a2 ~ d2 ~ ~ f#1] [g1 ~ ~ g1 ~ ~ bb1 ~ ~ ~ d2 ~ g1 ~ ~ b1] [c2 ~ ~ c2 ~ ~ e2 ~ ~ ~ bb1 ~ c2 ~ d2 ~]>', 'gm_electric_bass_finger')],
         chain: [lpf('Warm', 1200)],
         clips: [{ name: 'Groove', start: 0, length: 8 }],
       },
       {
-        key: 'sax', name: 'Sax Line', color: '#fdba74', orbit: 4, gain: 1, pan: 0.6,
+        key: 'sax', name: 'Sax Line', color: '#fdba74', orbit: 4, gain: 1.62, pan: 0.6,
         sources: [notes('Phrase', '<[~ ~ bb4 d5 ~ f5 d5 bb4] [c5@2 a4@2 f4@2 ~ ~] [~ ~ bb4 d5 ~ a5 g5 f5] [e5@2 d5 bb4@2 g4@2 ~]>', 'gm_alto_sax')],
         chain: [env('Breath', 0.03, 0.2, 0.8, 0.12), reverb('Plate', 0.35, 3)],
         clips: [{ name: 'Answer', start: 4, length: 4 }],
@@ -694,10 +694,10 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
     bpm: 150,
     tracks: [
       {
-        key: 'noise', name: 'Noise Drums', color: '#f87171', orbit: 1, gain: 0.35,
+        key: 'noise', name: 'Noise Drums', color: '#f87171', orbit: 1, gain: 0.42,
         sources: [
-          drums('8-bit Kit', '<[bd ~ ~ bd sd ~ ~ ~ bd ~ bd ~ sd ~ ~ ~] [bd ~ ~ bd sd ~ ~ bd ~ ~ bd ~ sd ~ sd sd]>'),
-          [drums('8-bit Hats', 'hh*8'), accent('Hat Accents', '[.4 .7]*4')],
+          drums('8-bit Kit', '<[bd ~ ~ bd sd ~ ~ ~ bd ~ bd ~ sd ~ ~ ~] [bd ~ ~ bd sd ~ ~ bd ~ ~ bd ~ sd ~ sd sd]>', 'CasioRZ1'),
+          [drums('8-bit Hats', 'hh*8', 'CasioRZ1'), accent('Hat Accents', '[.4 .7]*4')],
         ],
         chain: [drive('Bitcrush', 0, 5), fx('color', 'Lo-Res', { vowel: '', shape: 0, coarse: 5, tremolo: 0, tremoloDepth: 0.5, compressor: false })],
         clips: [{ name: 'Beat', start: 0, length: 6 }, fill('Roll', 'bd ~ ~ bd sd ~ ~ ~ bd ~ bd ~ sd ~ ~ ~, hh*8', 'bd ~ bd ~, ~ sd ~ sd*4, hh*8')],
@@ -732,28 +732,28 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
     bpm: 75,
     tracks: [
       {
-        key: 'drums', name: 'One Drop', color: '#16a34a', orbit: 1, gain: 0.36,
+        key: 'drums', name: 'One Drop', color: '#16a34a', orbit: 1, gain: 0.48,
         sources: [
-          drums('Drop', '~ ~ [bd,rim] ~, <~ ~ ~ [~ ~ ~ [~ rim rim]]>'),
-          [drums('Triplet Hats', '[hh ~ hh]*4, ~ ~ ~ [~ ~ oh]', 'LinnDrum'), accent('Hat Accents', '[.8 .4 .5]*4')],
+          drums('Drop', '~ ~ [bd,rim] ~, <~ ~ ~ [~ ~ ~ [~ rim rim]]>', 'RolandMT32'),
+          [drums('Triplet Hats', '[hh ~ hh]*4, ~ ~ ~ [~ ~ oh]', 'RolandMT32'), accent('Hat Accents', '[.8 .4 .5]*4')],
         ],
         chain: [reverb('Spring', 0.25, 1.5)],
         clips: [{ name: 'One Drop', start: 0, length: 6 }, fill('Tom Fill', '~ ~ [bd,rim] ~, [hh ~ hh]*4', '~ ~ [bd,rim] [sd sd sd], [hh ~ hh]*3 ~')],
       },
       {
-        key: 'skank', name: 'Guitar Skank', color: '#facc15', orbit: 2, gain: 1, pan: 0.6,
+        key: 'skank', name: 'Guitar Skank', color: '#facc15', orbit: 2, gain: 1.33, pan: 0.6,
         sources: [chords('Skank Chords', '<Am Dm Am Em>', 'gm_electric_guitar_muted', { voicingMode: 'above' })],
         chain: [struct('Off-beats', '~ x ~ x'), hpf('Thin', 500), delay('Tape Echo', 0.35, '1/8.', 0.5)],
         clips: [{ name: 'Skank', start: 0, length: 8 }],
       },
       {
-        key: 'bass', name: 'Dub Bass', color: '#dc2626', orbit: 3, gain: 0.8,
+        key: 'bass', name: 'Dub Bass', color: '#dc2626', orbit: 3, gain: 1.06,
         sources: [notes('Bass Line', '<[a1@2 ~ c2 ~ e2 c2 a1] [d2@2 ~ f2 ~ a1 d2 ~] [a1@2 ~ c2 ~ e2 g2 e2] [e2@2 ~ b1 ~ g1 e1 ~]>')],
         chain: [voice('Sub bass', { fm: 0.5, fmh: 1 }), lpf('Deep', 500), env('Thump', 0.005, 0.4, 0.6, 0.12)],
         clips: [{ name: 'Bass', start: 0, length: 8 }],
       },
       {
-        key: 'melodica', name: 'Melodica', color: '#38bdf8', orbit: 4, gain: 0.8, pan: 0.4,
+        key: 'melodica', name: 'Melodica', color: '#38bdf8', orbit: 4, gain: 1.28, pan: 0.4,
         sources: [notes('Call', '<[e5@2 d5 c5 a4@3 ~] [~ ~ f5 e5 d5@3 ~] [g5@2 e5 d5 e5@3 ~] [~ b4 d5 b4 e4@3 ~]>', 'gm_harmonica')],
         chain: [delay('Echo Chamber', 0.4, '1/8.', 0.55), reverb('Dub Room', 0.4, 4, 5000)],
         clips: [{ name: 'Call', start: 4, length: 4 }],
@@ -767,17 +767,17 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
     bpm: 125,
     tracks: [
       {
-        key: 'drums', name: 'Steel Drums', color: '#9ca3af', orbit: 1, gain: 0.15,
+        key: 'drums', name: 'Steel Drums', color: '#9ca3af', orbit: 1, gain: 0.12,
         sources: [
-          drums('Snare', '~ sd ~ sd', 'RolandTR707'),
-          [drums('Kick', 'bd*4, ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ bd', 'RolandTR707'), duck('Pump the Bass', 2, 0.5, 0.1)],
-          [drums('Metal', 'hh*8, <[~ ~ ~ cp ~ ~ cp ~] [~ ~ ~ cp ~ cp cp cp]>, cb(5,16)', 'RolandTR707'), accent('Metal Accents', '[.6 .35]*4')],
+          drums('Snare', '~ sd ~ sd', 'RolandTR505'),
+          [drums('Kick', 'bd*4, ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ bd', 'RolandTR505'), duck('Pump the Bass', 2, 0.5, 0.1)],
+          [drums('Metal', 'hh*8, <[~ ~ ~ cp ~ ~ cp ~] [~ ~ ~ cp ~ cp cp cp]>, cb(5,16)', 'RolandTR505'), accent('Metal Accents', '[.6 .35]*4')],
         ],
         chain: [drive('Distort', 0.35), fx('color', 'Metallic', { vowel: '', shape: 0, coarse: 2, tremolo: 0, tremoloDepth: 0.5, compressor: true })],
         clips: [{ name: 'March', start: 0, length: 6 }, fill('Machine Gun', 'bd*4, ~ sd ~ sd, hh*8', 'bd*4, ~ sd ~ sd*8')],
       },
       {
-        key: 'bass', name: 'Sequencer Bass', color: '#ef4444', orbit: 2, gain: 0.28,
+        key: 'bass', name: 'Sequencer Bass', color: '#ef4444', orbit: 2, gain: 0.22,
         sources: [notes('16th Seq', '<[e1 e1 e2 e1 e1 g1 e2 e1 e1 e1 e2 e1 b1 a1 g1 e2] [e1 e1 e2 e1 e1 g1 e2 e1 f1 f1 f2 f1 d1 d1 d2 f1]>', 'square')],
         chain: [
           lpf('Squelch', 700, 7, { envDepth: 2.5, mods: { cutoff: sine(8, 400, 1500) } }),
@@ -787,7 +787,7 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
         clips: [{ name: 'Seq', start: 0, length: 8 }],
       },
       {
-        key: 'stab', name: 'Hoover Hits', color: '#f59e0b', orbit: 3, gain: 0.8, pan: 0.6,
+        key: 'stab', name: 'Hoover Hits', color: '#f59e0b', orbit: 3, gain: 0.62, pan: 0.6,
         sources: [notes('Hits', '<[[e3,b3]@3 ~ ~ [g3,d4]@3] [[f3,c4]@3 ~ ~ [d3,a3]@3]>')],
         chain: [voice('Hoover'), env('Stab', 0.01, 0.2, 0.5, 0.15), reverb('Factory', 0.35, 3)],
         clips: [{ name: 'Hits', start: 4, length: 4 }],
