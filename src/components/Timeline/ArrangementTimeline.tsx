@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Code2, Drum, Minus, Music, Plus, Trash2, Spline } from 'lucide-react';
+import { linkCounts } from '../../compiler/linkedClips';
+import { Code2, Drum, Link2, Minus, Music, Plus, Trash2, Spline } from 'lucide-react';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { meterUnit } from '../../engine/meterMath';
 import { useTrackActivity, useTrackLevel } from '../../engine/useTrackTelemetry';
@@ -41,7 +42,7 @@ import { clipFades } from '../../compiler/fades';
 import { tr } from '../../i18n';
 import { lanesOf } from '../../compiler/automation';
 import { toggleLane, useAutomationView } from '../../store/automation';
-import { AutomationHeader, AutomationLane, LANE_HEIGHT } from './AutomationLane';
+import { AutomationHeader, AutomationLane, LANE_HEIGHT, shownTarget } from './AutomationLane';
 
 const ZOOM_STORAGE_KEY = 'patchcycle.timelineZoom.v1';
 /** Wheel delta collected before one zoom step: a mouse notch (~100) steps at once, a trackpad pinch needs a few events. */
@@ -172,6 +173,8 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
   const addClip = useProjectStore((s) => s.addClip);
   const deleteClip = useProjectStore((s) => s.deleteClip);
   const duplicateClip = useProjectStore((s) => s.duplicateClip);
+  const makeClipUnique = useProjectStore((s) => s.makeClipUnique);
+  const links = linkCounts(project);
   const splitClipAt = useProjectStore((s) => s.splitClip);
   const contextMenu = useContextMenu();
   const updateClip = useProjectStore((s) => s.updateClip);
@@ -506,6 +509,8 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
             { label: tr('Edit clip'), run: () => openClipEditor(track.id, clip.id) },
             ...(at === null ? [] : [{ label: tr('Split before bar {0}', at + 1), run: () => splitClipAt(track.id, clip.id, at) }]),
             { label: tr('Duplicate'), shortcut: tr('Ctrl+B'), run: () => duplicateClip(track.id, clip.id) },
+            { label: tr('Duplicate linked'), run: () => duplicateClip(track.id, clip.id, true) },
+            ...((links.get(clip.linkId ?? '') ?? 0) > 1 ? [{ label: tr('Make unique'), run: () => makeClipUnique(track.id, clip.id) }] : []),
             { label: tr('Copy'), shortcut: tr('Ctrl+C'), run: () => copyClip(track.id, clip.id) },
             { label: tr('Paste after this clip'), disabled: !copiedClip(), run: () => pasteClip(track.id, clip.startBar + clip.lengthBars) },
             ...(clipFades(clip).fadeIn || clipFades(clip).fadeOut
@@ -538,7 +543,12 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
 
         {/* Top strip */}
         <div className="relative flex items-center justify-between gap-1 min-w-0">
-          <span className="text-[11px] font-semibold text-zinc-100 truncate">
+          {(links.get(clip.linkId ?? '') ?? 0) > 1 && (
+            <span role="img" aria-label={tr('Linked clip')} title={tr('Linked clip')} className="shrink-0 text-amber-300">
+              <Link2 className="w-3 h-3" />
+            </span>
+          )}
+          <span className="text-[11px] font-semibold text-zinc-100 truncate flex-1 min-w-0">
             {clip.name}
           </span>
           <span
@@ -673,7 +683,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
           {/* Track headers */}
           {project.tracks.map((track) => {
             const isSelected = track.id === selectedTrackId;
-            const lane = openLanes[track.id];
+            const lane = openLanes[track.id] && shownTarget(track, openLanes[track.id]);
             const isDimmed = hasSolo ? !track.mixer.solo : track.mixer.muted;
 
             return (
@@ -969,7 +979,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
 
               {project.tracks.map((track) => {
                 const isSelected = track.id === selectedTrackId;
-                const lane = openLanes[track.id];
+                const lane = openLanes[track.id] && shownTarget(track, openLanes[track.id]);
                 return (
                   <React.Fragment key={track.id}>
                   <div

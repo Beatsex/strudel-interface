@@ -1211,5 +1211,11 @@
   "Downwards": "Abwärts",
   "No strum": "Kein Anschlag",
   "Strum": "Anschlagen",
-  "Let the notes of a chord start one after the other; it only stays when you keep it": "Lässt die Noten eines Akkords nacheinander beginnen; es bleibt nur, wenn du es behältst"
+  "Let the notes of a chord start one after the other; it only stays when you keep it": "Lässt die Noten eines Akkords nacheinander beginnen; es bleibt nur, wenn du es behältst",
+  "Duplicate linked": "Verknüpft duplizieren",
+  "Make unique": "Eigenständig machen",
+  "Linked clip": "Verknüpfter Clip",
+  "Duplicate linked: editing one edits both": "Verknüpft duplizieren: Was du an einem änderst, ändert sich an beiden",
+  "Duplicate selected clip linked": "Ausgewählten Clip verknüpft duplizieren",
+  "Make selected clip unique": "Ausgewählten Clip eigenständig machen"
 }

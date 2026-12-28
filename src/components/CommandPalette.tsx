@@ -108,6 +108,24 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
       },
     },
     {
+      id: 'clip.duplicateLinked',
+      group: tr('Clip'),
+      label: tr('Duplicate selected clip linked'),
+      run: () => {
+        const { selectedTrackId, selectedClipId, duplicateClip } = s();
+        if (selectedClipId) duplicateClip(selectedTrackId, selectedClipId, true);
+      },
+    },
+    {
+      id: 'clip.makeUnique',
+      group: tr('Clip'),
+      label: tr('Make selected clip unique'),
+      run: () => {
+        const { selectedTrackId, selectedClipId, makeClipUnique } = s();
+        if (selectedClipId) makeClipUnique(selectedTrackId, selectedClipId);
+      },
+    },
+    {
       id: 'track.automation',
       group: tr('Track'),
       label: tr('Show or hide automation of the selected track'),

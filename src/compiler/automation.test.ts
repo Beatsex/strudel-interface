@@ -3,11 +3,12 @@ import * as core from '@strudel/core';
 import * as mini from '@strudel/mini';
 import { transpiler } from '@strudel/transpiler';
 import { compileLiveRuntime, compileProject } from './compileProject';
-import { cleanPoints, editPoints, valueAt } from './automation';
+import { carryPoints, cleanPoints, editPoints, liftPoints, moduleKnobs, moduleTarget, valueAt } from './automation';
 import { editBars } from './barEdit';
 import { trackCode } from '../agent/core/operations';
 import { clonePreset } from '../store/presets';
-import type { AutomationPoint, ProjectDocument, Track } from '../types/project';
+import { MODULE_PARAMS } from '../types/moduleParams';
+import { NODE_TEMPLATES, type AutomationPoint, type PatchNode, type PatchNodeType, type ProjectDocument, type Track } from '../types/project';
 
 function project(automation: Track['automation'], patch: Partial<ProjectDocument> = {}, code = 's("bd*4")'): ProjectDocument {
   const base = clonePreset('midnight-electro');
@@ -98,5 +99,41 @@ describe('one Track\'s code', () => {
       const { pattern } = await evaluate(trackCode(p, p.tracks[0].id).code, transpiler);
       expect(pattern.queryArc(0, 1)).toHaveLength(4);
     }
+  });
+});
+
+/** A module with everything on, as knobs that only shape another (FM ratio) need that other one. */
+const active = (type: PatchNodeType, waveform = 'supersaw') => ({
+  ...Object.fromEntries(Object.entries(MODULE_PARAMS[type]).flatMap(([name, spec]) => (spec.kind === 'number' ? [[name, spec.min + (spec.max - spec.min) * 0.6]] : []))),
+  waveform,
+});
+
+describe('automation of module knobs', () => {
+  it('writes every knob a lane offers into the code where its module is', () => {
+    const missing: string[] = [];
+    // The pulse knobs are only there for a pulse wave, the spread only for a supersaw
+    const all = (Object.keys(NODE_TEMPLATES) as PatchNodeType[]).map((type) => [type, 'supersaw'] as const);
+    for (const [type, wave] of [...all, ['synthVoice', 'pulse'] as const]) {
+      const node = { id: 'm', type, label: type, position: { x: 0, y: 0 }, params: active(type, wave) as PatchNode['params'] };
+      for (const { param } of moduleKnobs(node)) {
+        const project = clonePreset('midnight-electro');
+        const track = project.tracks[1];
+        const out = track.nodes.find((n) => n.type === 'trackOut')!;
+        const source = track.nodes.find((n) => n.type === 'notePattern')!;
+        track.nodes = [source, out, node];
+        track.edges = [{ id: 'a', source: source.id, target: 'm' }, { id: 'b', source: 'm', target: out.id }];
+        track.automation = { [moduleTarget('m', param)]: [[0, 0.3], [4, 0.7]] };
+        project.tracks = [track];
+        if (!compileProject(project).cleanCode.includes('autoLine([')) missing.push(`${type}.${param}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it('takes the points over a clip along, and leaves the rest of both lines alone', () => {
+    const sweep: AutomationPoint[] = [[4, 0], [8, 1]];
+    expect(carryPoints(sweep, sweep, 4, 4, 12, 1)).toEqual([[4, 0], [8, 1], [12, 1], [12, 0], [16, 1]]);
+    expect(carryPoints(sweep, [], 16, 4, 0, 1)).toBeNull();
+    expect(liftPoints([[2, 1], [4, 0], [8, 1], [9, 1]], 4, 4)).toEqual([[2, 1], [9, 1]]);
   });
 });

@@ -752,6 +752,10 @@ function sanitized(node: PatchNode): PatchNode {
   return { ...node, params };
 }
 
+/** Code that stands in for knobs, by Module. A symbol, so no Project file can set it. */
+export const KNOB_SIGNALS = Symbol('knobSignals');
+export type KnobSignals = Map<string, Record<string, string>>;
+
 /**
  * Compile a track's per-track node DAG backwards from its `trackOut` node into a Strudel expression.
  * Optionally substitutes `patternOverride` into the primary pattern source node, OR replaces the
@@ -764,7 +768,20 @@ export function compileTrackGraph(
   sourceReplacement?: GraphSourceReplacement,
   orbits?: OrbitPlan,
 ): GraphCompileResult {
+  const signals = (track as { [KNOB_SIGNALS]?: KnobSignals })[KNOB_SIGNALS];
   track = wireModulators({ ...track, nodes: track.nodes.map(sanitized) });
+  if (signals) {
+    track = {
+      ...track,
+      nodes: track.nodes.map((n) => {
+        const moved = signals.get(n.id);
+        if (!moved) return n;
+        // An automated knob wins over an LFO on it
+        const mods = { ...n.params.mods, ...Object.fromEntries(Object.entries(moved).map(([name, signal]) => [name, { signal }])) };
+        return { ...n, params: { ...n.params, mods: mods as PatchNode['params']['mods'] } };
+      }),
+    };
+  }
   const warnings: string[] = [];
   const overwrites: Record<string, string[]> = {};
   const nodeMap = new Map<string, PatchNode>(track.nodes.map((n) => [n.id, n]));

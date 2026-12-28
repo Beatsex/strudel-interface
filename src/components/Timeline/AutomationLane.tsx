@@ -1,12 +1,13 @@
 import React, { useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { AUTOMATION_START, FILTER_RANGE, cleanPoints, valueAt } from '../../compiler/automation';
+import { FILTER_RANGE, cleanPoints, isModuleTarget, knobValue, moduleKnob, moduleKnobs, moduleTarget, restValue, valueAt } from '../../compiler/automation';
 import { timeSignature } from '../../compiler/timeSignature';
 import { formatDb } from '../../engine/units';
 import { tr } from '../../i18n';
 import { setAutomation, showLane } from '../../store/automation';
 import { useProjectStore } from '../../store/useProjectStore';
-import { AUTOMATION_TARGETS, type AutomationPoint, type AutomationTarget, type Track } from '../../types/project';
+import { paramLabel } from '../NodeEditor/ParamRows';
+import { AUTOMATION_TARGETS, type AutomationPoint, type AutomationTarget, type LaneTarget, type Track } from '../../types/project';
 
 export const LANE_HEIGHT = 64;
 const PAD = 6;
@@ -21,7 +22,13 @@ const NAMES: Record<AutomationTarget, () => string> = {
   delay: () => tr('Delay'),
 };
 
-export function formatAutomation(target: AutomationTarget, value: number): string {
+export function formatAutomation(track: Track, target: LaneTarget, value: number): string {
+  if (isModuleTarget(target)) {
+    const knob = moduleKnob(track, target);
+    if (!knob) return '';
+    const set = knobValue(knob, value);
+    return set >= 100 ? String(Math.round(set)) : String(Math.round(set * 100) / 100);
+  }
   if (target === 'volume') return formatDb(value);
   if (target === 'pan') {
     const side = Math.round((value - 0.5) * 200);
@@ -34,17 +41,20 @@ export function formatAutomation(target: AutomationTarget, value: number): strin
   return `${Math.round(value * 100)} %`;
 }
 
-const help = (target: AutomationTarget) =>
+/** A lane of a Module that was deleted shows the volume instead. */
+export const shownTarget = (track: Track, target: LaneTarget): LaneTarget => (isModuleTarget(target) && !moduleKnob(track, target) ? 'volume' : target);
+
+const help = (target: LaneTarget) =>
   target === 'volume'
     ? tr('Click to add a point, drag to move it, double-click to remove it. The volume follows the line smoothly, below the Track fader.')
     : tr('Click to add a point, drag to move it, double-click to remove it. It changes at each new note, not while a note is held.');
 
 /** The left side of a lane: what it moves, and removing it. */
-export const AutomationHeader: React.FC<{ track: Track; target: AutomationTarget }> = ({ track, target }) => (
+export const AutomationHeader: React.FC<{ track: Track; target: LaneTarget }> = ({ track, target }) => (
   <div style={{ height: LANE_HEIGHT }} className="px-2.5 flex items-center gap-1 studio-well">
     <select
       value={target}
-      onChange={(e) => showLane(track.id, e.target.value as AutomationTarget)}
+      onChange={(e) => showLane(track.id, e.target.value as LaneTarget)}
       aria-label={`${tr('Automation')}: ${track.name}`}
       className="flex-1 min-w-0 studio-btn rounded px-1 py-0.5 text-[11px] text-zinc-200 cursor-pointer"
     >
@@ -54,6 +64,22 @@ export const AutomationHeader: React.FC<{ track: Track; target: AutomationTarget
           {track.automation?.[t]?.length ? ' •' : ''}
         </option>
       ))}
+      {track.nodes.map((node) => {
+        const knobs = moduleKnobs(node);
+        return knobs.length ? (
+          <optgroup key={node.id} label={node.label}>
+            {knobs.map(({ param }) => {
+              const t = moduleTarget(node.id, param);
+              return (
+                <option key={t} value={t}>
+                  {node.label}: {paramLabel(param)}
+                  {track.automation?.[t]?.length ? ' •' : ''}
+                </option>
+              );
+            })}
+          </optgroup>
+        ) : null;
+      })}
     </select>
     <button
       type="button"
@@ -69,7 +95,7 @@ export const AutomationHeader: React.FC<{ track: Track; target: AutomationTarget
 );
 
 /** The line itself, over the bars of the Arrangement. */
-export const AutomationLane: React.FC<{ track: Track; target: AutomationTarget; barWidth: number }> = ({ track, target, barWidth }) => {
+export const AutomationLane: React.FC<{ track: Track; target: LaneTarget; barWidth: number }> = ({ track, target, barWidth }) => {
   const totalBars = useProjectStore((s) => s.project.totalBars);
   const step = useProjectStore((s) => 1 / timeSignature(s.project).beats);
   const saved = cleanPoints(track.automation?.[target]);
@@ -77,7 +103,7 @@ export const AutomationLane: React.FC<{ track: Track; target: AutomationTarget; 
   const [draft, setDraft] = useState<AutomationPoint[] | null>(null);
   const drag = useRef<number | null>(null);
   const points = draft ?? saved;
-  const start = AUTOMATION_START[target];
+  const start = restValue(track, target);
   const width = totalBars * barWidth;
 
   const at = (e: React.PointerEvent<SVGSVGElement>): AutomationPoint => {
@@ -167,7 +193,7 @@ export const AutomationLane: React.FC<{ track: Track; target: AutomationTarget; 
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(value * 100)}
-            aria-valuetext={formatAutomation(target, value)}
+            aria-valuetext={formatAutomation(track, target, value)}
             className="cursor-grab"
             onKeyDown={(e) => {
               const fine = e.shiftKey ? 0.01 : 0.05;
@@ -181,13 +207,13 @@ export const AutomationLane: React.FC<{ track: Track; target: AutomationTarget; 
               e.stopPropagation();
             }}
           >
-            <title>{`${tr('Bar')} ${Math.round((bar + 1) * 100) / 100}: ${formatAutomation(target, value)}`}</title>
+            <title>{`${tr('Bar')} ${Math.round((bar + 1) * 100) / 100}: ${formatAutomation(track, target, value)}`}</title>
           </circle>
         ))}
       </svg>
       {points.length > 0 && (
         <span className={`absolute left-2 text-[10px] font-mono text-zinc-400 pointer-events-none ${valueAt(points, 0) > 0.5 ? 'bottom-0.5' : 'top-0.5'}`}>
-          {formatAutomation(target, valueAt(points, 0))}
+          {formatAutomation(track, target, valueAt(points, 0))}
         </span>
       )}
     </div>

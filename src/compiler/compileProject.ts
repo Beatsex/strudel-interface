@@ -1,6 +1,6 @@
 import { detectTrackGridKind, masterOf, type AutomationPoint, type AutomationTarget, type ProjectDocument, type TimelineClip, type Track } from '../types/project';
-import { AUTOMATION_HELPER, FILTER_RANGE, lanesOf } from './automation';
-import { compileTrackGraph, controlsInCode, escapeStr, type CompileMode, type OrbitPlan } from './compileGraph';
+import { AUTOMATION_HELPER, FILTER_RANGE, isModuleTarget, lanesOf, moduleKnob } from './automation';
+import { compileTrackGraph, controlsInCode, escapeStr, type CompileMode, type OrbitPlan, KNOB_SIGNALS, type KnobSignals } from './compileGraph';
 import { compileRegions } from './compileAudio';
 import { compileGridLayers, compileGridToMini } from './compileGrid';
 import { clipFades, FADE_HELPER, RAMP_HELPER } from './fades';
@@ -319,17 +319,31 @@ function outputChain(track: Track): string {
   return `.midichan(${ch}).midi(${port ? `'${escapeStr(port)}'` : ''})`;
 }
 
+const lineArgs = (points: AutomationPoint[], { from, length }: Automation) =>
+  `[${points.map(([bar, value]) => `[${fmtNum(bar)},${fmtNum(value)}]`).join(',')}], ${fmtNum(from)}, ${fmtNum(length)}`;
+
+/** The Track with its automated knobs following their lanes. */
+function withKnobSignals(track: Track, automation: Automation): Track {
+  const signals: KnobSignals = new Map();
+  for (const [target, points] of lanesOf(track)) {
+    const knob = moduleKnob(track, target);
+    if (!knob) continue;
+    const range = `${knob.log ? 'rangex' : 'range'}(${fmtNum(knob.min)}, ${fmtNum(knob.max)})`;
+    signals.set(knob.node.id, { ...signals.get(knob.node.id), [knob.param]: `autoLine(${lineArgs(points, automation)}).${range}` });
+  }
+  return signals.size ? ({ ...track, [KNOB_SIGNALS]: signals } as Track) : track;
+}
+
 function wrapMixerChain(piece: CodePiece, track: Track, mode: CompileMode, ownsOrbit: boolean, automation?: Automation): CodePiece {
   if (piece.code === 'silence') return piece;
   const lanes = automation ? lanesOf(track) : [];
-  const line = (points: AutomationPoint[]) => {
-    const list = points.map(([bar, value]) => `[${fmtNum(bar)},${fmtNum(value)}]`).join(',');
-    return `[${list}], ${fmtNum(automation!.from)}, ${fmtNum(automation!.length)}`;
-  };
+  const line = (points: AutomationPoint[]) => lineArgs(points, automation!);
   const pan = lanes.find(([target]) => target === 'pan');
   let chain = mixerChain(track, mode, ownsOrbit, /\.(jux|juxBy|pan)\(/.test(piece.code), pan && `autoLine(${line(pan[1])})`);
   let volume: AutomationPoint[] | undefined;
   for (const [target, points] of lanes) {
+    // A knob's lane is written where its Module is
+    if (isModuleTarget(target)) continue;
     if (target === 'volume') volume = points;
     else if (target === 'lpf' || target === 'hpf') chain += `.${target}(autoLine(${line(points)}).rangex(${FILTER_RANGE[target].join(', ')}))`;
     else if (target !== 'pan') chain += `.${target}(autoLine(${line(points)}))`;
@@ -442,14 +456,16 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: R
 
   for (const track of project.tracks) {
     const trackWarnings = duckWarnings(track);
-    const orbits = orbitPlanFor(track);
+    const automation = live ? undefined : { from: windowStart, length: loopLength, barSeconds: 60 / cpm };
+    const source = automation ? withKnobSignals(track, automation) : track;
+    const orbits = orbitPlanFor(source);
     let arranged: CodePiece;
     let hasCycle: boolean;
     if (live) {
       ({ piece: arranged, hasCycle } = liveTrackExpression(track, live[track.id], mode, trackWarnings, 60 / cpm, orbits));
       warnings.push(...trackWarnings);
     } else {
-      const built = buildTrackSegments(track, windowStart, windowEnd, mode, trackWarnings, 60 / cpm, orbits);
+      const built = buildTrackSegments(source, windowStart, windowEnd, mode, trackWarnings, 60 / cpm, orbits);
       warnings.push(...trackWarnings);
       hasCycle = built.hasCycle;
       usesFades ||= built.hasFade;
@@ -458,7 +474,6 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: R
       if (arranged.code !== 'silence' && track.clips.some((c) => c.offsetBars !== undefined)) arranged = wrap('', arranged, `.ribbon(0, ${fmtNum(loopLength)})`);
     }
 
-    const automation = live ? undefined : { from: windowStart, length: loopLength, barSeconds: 60 / cpm };
     const withMixer = wrapMixerChain(arranged, track, mode, Boolean(orbits), automation);
     if (automation && withMixer.code !== 'silence') {
       const targets = lanesOf(track).map(([target]) => target);
