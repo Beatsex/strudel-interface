@@ -1196,5 +1196,13 @@
   "plays {0}×": "spielt {0}×",
   "Set loudness per step": "Lautstärke je Schritt einstellen",
   "Set rolls per step": "Rolls je Schritt einstellen",
-  "Open a drum Grid in the step sequencer first": "Öffne zuerst ein Drum-Raster im Step-Sequencer"
+  "Open a drum Grid in the step sequencer first": "Öffne zuerst ein Drum-Raster im Step-Sequencer",
+  "Humanize loudness": "Lautstärke humanisieren",
+  "Lane to change": "Zu ändernde Spur im Raster",
+  "All lanes": "Alle Lanes",
+  "Vary": "Streuen",
+  "Raise or lower": "Anheben oder senken",
+  "Vary how loud the notes or hits are; it only stays when you keep it": "Verändert, wie laut die Noten oder Schläge sind; es bleibt nur, wenn du es behältst",
+  "Humanize": "Humanisieren",
+  "Open a Grid Clip first": "Öffne zuerst einen Raster-Clip"
 }

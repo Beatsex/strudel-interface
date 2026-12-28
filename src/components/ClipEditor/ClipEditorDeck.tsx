@@ -4,8 +4,10 @@ import { compileGridToMini } from '../../compiler/compileGrid';
 import { duplicateLaneBar, isTunedLane } from '../../compiler/lane';
 import { gridResolution, stepAt } from '../../compiler/resolution';
 import { gridFromClip } from '../../compiler/seedGrid';
+import { HUMANIZE_EVENT, humanizeGrid, type Humanize } from '../../compiler/humanize';
 import { isRoll, ROLL_EVENT, ROLL_LABELS, ROLLS, rollGrid } from '../../compiler/roll';
 import { VARIATIONS, varyGrid, type Variation } from '../../compiler/variations';
+import { HumanizeControls } from './HumanizeControls';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { makeId, useProjectStore } from '../../store/useProjectStore';
 import { useVariationStore } from '../../store/useVariationStore';
@@ -77,6 +79,14 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
   const effectiveStart = project.loopEnabled ? project.loopStart : 0;
 
   const variationRef = useRef<HTMLSelectElement>(null);
+  const humanizeRef = useRef<(() => boolean) | null>(null);
+  useEffect(() => {
+    const onHumanize = (e: Event) => {
+      if (humanizeRef.current?.()) e.preventDefault();
+    };
+    window.addEventListener(HUMANIZE_EVENT, onHumanize);
+    return () => window.removeEventListener(HUMANIZE_EVENT, onHumanize);
+  }, []);
   const rollRef = useRef<((kind: string) => boolean) | null>(null);
   useEffect(() => {
     const onRoll = (e: Event) => {
@@ -204,6 +214,19 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
     });
   };
 
+  const tryHumanize = (humanize: Humanize) => {
+    if (!ownGrid) return;
+    useVariationStore.setState({
+      preview: { trackId: track.id, clipId: clip.id, kind: 'humanize', humanize, base: ownGrid, grid: humanizeGrid(ownGrid, humanize) },
+    });
+  };
+  const humanizing = variation?.kind === 'humanize' ? variation.humanize : undefined;
+  const startHumanize = () => tryHumanize({ vary: 0.15, level: -0.1, seed: Date.now(), noteIds: useVariationStore.getState().noteIds });
+  humanizeRef.current = () => {
+    if (!ownGrid) return false;
+    startHumanize();
+    return true;
+  };
   const handleRoll = (kind: string) => {
     if (!isRoll(kind) || !ownGrid) return dropVariation();
     useVariationStore.setState({
@@ -400,7 +423,7 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
                 ref={variationRef}
                 aria-label={tr('Variation')}
                 title={tr('Try a variation of this Grid; it only stays when you keep it')}
-                value={variation && !rolled ? variation.kind : ''}
+                value={variation && !humanizing && !rolled ? variation.kind : ''}
                 onChange={(e) => handlePickVariation(e.target.value)}
                 className={`studio-well border rounded px-1.5 py-0.5 text-[11px] font-medium cursor-pointer focus:outline-none focus:border-amber-400/70 ${
                   variation ? 'border-amber-400/70 text-amber-300' : 'border-white/12 text-zinc-200'
@@ -431,6 +454,15 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
                   <Dices className="w-3.5 h-3.5 text-amber-400" />
                 </button>
               )}
+              <button
+                type="button"
+                aria-pressed={Boolean(humanizing)}
+                onClick={() => (humanizing ? dropVariation() : startHumanize())}
+                title={tr('Vary how loud the notes or hits are; it only stays when you keep it')}
+                className={`studio-btn px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer ${humanizing ? 'text-amber-300' : 'text-zinc-200'}`}
+              >
+                {tr('Humanize')}
+              </button>
               {variation ? (
                 <span className="flex items-center gap-1.5">
                   <button
@@ -459,6 +491,8 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
             </>
           )}
         </div>
+
+        {humanizing && <HumanizeControls value={humanizing} lanes={ownGrid?.kind === 'drums' ? ownGrid.drumLanes : undefined} onChange={tryHumanize} />}
 
         {clip.mode === 'grid' && grid ? (
           <div inert={Boolean(variation)} className="flex items-center gap-2 inert:opacity-40">

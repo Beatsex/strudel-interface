@@ -1220,5 +1220,13 @@
   "plays {0}×": "suena {0}×",
   "Set loudness per step": "Ajustar el volumen por paso",
   "Set rolls per step": "Ajustar redobles por paso",
-  "Open a drum Grid in the step sequencer first": "Abre primero una rejilla de batería en el secuenciador"
+  "Open a drum Grid in the step sequencer first": "Abre primero una rejilla de batería en el secuenciador",
+  "Humanize loudness": "Humanizar el volumen",
+  "Lane to change": "Fila que se cambia",
+  "All lanes": "Todas las filas",
+  "Vary": "Variar",
+  "Raise or lower": "Subir o bajar",
+  "Vary how loud the notes or hits are; it only stays when you keep it": "Cambia lo fuertes que suenan las notas o golpes; solo se queda si lo conservas",
+  "Humanize": "Humanizar",
+  "Open a Grid Clip first": "Abre primero un clip de rejilla"
 }

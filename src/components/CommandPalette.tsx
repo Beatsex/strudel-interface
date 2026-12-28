@@ -2,6 +2,7 @@ import { toggleKeyboard, toggleNoteRecording } from '../store/useKeyboardStore';
 import { tapTempo } from '../store/tapTempo';
 import { useHintStore } from '../store/useHintStore';
 import { STEP_EDIT_EVENT } from '../compiler/lane';
+import { HUMANIZE_EVENT } from '../compiler/humanize';
 import { ROLL_EVENT, ROLL_LABELS } from '../compiler/roll';
 import { NOTE_TOOL_EVENT, NOTE_TOOLS } from '../compiler/noteTools';
 import { runExport } from './ExportMenu';
@@ -149,6 +150,17 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
         });
       },
     })),
+    {
+      id: 'notes.humanize',
+      group: tr('Notes'),
+      label: tr('Humanize loudness'),
+      run: () => {
+        s().setBottomTab('clip');
+        setTimeout(() => {
+          if (window.dispatchEvent(new CustomEvent(HUMANIZE_EVENT, { cancelable: true }))) useHintStore.getState().setHint({ label: tr('Humanize loudness'), shortcut: tr('Open a Grid Clip first'), tone: 'warn' });
+        });
+      },
+    },
     {
       id: 'clip.removeFades',
       group: tr('Clip'),
