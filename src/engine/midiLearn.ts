@@ -76,15 +76,33 @@ export function applyCcToControl(controlId: string, value: number): boolean {
   return true;
 }
 
+/** Note On and Note Off; a Note On with velocity 0 is an off. */
+export function parseNote(data: ArrayLike<number>): { channel: number; note: number; velocity: number } | null {
+  const kind = data[0] & 0xf0;
+  if (data.length < 3 || (kind !== 0x90 && kind !== 0x80)) return null;
+  return { channel: (data[0] & 0x0f) + 1, note: data[1], velocity: kind === 0x80 ? 0 : data[2] };
+}
+
+const listeners = new Set<(data: Uint8Array) => void>();
+let midiAccess: MIDIAccess | null = null;
+
 /** Listen on every MIDI input, including devices plugged in later. Returns a stop function. */
 export async function listenToMidi(onMessage: (data: Uint8Array) => void): Promise<() => void> {
-  const access = await navigator.requestMIDIAccess();
-  const handler = (e: MIDIMessageEvent) => e.data && onMessage(e.data);
+  // One access for all listeners: a port has room for one handler only
+  const access = midiAccess ?? (await navigator.requestMIDIAccess());
+  midiAccess = access;
+  listeners.add(onMessage);
+  const handler = (e: MIDIMessageEvent) => {
+    if (e.data) for (const listener of listeners) listener(e.data);
+  };
   const bindAll = () => access.inputs.forEach((input) => (input.onmidimessage = handler));
   bindAll();
   access.onstatechange = bindAll;
   return () => {
+    listeners.delete(onMessage);
+    if (listeners.size) return;
     access.onstatechange = null;
     access.inputs.forEach((input) => (input.onmidimessage = null));
+    midiAccess = null;
   };
 }

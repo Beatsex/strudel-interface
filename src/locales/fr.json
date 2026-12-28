@@ -1168,5 +1168,16 @@
   "{0} notes now sounded the same and were merged": "{0} notes sonnaient désormais pareil et ont été fusionnées",
   "Tap": "Tap",
   "Tap tempo": "Taper le tempo",
-  "Tap in time to set the tempo (T)": "Tapez en rythme pour régler le tempo (T)"
+  "Tap in time to set the tempo (T)": "Tapez en rythme pour régler le tempo (T)",
+  "This Clip is not a Grid, so nothing is recorded into it. Make it editable in the Clip Editor": "Ce clip n’est pas une grille, rien n’y est donc enregistré. Rendez-le modifiable dans l’éditeur de clip",
+  "The playhead is outside the Arrangement": "La tête de lecture est hors de l’arrangement",
+  "Not recorded": "Non enregistré",
+  "Play with the keyboard": "Jouer au clavier",
+  "Play the selected Track with the computer or a MIDI keyboard, and record it (Shift+K)": "Jouez la piste sélectionnée avec le clavier de l’ordinateur ou un clavier MIDI, et enregistrez-la (Maj+K)",
+  "Counting in…": "Décompte…",
+  "Record notes": "Enregistrer des notes",
+  "Metronome": "Métronome",
+  "Count-in": "Décompte",
+  "{0}: A S D F G are kick, snare, hats and clap": "{0} : A S D F G jouent grosse caisse, caisse claire, charleston et clap",
+  "{0}: keys A to L, octave {1} (Z and X change it)": "{0} : touches A à L, octave {1} (Z et X la changent)"
 }
