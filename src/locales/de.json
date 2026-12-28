@@ -1126,5 +1126,8 @@
   "Remove section at the playhead": "Abschnitt am Abspielkopf entfernen",
   "Select the bars of the section at the playhead": "Takte des Abschnitts am Abspielkopf auswählen",
   "{0}: click to play from here, right-click to rename or remove": "{0}: Klick spielt ab hier, Rechtsklick benennt um oder entfernt",
-  "A Section starts at bar {0}. Remove it to make the Project shorter than that.": "Bei Takt {0} beginnt ein Abschnitt. Entferne ihn, um das Projekt kürzer zu machen."
+  "A Section starts at bar {0}. Remove it to make the Project shorter than that.": "Bei Takt {0} beginnt ein Abschnitt. Entferne ihn, um das Projekt kürzer zu machen.",
+  "Tap": "Tap",
+  "Tap tempo": "Tempo tippen",
+  "Tap in time to set the tempo (T)": "Im Takt tippen, um das Tempo zu setzen (T)"
 }

@@ -104,6 +104,7 @@ Loading a preset replaces the open project; save your own work in **Projects** f
 | `Space` | Play / stop |
 | `Home` / `←` / `→` | Go to start / back one bar / forward one bar |
 | `L` | Toggle loop |
+| `T` | Tap the tempo (the **Tap** button does the same) |
 | `1` / `2` | Show patcher / clip editor |
 | `M` | Toggle mixer |
 | `C` | Toggle code panel |

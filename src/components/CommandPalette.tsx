@@ -1,3 +1,4 @@
+import { tapTempo } from '../store/tapTempo';
 import { importSong } from '../store/localSamples';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMenu } from './useMenu';
@@ -58,6 +59,7 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
     { id: 'transport.back', group: tr('Transport'), label: tr('Back one bar'), shortcut: 'ArrowLeft', run: () => strudelEngine.stepBar(-1) },
     { id: 'transport.forward', group: tr('Transport'), label: tr('Forward one bar'), shortcut: 'ArrowRight', run: () => strudelEngine.stepBar(1) },
     { id: 'transport.loop', group: tr('Transport'), label: tr('Toggle loop range'), shortcut: 'L', run: () => s().toggleLoop() },
+    { id: 'transport.tap', group: tr('Transport'), label: tr('Tap tempo'), shortcut: 'T', run: () => tapTempo() },
     { id: 'view.patch', group: tr('View'), label: tr('Show patcher'), shortcut: '1', run: () => s().setBottomTab('patch') },
     { id: 'view.clip', group: tr('View'), label: tr('Show clip editor'), shortcut: '2', run: () => s().setBottomTab('clip') },
     { id: 'view.mixer', group: tr('View'), label: tr('Toggle mixer'), shortcut: 'M', run: () => s().toggleMixer() },

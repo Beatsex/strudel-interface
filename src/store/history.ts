@@ -58,6 +58,11 @@ function restore(step: Step) {
   publish();
 }
 
+/** Says whether the next edit goes into the last undo step or gets its own, however long ago that was. */
+export function nextEditJoins(join: boolean) {
+  lastPushAt = join ? Date.now() : 0;
+}
+
 /** Runs a change that is no edit of its own: no undo step, and Redo keeps what it had. */
 export function unrecorded(change: () => void) {
   restoring = true;
