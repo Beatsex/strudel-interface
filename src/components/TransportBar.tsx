@@ -24,6 +24,7 @@ import { useProjectStore } from '../store/useProjectStore';
 import { ProjectsPopover } from './ProjectsPopover';
 import { MidiLearnButton } from './MidiLearnButton';
 import { SamplesPopover } from './SamplesPopover';
+import { tapTempo } from '../store/tapTempo';
 import { ExportMenu } from './ExportMenu';
 import { confirmCode } from '../platform/confirmCode';
 import { tr, trMessage } from '../i18n';
@@ -309,6 +310,15 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             onChange={(e) => setBpm(Number(e.target.value) || 120)}
             className="w-11 bg-transparent text-xs font-mono font-semibold text-amber-300 text-right focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 rounded-sm tabular-nums"
           />
+          <button
+            type="button"
+            onClick={() => tapTempo()}
+            title={tr('Tap in time to set the tempo (T)')}
+            aria-label={tr('Tap tempo')}
+            className="hidden min-[1280px]:block px-1 rounded-sm text-[11px] font-semibold text-zinc-400 hover:text-zinc-100 hover:bg-[var(--surface-3)] cursor-pointer focus-visible:outline focus-visible:outline-amber-400"
+          >
+            {tr('Tap')}
+          </button>
           <select
             id="time-signature-select"
             aria-label={tr('Time signature')}

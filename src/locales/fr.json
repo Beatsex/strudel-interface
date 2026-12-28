@@ -1165,5 +1165,8 @@
   "Notes of the same pitch would overlap. Select more or fewer notes": "Des notes de même hauteur se chevaucheraient. Sélectionnez plus ou moins de notes",
   "Pick a scale next to Scale first": "Choisissez d’abord une gamme à côté de « Gamme »",
   "{0} notes were shortened at a bar line": "{0} notes ont été raccourcies à une barre de mesure",
-  "{0} notes now sounded the same and were merged": "{0} notes sonnaient désormais pareil et ont été fusionnées"
+  "{0} notes now sounded the same and were merged": "{0} notes sonnaient désormais pareil et ont été fusionnées",
+  "Tap": "Tap",
+  "Tap tempo": "Taper le tempo",
+  "Tap in time to set the tempo (T)": "Tapez en rythme pour régler le tempo (T)"
 }
