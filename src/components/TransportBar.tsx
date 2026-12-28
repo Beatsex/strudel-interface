@@ -315,7 +315,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
             onClick={() => tapTempo()}
             title={tr('Tap in time to set the tempo (T)')}
             aria-label={tr('Tap tempo')}
-            className="px-1 rounded-sm text-[11px] font-semibold text-zinc-400 hover:text-zinc-100 hover:bg-[var(--surface-3)] cursor-pointer focus-visible:outline focus-visible:outline-amber-400"
+            className="hidden min-[1280px]:block px-1 rounded-sm text-[11px] font-semibold text-zinc-400 hover:text-zinc-100 hover:bg-[var(--surface-3)] cursor-pointer focus-visible:outline focus-visible:outline-amber-400"
           >
             {tr('Tap')}
           </button>
