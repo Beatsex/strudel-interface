@@ -1,8 +1,9 @@
-import { detectTrackGridKind, masterOf, type ProjectDocument, type TimelineClip, type Track } from '../types/project';
+import { detectTrackGridKind, masterOf, type AutomationPoint, type AutomationTarget, type ProjectDocument, type TimelineClip, type Track } from '../types/project';
+import { AUTOMATION_HELPER, FILTER_RANGE, lanesOf } from './automation';
 import { compileTrackGraph, controlsInCode, escapeStr, type CompileMode, type OrbitPlan } from './compileGraph';
 import { compileRegions } from './compileAudio';
 import { compileGridLayers, compileGridToMini } from './compileGrid';
-import { clipFades, FADE_HELPER } from './fades';
+import { clipFades, FADE_HELPER, RAMP_HELPER } from './fades';
 import { audioBars, audioRegions, cutOf, rejoinClips } from './splitClip';
 import { barQuarters, signatureLabel } from './timeSignature';
 
@@ -318,15 +319,40 @@ function outputChain(track: Track): string {
   return `.midichan(${ch}).midi(${port ? `'${escapeStr(port)}'` : ''})`;
 }
 
-function wrapMixerChain(piece: CodePiece, track: Track, mode: CompileMode, ownsOrbit: boolean): CodePiece {
-  return piece.code === 'silence' ? piece : wrap('', piece, mixerChain(track, mode, ownsOrbit, /\.(jux|juxBy|pan)\(/.test(piece.code)) + outputChain(track));
+function wrapMixerChain(piece: CodePiece, track: Track, mode: CompileMode, ownsOrbit: boolean, automation?: Automation): CodePiece {
+  if (piece.code === 'silence') return piece;
+  const lanes = automation ? lanesOf(track) : [];
+  const line = (points: AutomationPoint[]) => {
+    const list = points.map(([bar, value]) => `[${fmtNum(bar)},${fmtNum(value)}]`).join(',');
+    return `[${list}], ${fmtNum(automation!.from)}, ${fmtNum(automation!.length)}`;
+  };
+  const pan = lanes.find(([target]) => target === 'pan');
+  let chain = mixerChain(track, mode, ownsOrbit, /\.(jux|juxBy|pan)\(/.test(piece.code), pan && `autoLine(${line(pan[1])})`);
+  let volume: AutomationPoint[] | undefined;
+  for (const [target, points] of lanes) {
+    if (target === 'volume') volume = points;
+    else if (target === 'lpf' || target === 'hpf') chain += `.${target}(autoLine(${line(points)}).rangex(${FILTER_RANGE[target].join(', ')}))`;
+    else if (target !== 'pan') chain += `.${target}(autoLine(${line(points)}))`;
+  }
+  const mixed = wrap('', piece, chain);
+  if (!volume) return wrap('', mixed, outputChain(track));
+  // MIDI and OSC notes never pass through the app's own gain stage
+  const control = track.output && track.output.target !== 'audio' ? 'velocity' : 'postgain';
+  return wrap('autoVolume(', mixed, `, ${line(volume)}, ${fmtNum(automation!.barSeconds)}, '${control}')` + outputChain(track));
+}
+
+/** The bars the Arrangement plays. Live mode has no timeline, so nothing to automate. */
+interface Automation {
+  from: number;
+  length: number;
+  barSeconds: number;
 }
 
 /**
  * `ownsOrbit`: the patch already put `.orbit(n)` on its branches, and an outer one would overwrite them.
  * `ownsPan`: the patch places sounds left and right itself (`.jux()`, ping-pong), so the mixer shifts them all.
  */
-function mixerChain(track: Track, mode: CompileMode, ownsOrbit: boolean, ownsPan: boolean): string {
+function mixerChain(track: Track, mode: CompileMode, ownsOrbit: boolean, ownsPan: boolean, panLine?: string): string {
   const orbit = ownsOrbit ? '' : `.orbit(${track.orbit})`;
 
   if (mode === 'clean') {
@@ -334,7 +360,9 @@ function mixerChain(track: Track, mode: CompileMode, ownsOrbit: boolean, ownsPan
     if (Math.abs(track.mixer.gain - 1) > 0.005) {
       out += `.gain(${fmtNum(track.mixer.gain)})`;
     }
-    if (Math.abs(track.mixer.pan - 0.5) > 0.005) {
+    if (panLine) {
+      out += ownsPan ? `.keep(pan(0.5)).add(pan(${panLine}.sub(0.5)))` : `.pan(${panLine})`;
+    } else if (Math.abs(track.mixer.pan - 0.5) > 0.005) {
       out += ownsPan ? `.keep(pan(0.5)).add(pan(${fmtNum(track.mixer.pan - 0.5)}))` : `.pan(${fmtNum(track.mixer.pan)})`;
     }
     out += orbit;
@@ -344,7 +372,7 @@ function mixerChain(track: Track, mode: CompileMode, ownsOrbit: boolean, ownsPan
   // Runtime mode: always attach live ref()-backed gain & pan plus orbit & analyser ID
   // so mute/solo/fader/pan changes take effect instantaneously with zero re-evaluation.
   const safeId = escapeStr(track.id);
-  const pan = `uiPan('${safeId}', ${fmtNum(track.mixer.pan)})`;
+  const pan = panLine ?? `uiPan('${safeId}', ${fmtNum(track.mixer.pan)})`;
   return `.gain(uiGain('${safeId}', ${fmtNum(track.mixer.gain)}))${ownsPan ? `.keep(pan(0.5)).add(pan(-0.5)).add(pan(${pan}))` : `.pan(${pan})`}${orbit}.analyze('${safeId}')`;
 }
 
@@ -409,6 +437,8 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: R
   const activeTrackBlocks: CodePiece[] = [];
   const usedLabels = new Set<string>();
   let usesFades = false;
+  let usesAutomation = false;
+  let usesVolumeRamps = false;
 
   for (const track of project.tracks) {
     const trackWarnings = duckWarnings(track);
@@ -428,7 +458,13 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: R
       if (arranged.code !== 'silence' && track.clips.some((c) => c.offsetBars !== undefined)) arranged = wrap('', arranged, `.ribbon(0, ${fmtNum(loopLength)})`);
     }
 
-    const withMixer = wrapMixerChain(arranged, track, mode, Boolean(orbits));
+    const automation = live ? undefined : { from: windowStart, length: loopLength, barSeconds: 60 / cpm };
+    const withMixer = wrapMixerChain(arranged, track, mode, Boolean(orbits), automation);
+    if (automation && withMixer.code !== 'silence') {
+      const targets = lanesOf(track).map(([target]) => target);
+      usesAutomation ||= targets.length > 0;
+      usesVolumeRamps ||= targets.includes('volume' satisfies AutomationTarget);
+    }
 
     trackResults.push({
       trackId: track.id,
@@ -486,10 +522,12 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: R
     const appOnly = [master.clip && 'soft clipper', Math.abs(master.width - 1) > 0.005 && 'stereo width', master.limit && 'limiter'].filter(Boolean);
     if (appOnly.length > 0) headerLines.push(`// The master ${appOnly.join(' and ')} only run${appOnly.length === 1 ? 's' : ''} in Strudel Interface`);
     // A held note's fade ramp is relative to its level, and superdough reads a level of 0 as 1
-    const gain = usesFades ? Math.max(0.001, master.gain) : master.gain;
+    const gain = usesFades || usesVolumeRamps ? Math.max(0.001, master.gain) : master.gain;
     if (Math.abs(master.gain - 1) > 0.005) headerLines.push(`all(x => x.mul(postgain(${fmtNum(gain)})))`);
   }
+  if (usesFades || usesVolumeRamps) headerLines.push('', RAMP_HELPER);
   if (usesFades) headerLines.push('', FADE_HELPER);
+  if (usesAutomation) headerLines.push('', AUTOMATION_HELPER);
   headerLines.push('');
 
   let body: CodePiece;
@@ -507,6 +545,14 @@ function compileSingleMode(project: ProjectDocument, mode: CompileMode, live?: R
     warnings,
     loopLength,
   };
+}
+
+/** A single Track's expression with the helpers it calls, which the Project's program defines at its top. */
+export function withHelpers(expression: string): string {
+  const volume = expression.includes('autoVolume(');
+  const fades = expression.includes('fadeClip(');
+  const helpers = [(volume || fades) && RAMP_HELPER, fades && FADE_HELPER, (volume || expression.includes('autoLine(')) && AUTOMATION_HELPER];
+  return [...helpers.filter(Boolean), expression].join('\n');
 }
 
 export function compileProject(project: ProjectDocument): CompiledProjectResult {
