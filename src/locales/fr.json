@@ -1179,5 +1179,13 @@
   "Metronome": "Métronome",
   "Count-in": "Décompte",
   "{0}: A S D F G are kick, snare, hats and clap": "{0} : A S D F G jouent grosse caisse, caisse claire, charleston et clap",
-  "{0}: keys A to L, octave {1} (Z and X change it)": "{0} : touches A à L, octave {1} (Z et X la changent)"
+  "{0}: keys A to L, octave {1} (Z and X change it)": "{0} : touches A à L, octave {1} (Z et X la changent)",
+  "Roll the dice": "Lancer les dés",
+  "Roll a new drum beat; it only stays when you keep it": "Génère un nouveau rythme de batterie ; il ne reste que si vous le gardez",
+  "Roll new notes in the scale picked next to Scale, or C minor; they only stay when you keep them": "Génère de nouvelles notes dans la gamme choisie à côté de Gamme, ou en do mineur ; elles ne restent que si vous les gardez",
+  "Roll again": "Relancer",
+  "New drum beat": "Nouveau rythme de batterie",
+  "New melody": "Nouvelle mélodie",
+  "New bassline": "Nouvelle ligne de basse",
+  "Open a fitting Grid Clip first": "Ouvrez d’abord un clip en grille adapté"
 }
