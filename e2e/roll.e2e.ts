@@ -30,5 +30,10 @@ test('a rolled beat is tried out, kept as ordinary steps and undone in one step'
   expect((await lanes()).flatMap((l) => l.steps).length).toBeGreaterThan(0);
   await page.keyboard.press('Control+z');
   expect(await lanes()).toEqual([]);
+  // the command palette rolls too
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('New drum beat');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Keep' })).toBeVisible();
   expect(errors).toEqual([]);
 });

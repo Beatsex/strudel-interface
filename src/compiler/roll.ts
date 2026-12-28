@@ -5,6 +5,10 @@ import { gridResolution } from './resolution';
 
 export const ROLLS = { drums: ['beat'], melodic: ['melody', 'bassline'] } as const;
 export type Roll = (typeof ROLLS)[keyof typeof ROLLS][number];
+/** Asks the open Clip Editor to roll; `detail` is the Roll. */
+export const ROLL_EVENT = 'patchcycle:roll';
+export const ROLL_LABELS: Record<Roll, string> = { beat: 'New drum beat', melody: 'New melody', bassline: 'New bassline' };
+
 export const isRoll = (kind: string): kind is Roll => kind === 'beat' || kind === 'melody' || kind === 'bassline';
 
 /** C minor, the pitch classes from the root up: what a roll uses while no scale is chosen. */

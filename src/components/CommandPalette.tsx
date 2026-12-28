@@ -1,5 +1,6 @@
 import { tapTempo } from '../store/tapTempo';
 import { useHintStore } from '../store/useHintStore';
+import { ROLL_EVENT, ROLL_LABELS } from '../compiler/roll';
 import { NOTE_TOOL_EVENT, NOTE_TOOLS } from '../compiler/noteTools';
 import { runExport } from './ExportMenu';
 import { importSong } from '../store/localSamples';
@@ -110,6 +111,18 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
       run: () => {
         const event = new CustomEvent(NOTE_TOOL_EVENT, { detail: t.id, cancelable: true });
         if (window.dispatchEvent(event)) useHintStore.getState().setHint({ label: tr(t.label), shortcut: tr('Open a melody in the piano roll first'), tone: 'warn' });
+      },
+    })),
+    ...Object.entries(ROLL_LABELS).map(([roll, label]) => ({
+      id: `roll.${roll}`,
+      group: tr('Notes'),
+      label: tr(label),
+      run: () => {
+        s().setBottomTab('clip');
+        // The editor may only just have opened
+        setTimeout(() => {
+          if (window.dispatchEvent(new CustomEvent(ROLL_EVENT, { detail: roll, cancelable: true }))) useHintStore.getState().setHint({ label: tr(label), shortcut: tr('Open a fitting Grid Clip first'), tone: 'warn' });
+        });
       },
     })),
     {

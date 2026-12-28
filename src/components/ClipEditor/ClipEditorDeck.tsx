@@ -4,7 +4,7 @@ import { compileGridToMini } from '../../compiler/compileGrid';
 import { duplicateLaneBar, isTunedLane } from '../../compiler/lane';
 import { gridResolution, stepAt } from '../../compiler/resolution';
 import { gridFromClip } from '../../compiler/seedGrid';
-import { isRoll, ROLLS, rollGrid, type Roll } from '../../compiler/roll';
+import { isRoll, ROLL_EVENT, ROLL_LABELS, ROLLS, rollGrid } from '../../compiler/roll';
 import { VARIATIONS, varyGrid, type Variation } from '../../compiler/variations';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { makeId, useProjectStore } from '../../store/useProjectStore';
@@ -23,8 +23,6 @@ interface ClipEditorDeckProps {
   isPlaying: boolean;
   loopLength: number;
 }
-
-const ROLL_LABELS: Record<Roll, string> = { beat: 'New drum beat', melody: 'New melody', bassline: 'New bassline' };
 
 const VARIATION_LABELS: Record<Variation, string> = {
   busier: 'Busier',
@@ -79,6 +77,14 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
   const effectiveStart = project.loopEnabled ? project.loopStart : 0;
 
   const variationRef = useRef<HTMLSelectElement>(null);
+  const rollRef = useRef<((kind: string) => boolean) | null>(null);
+  useEffect(() => {
+    const onRoll = (e: Event) => {
+      if (rollRef.current?.((e as CustomEvent<string>).detail)) e.preventDefault();
+    };
+    window.addEventListener(ROLL_EVENT, onRoll);
+    return () => window.removeEventListener(ROLL_EVENT, onRoll);
+  }, []);
   const dropVariation = () => useVariationStore.setState({ preview: null });
   // Leaving the Clip or changing its Grid (also by undo) ends the try-out
   useEffect(() => dropVariation, [clip?.id, ownGrid]);
@@ -203,6 +209,12 @@ export const ClipEditorDeck: React.FC<ClipEditorDeckProps> = ({
     useVariationStore.setState({
       preview: { trackId: track.id, clipId: clip.id, kind, base: ownGrid, grid: rollGrid(ownGrid, kind, useVariationStore.getState().scale, makeId) },
     });
+  };
+  rollRef.current = (kind) => {
+    // Only a kind that fits the Grid in the editor
+    if (!ownGrid || !(ROLLS[ownGrid.kind] as readonly string[]).includes(kind)) return false;
+    handleRoll(kind);
+    return true;
   };
   const rolled = variation && isRoll(variation.kind) ? variation.kind : null;
 
