@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Piano, Plus, Trash2, Volume2 } from 'lucide-react';
-import { clearBar, dropSampleOnLane, firstSound, laneUsesBank, MIN_STEP_VELOCITY, remapLaneSteps, setStep, setStepValue, stepRoll, stepVelocity, updateLane } from '../../compiler/lane';
+import { clearBar, dropSampleOnLane, firstSound, laneUsesBank, MIN_STEP_VELOCITY, remapLaneSteps, setStep, setStepValue, STEP_EDIT_EVENT, stepRoll, stepVelocity, updateLane } from '../../compiler/lane';
 import {
   describeResolution,
   gridResolution,
@@ -108,6 +108,14 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
   const paintModeRef = useRef<'add' | 'remove' | null>(null);
   /** What the pads change: which steps play, how loud each is, or how often it repeats. */
   const [edit, setEdit] = useState<'steps' | 'loudness' | 'rolls'>('steps');
+  useEffect(() => {
+    const onEdit = (e: Event) => {
+      e.preventDefault();
+      setEdit((e as CustomEvent<'loudness' | 'rolls'>).detail);
+    };
+    window.addEventListener(STEP_EDIT_EVENT, onEdit);
+    return () => window.removeEventListener(STEP_EDIT_EVENT, onEdit);
+  }, []);
   // A stroke over the pads that sets loudness or rolls; all of it is one undo step
   const strokeRef = useRef<{ roll: number; changed: boolean } | null>(null);
   // A sample from the browser dock is over a lane (its id) or over the empty area ('new')

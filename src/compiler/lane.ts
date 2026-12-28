@@ -13,6 +13,9 @@ const without = <T>(m: StepMap<T>, step: number): Record<number, T> => {
   return rest;
 };
 
+/** Asks the open Step Sequencer to edit loudness or rolls; `detail` is which. */
+export const STEP_EDIT_EVENT = 'patchcycle:step-edit';
+
 export const MIN_STEP_VELOCITY = 0.05;
 
 /** How often a step's hit plays: 2 to 4, anything else is once. A Project file can hold any value. */

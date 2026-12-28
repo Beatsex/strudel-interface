@@ -1,5 +1,6 @@
 import { tapTempo } from '../store/tapTempo';
 import { useHintStore } from '../store/useHintStore';
+import { STEP_EDIT_EVENT } from '../compiler/lane';
 import { NOTE_TOOL_EVENT, NOTE_TOOLS } from '../compiler/noteTools';
 import { runExport } from './ExportMenu';
 import { importSong } from '../store/localSamples';
@@ -110,6 +111,18 @@ function buildCommands({ isPlaying, onPlay, onStop }: CommandPaletteProps): Comm
       run: () => {
         const event = new CustomEvent(NOTE_TOOL_EVENT, { detail: t.id, cancelable: true });
         if (window.dispatchEvent(event)) useHintStore.getState().setHint({ label: tr(t.label), shortcut: tr('Open a melody in the piano roll first'), tone: 'warn' });
+      },
+    })),
+    ...([['loudness', 'Set loudness per step'], ['rolls', 'Set rolls per step']] as const).map(([mode, label]) => ({
+      id: `steps.${mode}`,
+      group: tr('Notes'),
+      label: tr(label),
+      run: () => {
+        s().setBottomTab('clip');
+        // The editor may only just have opened
+        setTimeout(() => {
+          if (window.dispatchEvent(new CustomEvent(STEP_EDIT_EVENT, { detail: mode, cancelable: true }))) useHintStore.getState().setHint({ label: tr(label), shortcut: tr('Open a drum Grid in the step sequencer first'), tone: 'warn' });
+        });
       },
     })),
     {
