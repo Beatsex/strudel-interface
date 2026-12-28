@@ -38,6 +38,7 @@ interface TrackSpec {
   /** Modules in series after the sources, ending at the track output. */
   chain: ModuleSpec[];
   clips: ClipSpec[];
+  automation?: Track['automation'];
 }
 
 interface ProjectSpec {
@@ -47,11 +48,14 @@ interface ProjectSpec {
   beatsPerCycle?: number;
   totalBars?: number;
   loopEnd?: number;
+  /** Names of the song's parts, each `SECTION_BARS` long. */
+  sections?: string[];
   tracks: TrackSpec[];
 }
 
 const COLUMN = 270;
 const ROW = 190;
+const SECTION_BARS = 4;
 
 /** Lay out a track's modules left to right (sources stacked in the first column) and wire them in series. */
 function buildTrack(projectKey: string, spec: TrackSpec): Track {
@@ -114,6 +118,7 @@ function buildTrack(projectKey: string, spec: TrackSpec): Track {
     nodes,
     edges,
     clips,
+    ...(spec.automation && { automation: spec.automation }),
   };
 }
 
@@ -129,6 +134,7 @@ function buildProject(spec: ProjectSpec): ProjectDocument {
     loopEnd: spec.loopEnd ?? 8,
     loopEnabled: true,
     tracks: spec.tracks.map((t) => buildTrack(key, t)),
+    ...(spec.sections && { sections: spec.sections.map((name, i) => ({ id: `s_${key}_${i + 1}`, name, startBar: i * SECTION_BARS })) }),
   };
 }
 
@@ -583,30 +589,30 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
       {
         key: 'drums', name: '2-Step Drums', color: '#06b6d4', orbit: 1, gain: 0.4,
         sources: [
-          drums('Skippy Kick', '<[bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~] [bd ~ ~ ~ ~ ~ ~ bd ~ ~ bd ~ ~ ~ ~ ~]>, ~ sd ~ sd', 'BossDR550'),
-          [drums('Rim Ghosts', '~ ~ ~ rim ~ ~ ~ rim ~ rim ~ ~ ~ ~ ~ rim', 'BossDR550'), accent('Ghosts', '.35 .25')],
-          [drums('Shuffle Hats', '[~ hh hh hh]*4, ~ ~ ~ [~ oh]', 'BossDR550'), accent('Hat Groove', '[0 .3 .8 .35]*4')],
+          [drums('Kick', '<[bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~] [bd ~ ~ ~ ~ ~ ~ bd ~ ~ bd ~ ~ ~ ~ ~]>', 'RolandTR909'), duck('Pump the Chords', 2, 0.4, 0.15)],
+          drums('Clap', '~ cp ~ cp', 'RolandTR909'),
+          [drums('Shuffle Hats', 'hh*8, [~ oh]*4', 'RolandTR909'), accent('Hat Groove', '[.35 .6]*4')],
         ],
-        chain: [swing('Garage Swing', 0.2)],
+        chain: [swing('Garage Swing', 0.25)],
         clips: [{ name: '2-Step', start: 0, length: 8 }],
       },
       {
-        key: 'organ', name: 'Organ Stabs', color: '#f43f5e', orbit: 2, gain: 1.6,
-        sources: [chords('Garage Chords', '<Fm9 Fm9 Db^7 Eb6>', 'gm_drawbar_organ')],
-        chain: [struct('Stab Rhythm', '<[x ~ ~ x ~ ~ x ~] [~ ~ x ~ ~ x ~ ~]>'), env('Short', 0.005, 0.18, 0.2, 0.1), reverb('Club', 0.25, 2.5)],
+        key: 'keys', name: 'Garage Keys', color: '#f43f5e', orbit: 2, gain: 0.7,
+        sources: [chords('Garage Chords', '<Fm9 Fm9 Db^7 Eb6>', 'gm_epiano2')],
+        chain: [struct('Stab Rhythm', '<[~ x ~ ~ x ~ ~ ~] [~ ~ x ~ ~ ~ x ~]>'), lpf('Warm', 2600), delay('Echo', 0.2, '1/8.', 0.3), reverb('Club', 0.25, 2)],
         clips: [{ name: 'Stabs', start: 0, length: 8 }],
       },
       {
-        key: 'bass', name: 'Wobble Sub', color: '#8b5cf6', orbit: 3, gain: 1,
-        sources: [notes('Bass', '<[f1 ~ ~ f1 ~ ~ ab1@2] [f1 ~ ~ f1 ~ eb1@2 ~] [db2 ~ ~ db2 ~ ~ ab1@2] [eb1 ~ ~ eb1 ~ g1 bb1 ~]>')],
-        chain: [voice('Square bass'), fx('wobble', 'Wobble', { wobbleCutoff: 350, wobbleResonance: 4, wobbleRate: 6, wobbleDepth: 2, wobbleShape: 'sine' }), env('Bounce', 0.005, 0.3, 0.6, 0.1)],
+        key: 'bass', name: 'Deep Sub', color: '#8b5cf6', orbit: 3, gain: 0.8,
+        sources: [notes('Bass', '<[f1 ~ ~ f1 ~ ~ ab1@2] [f1 ~ ~ f1 ~ eb1@2 ~] [db2 ~ ~ db2 ~ ~ ab1@2] [eb2 ~ ~ eb2 ~ g1 bb1 ~]>')],
+        chain: [voice('Sub bass'), env('Bounce', 0.005, 0.25, 0.7, 0.08), drive('Warm', 0.2)],
         clips: [{ name: 'Bass', start: 0, length: 8 }],
       },
       {
-        key: 'lead', name: 'Vocal Chop', color: '#facc15', orbit: 4, gain: 2, pan: 0.6,
-        sources: [notes('Chops', '<[~ c5 ~ eb5 ~ ~ c5 ab4] [~ c5 ~ eb5 f5 ~ eb5 ~] [~ c5 ~ ab4 ~ ~ f4 ab4] [~ bb4 ~ g4 bb4 ~ c5 ~]>', 'sawtooth')],
-        chain: [fx('color', 'Vowel', { vowel: '<a o>', shape: 0, coarse: 0, tremolo: 0, tremoloDepth: 0.5, compressor: false }), env('Chop', 0.01, 0.12, 0.2, 0.08), delay('Echo', 0.3, '1/8.', 0.4), reverb('Club', 0.3, 2.5), fx('level', 'Lift', { levelPost: 1.6 })],
-        clips: [{ name: 'Chops', start: 4, length: 4 }],
+        key: 'lead', name: 'Bell Hook', color: '#facc15', orbit: 4, gain: 0.8, pan: 0.6,
+        sources: [notes('Hook', '<[~ c5 ~ eb5 ~ ~ c5 ab4] [~ ~ ~ ~ ~ ~ ~ ~] [~ c5 ~ ab4 ~ ~ f4 ab4] [~ ~ ~ ~ ~ ~ ~ ~]>', 'gm_vibraphone')],
+        chain: [delay('Echo', 0.3, '1/8.', 0.4), reverb('Club', 0.3, 2.5)],
+        clips: [{ name: 'Hook', start: 4, length: 4 }],
       },
     ],
   }),
@@ -791,6 +797,224 @@ export const LIBRARY_PRESETS: ProjectDocument[] = [
         sources: [notes('Hits', '<[[e3,b3]@3 ~ ~ [g3,d4]@3] [[f3,c4]@3 ~ ~ [d3,a3]@3]>')],
         chain: [voice('Hoover'), env('Stab', 0.01, 0.2, 0.5, 0.15), reverb('Factory', 0.35, 3)],
         clips: [{ name: 'Hits', start: 4, length: 4 }],
+      },
+    ],
+  }),
+
+  buildProject({
+    id: 'disco-funk',
+    name: 'Disco Funk',
+    bpm: 116,
+    loopEnd: 16,
+    sections: ['Intro', 'Groove', 'Breakdown', 'Finale'],
+    tracks: [
+      {
+        key: 'drums', name: 'Disco Kit', color: '#f43f5e', orbit: 1, gain: 0.45,
+        sources: [
+          drums('Kick & Clap', 'bd*4, ~ cp ~ cp', 'LinnLM1'),
+          [drums('Open Hats', '[~ oh]*4', 'LinnLM1'), accent('Open Level', '.5')],
+          [drums('16th Hats', 'hh*16', 'LinnLM1'), accent('Hat Accents', '[.6 .25 .4 .25]*4')],
+        ],
+        chain: [],
+        clips: [
+          { name: 'Hats', start: 0, length: 4, pattern: 'bd*4, hh*8' },
+          { name: 'Groove', start: 4, length: 4 },
+          { name: 'Kick Only', start: 8, length: 4, pattern: 'bd*4' },
+          { name: 'Finale', start: 12, length: 4 },
+        ],
+      },
+      {
+        key: 'bass', name: 'Octave Funk', color: '#fbbf24', orbit: 2, gain: 1.3,
+        sources: [notes('Bass Line', '<[e2 e3 ~ e2 g2 ~ b2 d3] [a1 a2 ~ a1 c#2 ~ e2 g2] [d2 d3 ~ d2 f#2 ~ a2 c#3] [b1 b2 ~ b1 d#2 ~ f#2 a2]>', 'gm_electric_bass_finger')],
+        chain: [lpf('Round', 2000)],
+        clips: [{ name: 'Walk In', start: 0, length: 4 }, { name: 'Funk', start: 4, length: 4 }, { name: 'Finale', start: 12, length: 4 }],
+      },
+      {
+        key: 'guitar', name: 'Chicken Scratch', color: '#34d399', orbit: 3, gain: 0.45, pan: 0.68,
+        sources: [chords('Disco Changes', '<Em9 A13 D^9 B7>', 'gm_electric_guitar_clean', { voicingMode: 'above' })],
+        chain: [struct('Scratch', '~ x x ~ x ~ x x'), hpf('Thin', 350)],
+        clips: [{ name: 'Scratch', start: 4, length: 12 }],
+      },
+      {
+        key: 'strings', name: 'Disco Strings', color: '#a78bfa', orbit: 4, gain: 0.55, pan: 0.36,
+        sources: [chords('String Chords', '<Em9 A13 D^9 B7>', 'gm_string_ensemble_1', { voicingMode: 'above', anchor: 'c5' })],
+        chain: [reverb('Hall', 0.4, 3)],
+        clips: [{ name: 'Swell', start: 8, length: 8 }],
+        automation: { lpf: [[8, 0.35], [12, 1]] },
+      },
+      {
+        key: 'brass', name: 'Brass Hits', color: '#fb923c', orbit: 5, gain: 2,
+        sources: [notes('Riff', '<[~ ~ ~ b4 ~ d5 e5 ~] [~ ~ ~ ~ c#5 ~ e5 ~] [~ ~ ~ a4 ~ c#5 d5 ~] [~ ~ d#5 ~ f#5 ~ b4 ~]>', 'gm_brass_section')],
+        chain: [reverb('Room', 0.25, 1.5)],
+        clips: [{ name: 'Hits', start: 12, length: 4 }],
+      },
+    ],
+  }),
+
+  buildProject({
+    id: 'reggaeton',
+    name: 'Reggaeton Sunset',
+    bpm: 94,
+    loopEnd: 16,
+    sections: ['Intro', 'Verse', 'Bridge', 'Chorus'],
+    tracks: [
+      {
+        key: 'drums', name: 'Dembow', color: '#22d3ee', orbit: 1, gain: 0.48,
+        sources: [
+          [drums('Kick', 'bd*4', 'EmuDrumulator'), duck('Pump the Pad', 4, 0.6, 0.15)],
+          drums('Dembow Snare', '~ ~ ~ sd ~ ~ sd ~ ~ ~ ~ sd ~ ~ sd ~', 'EmuDrumulator'),
+          [drums('Hats', 'hh*8', 'EmuDrumulator'), accent('Hat Accents', '[.3 .55]*4')],
+        ],
+        chain: [],
+        clips: [
+          { name: 'Verse', start: 4, length: 4 },
+          { name: 'Bridge', start: 8, length: 4, pattern: 'rim ~ ~ rim ~ ~ rim ~, hh*8' },
+          { name: 'Chorus', start: 12, length: 4 },
+        ],
+      },
+      {
+        key: 'bass', name: 'Sub 808', color: '#a855f7', orbit: 2, gain: 1,
+        sources: [notes('Bass Line', '<[a1@3 a1 ~ ~ a1@2] [f1@3 f1 ~ ~ f1@2] [c2@3 c2 ~ ~ c2@2] [g1@3 g1 ~ ~ b1@2]>')],
+        chain: [voice('Sub bass', { penv: 12, pdecay: 0.04 }), env('Thump', 0.005, 0.5, 0.6, 0.1), drive('Warm', 0.3)],
+        clips: [{ name: 'Verse', start: 4, length: 4 }, { name: 'Chorus', start: 12, length: 4 }],
+      },
+      {
+        key: 'pluck', name: 'Marimba Hook', color: '#facc15', orbit: 3, gain: 2, pan: 0.58,
+        sources: [notes('Hook', '<[a4 ~ c5 e5 ~ a4 ~ c5] [a4 ~ c5 f5 ~ a4 ~ c5] [g4 ~ c5 e5 ~ g4 ~ c5] [g4 ~ b4 d5 ~ e5 d5 b4]>', 'gm_marimba')],
+        chain: [delay('Echo', 0.3, '1/8.', 0.35), reverb('Room', 0.25, 2)],
+        clips: [{ name: 'Teaser', start: 0, length: 4 }, { name: 'Hook', start: 4, length: 4 }, { name: 'Chorus', start: 12, length: 4 }],
+      },
+      {
+        key: 'pad', name: 'Sunset Pad', color: '#f472b6', orbit: 4, gain: 0.6, pan: 0.42,
+        sources: [chords('Am F C G', '<Am F C G>', 'gm_pad_warm', { voicingMode: 'above' })],
+        chain: [reverb('Hall', 0.4, 4)],
+        clips: [{ name: 'Intro', start: 0, length: 4 }, { name: 'Lift', start: 8, length: 8 }],
+        automation: { lpf: [[8, 0.35], [12, 1]] },
+      },
+    ],
+  }),
+
+  buildProject({
+    id: 'amapiano',
+    name: 'Amapiano Nights',
+    bpm: 112,
+    loopEnd: 16,
+    sections: ['Shakers', 'Keys', 'Log Drum', 'Full'],
+    tracks: [
+      {
+        key: 'drums', name: 'Shakers & Kick', color: '#d97706', orbit: 1, gain: 0.42,
+        sources: [
+          drums('Soft Kick', 'bd*4', 'RolandTR626'),
+          [drums('Shaker', 'sh*16', 'RolandTR626'), accent('Shaker Groove', '[.7 .3 .5 .35]*4')],
+          [drums('Rim', '~ ~ ~ rim ~ ~ rim ~ ~ ~ ~ rim ~ rim ~ ~', 'RolandTR626'), accent('Rim Level', '.6')],
+        ],
+        chain: [swing('Lilt', 0.1)],
+        clips: [
+          { name: 'Shakers', start: 0, length: 4, pattern: 'sh*16' },
+          { name: 'Groove', start: 4, length: 12 },
+        ],
+      },
+      {
+        key: 'keys', name: 'Jazz Keys', color: '#c4b5fd', orbit: 2, gain: 0.75,
+        sources: [chords('Changes', '<Fm9 Db^7 Ab^7 Eb7>', 'gm_epiano1')],
+        chain: [struct('Comping', '<[x@3 ~ ~ x ~ ~] [~ x ~ ~ x@2 ~ ~]>'), reverb('Room', 0.35, 2.5)],
+        clips: [{ name: 'Intro', start: 0, length: 4 }, { name: 'Keys', start: 4, length: 12 }],
+        automation: { lpf: [[0, 0.4], [4, 1]] },
+      },
+      {
+        key: 'log', name: 'Log Drum', color: '#10b981', orbit: 3, gain: 0.9,
+        sources: [notes('Log Line', '<[~ ~ f2 ~ ~ f2 ~ ab2 ~ ~ f2 ~ c3 ~ ab2 ~] [~ ~ db2 ~ ~ db2 ~ f2 ~ ~ db2 ~ ab2 ~ f2 ~] [~ ~ ab1 ~ ~ ab1 ~ c2 ~ ~ ab1 ~ eb2 ~ c2 ~] [~ ~ eb2 ~ ~ eb2 ~ g2 ~ eb2 ~ bb2 ~ g2 f2 ~]>')],
+        chain: [voice('Zap bass', { waveform: 'sine', penv: 14, pdecay: 0.05 }), env('Knock', 0.002, 0.3, 0.25, 0.08), drive('Wood', 0.6)],
+        clips: [{ name: 'Log Drum', start: 8, length: 8 }],
+      },
+      {
+        key: 'flute', name: 'Flute Call', color: '#38bdf8', orbit: 4, gain: 1.2, pan: 0.62,
+        sources: [notes('Call', '<[c5@3 eb5 f5@4] [~ ~ ab5 f5 eb5@4] [c5@3 eb5 g5@4] [~ ~ bb5 g5 eb5@4]>', 'gm_flute')],
+        chain: [delay('Echo', 0.3, '1/8.', 0.4), reverb('Air', 0.35, 3)],
+        clips: [{ name: 'Call', start: 12, length: 4 }],
+      },
+    ],
+  }),
+
+  buildProject({
+    id: 'boom-bap',
+    name: 'Boom Bap Cipher',
+    bpm: 90,
+    loopEnd: 16,
+    sections: ['Intro', 'Verse', 'Hook', 'Verse 2'],
+    tracks: [
+      {
+        key: 'drums', name: 'MPC Break', color: '#f59e0b', orbit: 1, gain: 0.34,
+        sources: [
+          drums('Kick & Snare', '<[bd ~ ~ ~ ~ ~ ~ bd ~ bd bd ~ ~ ~ ~ ~] [bd ~ bd ~ ~ ~ ~ bd ~ ~ bd ~ ~ ~ ~ ~]>, ~ sd ~ sd', 'AkaiMPC60'),
+          [drums('Hats', 'hh*8', 'AkaiMPC60'), accent('Lazy Hats', '[.55 .3]*4')],
+        ],
+        chain: [swing('MPC Swing', 0.2), drive('Crunch', 0, 10)],
+        clips: [
+          { name: 'Verse', start: 4, length: 2 },
+          fill('Fill', 'bd ~ ~ ~ ~ ~ ~ bd ~ bd bd ~ ~ ~ ~ ~, ~ sd ~ sd, hh*8', 'bd ~ ~ bd ~ ~ bd ~, ~ sd ~ [sd sd], hh*8'),
+          { name: 'Verse 2', start: 8, length: 8 },
+        ],
+      },
+      {
+        key: 'sample', name: 'Vinyl Piano', color: '#a78bfa', orbit: 2, gain: 0.7, pan: 0.45,
+        sources: [chords('Dusty Chords', '<Cm9 Fm9 Ab^7 G7b9>', 'gm_piano')],
+        chain: [struct('Chops', '<[x ~ ~ x@3 ~ x] [x@3 ~ ~ x@2 ~]>'), lpf('Dusty', 1800), reverb('Room', 0.25, 1.5)],
+        clips: [{ name: 'Loop', start: 0, length: 16 }],
+      },
+      {
+        key: 'bass', name: 'Boom Bass', color: '#34d399', orbit: 3, gain: 0.9,
+        sources: [notes('Bass Line', '<[c2@3 ~ ~ c2 eb2 g1] [f1@3 ~ ~ f1 ab1 c2] [ab1@3 ~ ~ ab1 c2 eb2] [g1@3 ~ ~ g1 b1 d2]>', 'gm_acoustic_bass')],
+        chain: [lpf('Round', 800)],
+        clips: [{ name: 'Bass', start: 4, length: 12 }],
+      },
+      {
+        key: 'vibes', name: 'Vibes Hook', color: '#67e8f9', orbit: 4, gain: 0.8, pan: 0.6,
+        sources: [notes('Hook', '<[g4 ~ eb5 d5 ~ c5 ~ ~] [ab4 ~ eb5 ~ c5 ~ ~ ~] [g4 ~ eb5 d5 ~ c5 ~ eb5] [d5@3 b4 ~ g4 ~ ~]>', 'gm_vibraphone')],
+        chain: [delay('Echo', 0.25, '1/4', 0.35), reverb('Plate', 0.3, 2)],
+        clips: [{ name: 'Hook', start: 8, length: 4 }],
+      },
+    ],
+  }),
+
+  buildProject({
+    id: 'psytrance',
+    name: 'Psytrance Ascent',
+    bpm: 142,
+    loopEnd: 16,
+    sections: ['Kick & Bass', 'Acid', 'Break', 'Drop'],
+    tracks: [
+      {
+        key: 'kick', name: 'Psy Kick', color: '#e5e7eb', orbit: 1, gain: 0.55,
+        sources: [
+          [drums('Kick', 'bd*4', 'RolandR8'), duck('Pump the Pad', 4, 0.7, 0.15)],
+          drums('Off Hats', '[~ hh]*4', 'RolandR8'),
+        ],
+        chain: [],
+        clips: [
+          { name: 'Drive', start: 0, length: 8 },
+          { name: 'Roll Up', start: 11, length: 1, pattern: 'sd*16' },
+          { name: 'Drop', start: 12, length: 4 },
+        ],
+      },
+      {
+        key: 'bass', name: 'Rolling Triplets', color: '#3b82f6', orbit: 2, gain: 1.3,
+        sources: [notes('Rolling', '<[~ e1 e1 e1]*4 [~ e1 e1 e1]*4 [~ e1 e1 e1]*4 [~ f1 f1 f1]*4>', 'sawtooth')],
+        chain: [lpf('Tight Low', 500, 4, { envDepth: 2, ftype: '24db' }), env('Short', 0.002, 0.09, 0.2, 0.02)],
+        clips: [{ name: 'Roll', start: 0, length: 8 }, { name: 'Drop', start: 12, length: 4 }],
+      },
+      {
+        key: 'acid', name: 'Acid Riser', color: '#22c55e', orbit: 3, gain: 1.3, pan: 0.6,
+        sources: [notes('Phrygian Arp', '<[e3 f3 b3 e4 f4 e4 b3 f3]*2 [e3 g3 b3 e4 g4 e4 b3 g3]*2 [e3 a3 c4 e4 a4 e4 c4 a3]*2 [f3 a3 c4 f4 a4 f4 c4 a3]*2>', 'sawtooth')],
+        chain: [lpf('Squelch', 900, 10, { ftype: 'ladder', envDepth: 2, mods: { cutoff: sine(8, 500, 2800) } }), env('Pluck', 0.002, 0.1, 0.1, 0.05), delay('Dotted', 0.3, '1/8.', 0.45)],
+        clips: [{ name: 'Acid', start: 4, length: 4 }, { name: 'Drop', start: 12, length: 4 }],
+      },
+      {
+        key: 'pad', name: 'Sky Pad', color: '#c084fc', orbit: 4, gain: 0.45, pan: 0.4,
+        sources: [chords('Phrygian', '<Em Em Am F>', '', { voicingMode: 'above', anchor: 'c4' })],
+        chain: [voice('Wide pad'), env('Swell', 0.4, 0.5, 0.8, 0.6), reverb('Vast', 0.5, 6)],
+        clips: [{ name: 'Break', start: 8, length: 8 }],
+        automation: { lpf: [[8, 0.3], [12, 0.9]] },
       },
     ],
   }),

@@ -76,7 +76,7 @@ Chord type, inversion and progression settings are remembered between sessions.
 
 ## Presets
 
-18 demo projects to play, take apart and build on. Each is a full arrangement of three to five tracks with its own patches, so the project menu is also a quick tour of the modules.
+23 demo projects to play, take apart and build on. Each is a full arrangement of three to five tracks with its own patches, so the project menu is also a quick tour of the modules.
 
 | Preset | BPM | What it shows |
 | --- | --- | --- |
@@ -92,12 +92,17 @@ Chord type, inversion and progression settings are remembered between sessions.
 | Ambient Drone | 70 | Pad, choir and a slow celesta melody, no drums |
 | Big Beat Breaks | 130 | Break with ghost snares and stutter fill, waveshaper bass, vowel lead |
 | Minimal Techno | 128 | Euclidean rims, FM bleeps, rolling bass ducked by the kick |
-| UK Garage 2-Step | 132 | Skippy kick, rim ghosts, organ stabs, wobble sub, vowel chops |
+| UK Garage 2-Step | 132 | Swung 909 two-step, electric piano stabs, deep sub, vibraphone hook |
 | Afro Polyrhythms | 120 | Tom call over euclid 7/12, son clave, kalimba, log bass |
 | Neo Soul Session | 88 | Laid-back kit, Rhodes comping with a soft gate, finger bass, sax |
 | Chiptune Quest | 150 | Bitcrushed drums, pulse lead with an answering phrase, fast arp |
 | Roots Dub | 75 | One drop with triplet hats, guitar skank, dub bass, melodica |
 | Industrial EBM | 125 | TR-505 metal, hard-clipped sequencer bass, hoover hits |
+| Disco Funk | 116 | Four sections: octave bass, scratch guitar, a string swell that opens, brass hits |
+| Reggaeton Sunset | 94 | Dembow beat, 808 sub, marimba hook, a bridge that builds into the chorus |
+| Amapiano Nights | 112 | Shakers, jazz keys, log drum entering halfway, flute call |
+| Boom Bap Cipher | 90 | Swung MPC beat with a fill, dusty piano chops, upright bass, vibes hook |
+| Psytrance Ascent | 142 | Rolling triplet bass, acid arp, a break with a snare roll into the drop |
 
 Loading a preset replaces the open project; save your own work in **Projects** first. Every preset track is also listed under *Factory chains* in the patcher's **Presets** menu, so you can drop it into another project.
 
