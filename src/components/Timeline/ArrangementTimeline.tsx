@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Code2, Drum, Minus, Music, Plus, Trash2 } from 'lucide-react';
+import { Code2, Drum, Minus, Music, Plus, Trash2, Spline } from 'lucide-react';
 import { strudelEngine } from '../../engine/strudelEngine';
 import { meterUnit } from '../../engine/meterMath';
 import { useTrackActivity, useTrackLevel } from '../../engine/useTrackTelemetry';
@@ -39,6 +39,9 @@ import { barsWithin, selectBars, useBarRangeStore } from '../../store/barRange';
 import { FadeShape } from './FadeShape';
 import { clipFades } from '../../compiler/fades';
 import { tr } from '../../i18n';
+import { lanesOf } from '../../compiler/automation';
+import { toggleLane, useAutomationView } from '../../store/automation';
+import { AutomationHeader, AutomationLane, LANE_HEIGHT } from './AutomationLane';
 
 const ZOOM_STORAGE_KEY = 'patchcycle.timelineZoom.v1';
 /** Wheel delta collected before one zoom step: a mouse notch (~100) steps at once, a trackpad pinch needs a few events. */
@@ -324,6 +327,9 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
     dragRef.current = drag;
   };
 
+  const openLanes = useAutomationView((s) => s.open);
+  const lanesHeight = project.tracks.reduce((all, t) => all + ROW_HEIGHT + (openLanes[t.id] ? LANE_HEIGHT : 0), 0);
+
   const handlePointerMove = (e: React.PointerEvent) => {
     const drag = dragRef.current;
     if (!drag) return;
@@ -335,13 +341,15 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
         Math.min(project.totalBars - drag.lengthBars, drag.origStartBar + deltaBars),
       );
       const top = lanesRef.current?.getBoundingClientRect().top ?? 0;
-      const lane = Math.max(0, Math.min(project.tracks.length - 1, Math.floor((e.clientY - top) / ROW_HEIGHT)));
+      // Measured, as open automation lanes push the rows apart
+      const rows = [...(lanesRef.current?.querySelectorAll('[data-track-row]') ?? [])];
+      const lane = Math.max(0, rows.filter((row) => row.getBoundingClientRect().top <= e.clientY).length - 1);
       // Sideways only until the pointer has clearly left the row, and again once it is off the visible lanes
       const view = scrollRef.current?.getBoundingClientRect();
       const visible = scrollRef.current?.parentElement?.getBoundingClientRect();
       const outside =
         !view || !visible || e.clientX < view.left || e.clientX > view.right ||
-        e.clientY < Math.max(top, visible.top) || e.clientY > Math.min(top + project.tracks.length * ROW_HEIGHT, visible.bottom);
+        e.clientY < Math.max(top, visible.top) || e.clientY > Math.min(top + lanesHeight, visible.bottom);
       const trackId = outside || Math.abs(e.clientY - drag.startY) < ROW_HEIGHT / 2 ? drag.trackId : project.tracks[lane].id;
       const moved = trackId !== drag.trackId || nextStart !== drag.origStartBar;
       showGhost(moved ? { clipId: drag.clipId, fromTrackId: drag.trackId, trackId, startBar: nextStart } : null);
@@ -665,11 +673,12 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
           {/* Track headers */}
           {project.tracks.map((track) => {
             const isSelected = track.id === selectedTrackId;
+            const lane = openLanes[track.id];
             const isDimmed = hasSolo ? !track.mixer.solo : track.mixer.muted;
 
             return (
+              <React.Fragment key={track.id}>
               <div
-                key={track.id}
                 onClick={() => selectTrack(track.id)}
                 onContextMenu={(e) => {
                   selectTrack(track.id);
@@ -677,6 +686,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                     { label: tr('Rename'), run: () => setEditingTrackId(track.id) },
                     { label: track.mixer.muted ? tr('Unmute') : tr('Mute'), run: () => updateTrackMixer(track.id, { muted: !track.mixer.muted }) },
                     { label: track.mixer.solo ? tr('Unsolo') : tr('Solo'), run: () => updateTrackMixer(track.id, { solo: !track.mixer.solo }) },
+                    { label: lane ? tr('Hide automation') : tr('Show automation'), run: () => toggleLane(track) },
                     { label: tr('Delete track'), danger: true, run: () => deleteTrack(track.id) },
                   ]);
                 }}
@@ -760,6 +770,21 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                   >
                     S
                   </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleLane(track);
+                    }}
+                    title={lane ? tr('Hide automation') : tr('Show automation')}
+                    aria-label={`${tr('Show automation')}: ${track.name}`}
+                    aria-expanded={Boolean(lane)}
+                    className={`w-6 h-6 rounded flex items-center justify-center cursor-pointer ${
+                      lanesOf(track).length ? 'studio-btn text-amber-400' : lane ? 'studio-btn text-zinc-100' : 'studio-btn text-zinc-400 hover:text-zinc-100'
+                    }`}
+                  >
+                    <Spline className="w-3 h-3" />
+                  </button>
                   <TrackKnobs track={track} onChange={(patch) => updateTrackMixer(track.id, patch)} />
                   {project.tracks.length > 1 && (
                     <button
@@ -777,6 +802,8 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                   )}
                 </div>
               </div>
+              {lane && <AutomationHeader track={track} target={lane} />}
+              </React.Fragment>
             );
           })}
 
@@ -942,9 +969,11 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
 
               {project.tracks.map((track) => {
                 const isSelected = track.id === selectedTrackId;
+                const lane = openLanes[track.id];
                 return (
+                  <React.Fragment key={track.id}>
                   <div
-                    key={track.id}
+                    data-track-row
                     onClick={(e) => {
                       selectTrack(track.id);
                       const bar = Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left) / barWidth);
@@ -1004,6 +1033,8 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                     {/* Where a clip from another track would land */}
                     {ghost?.trackId === track.id && ghost.fromTrackId !== track.id && renderGhost(ghost)}
                   </div>
+                  {lane && <AutomationLane track={track} target={lane} barWidth={barWidth} />}
+                  </React.Fragment>
                 );
               })}
 
@@ -1038,7 +1069,7 @@ export const ArrangementTimeline: React.FC<ArrangementTimelineProps> = ({
                 data-testid="playhead"
                 style={{
                   transform: `translateX(${effectiveStart * barWidth}px)`,
-                  height: project.tracks.length * ROW_HEIGHT,
+                  height: lanesHeight,
                 }}
                 className={`absolute top-0 w-[1.5px] z-20 pointer-events-none ${
                   isPlaying ? 'bg-amber-400' : 'bg-zinc-600/60'

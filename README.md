@@ -55,7 +55,7 @@ Notes light up in the code as they sound. Copy the program, download it, or open
 
 | Area | What you get |
 | --- | --- |
-| **Arrange** | Clips on a bar timeline with a loop range, drawn with their notes and hits |
+| **Arrange** | Clips on a bar timeline with a loop range, drawn with their notes and hits, and automation lanes for volume, pan, filters, reverb and delay |
 | **Perform** | Launch clips and scenes on the next bar, and record the performance into the arrangement |
 | **Patch** | 42 modules: synths, samples, pattern tools and effects, with an LFO for any knob |
 | **Sequence** | Step sequencer and piano roll, from 1/64 to a whole bar, straight, dotted or triplet |

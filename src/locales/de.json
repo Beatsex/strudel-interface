@@ -1126,5 +1126,19 @@
   "Remove section at the playhead": "Abschnitt am Abspielkopf entfernen",
   "Select the bars of the section at the playhead": "Takte des Abschnitts am Abspielkopf auswählen",
   "{0}: click to play from here, right-click to rename or remove": "{0}: Klick spielt ab hier, Rechtsklick benennt um oder entfernt",
-  "A Section starts at bar {0}. Remove it to make the Project shorter than that.": "Bei Takt {0} beginnt ein Abschnitt. Entferne ihn, um das Projekt kürzer zu machen."
+  "A Section starts at bar {0}. Remove it to make the Project shorter than that.": "Bei Takt {0} beginnt ein Abschnitt. Entferne ihn, um das Projekt kürzer zu machen.",
+  "Automation": "Automation",
+  "Low-pass filter": "Tiefpassfilter",
+  "High-pass filter": "Hochpassfilter",
+  "Reverb": "Hall",
+  "Delay": "Delay",
+  "Volume": "Lautstärke",
+  "Pan": "Panorama",
+  "Show automation": "Automation anzeigen",
+  "Hide automation": "Automation ausblenden",
+  "Show or hide automation of the selected track": "Automation der ausgewählten Spur ein- oder ausblenden",
+  "Remove this automation": "Diese Automation entfernen",
+  "Point at bar {0}": "Punkt bei Takt {0}",
+  "Click to add a point, drag to move it, double-click to remove it. The volume follows the line smoothly, below the Track fader.": "Klicken setzt einen Punkt, Ziehen verschiebt ihn, Doppelklick entfernt ihn. Die Lautstärke folgt der Linie gleitend, unterhalb des Spur-Faders.",
+  "Click to add a point, drag to move it, double-click to remove it. It changes at each new note, not while a note is held.": "Klicken setzt einen Punkt, Ziehen verschiebt ihn, Doppelklick entfernt ihn. Der Wert ändert sich bei jeder neuen Note, nicht während eine Note gehalten wird."
 }

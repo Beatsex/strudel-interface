@@ -1,6 +1,5 @@
 import { transpiler } from '@strudel/transpiler';
-import { FADE_HELPER } from '../../compiler/fades';
-import { compileProject } from '../../compiler/compileProject';
+import { compileProject, withHelpers } from '../../compiler/compileProject';
 import { clonePreset, emptyProject, PRESET_PROJECTS } from '../../store/presets';
 import { createTrack, type NewTrackKind } from '../../store/newTrack';
 import { formatDb } from '../../engine/units';
@@ -49,8 +48,7 @@ function compiled(project: ProjectDocument): { code: string; warnings: string[] 
 export function trackCode(project: ProjectDocument, trackId: string): { code: string; warnings: string[] } {
   const track = compileProject(project).cleanTracks.find((t) => t.trackId === trackId);
   if (!track) return { code: '', warnings: [] };
-  // The fade helper is defined at the top of the Project's program, which a single Track's code has to bring along
-  const code = track.expression.includes('fadeClip(') ? `${FADE_HELPER}\n${track.expression}` : track.expression;
+  const code = withHelpers(track.expression);
   return { code, warnings: [...track.warnings, ...checkCode(code)] };
 }
 
