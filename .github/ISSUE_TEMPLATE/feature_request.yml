@@ -1,0 +1,25 @@
+name: Feature request
+description: Suggest an improvement or missing DAW / Strudel capability
+labels:
+  - enhancement
+  - needs-triage
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the musical workflow or problem this would solve.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour
+      description: How should it work? Mention controls, shortcuts, or expected Strudel code if you have something in mind.
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Additional context
+      description: Examples, references from other DAWs or Strudel, or screenshots.
